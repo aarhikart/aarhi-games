@@ -1,0 +1,3479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Melon Roll 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --glass-bg: rgba(9, 25, 38, 0.68);
+      --glass-bg-strong: rgba(8, 22, 34, 0.84);
+      --glass-border: rgba(148, 235, 255, 0.22);
+      --glass-highlight: rgba(255, 255, 255, 0.12);
+      --accent-cyan: #38e8ff;
+      --accent-gold: #ffd447;
+      --accent-lime: #5cf26a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #6fdcf0;
+      font-family: ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #game-canvas:active {
+      cursor: grabbing;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    .glass-pill {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 10px 28px rgba(4, 18, 30, 0.24), inset 0 1px 0 var(--glass-highlight);
+    }
+
+    .glass-card {
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(148, 235, 255, 0.26);
+      box-shadow: 0 28px 70px rgba(3, 14, 24, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+
+    .icon-btn {
+      transition: transform 0.14s ease, background-color 0.18s ease, border-color 0.18s ease;
+    }
+    .icon-btn:hover {
+      background: rgba(14, 38, 56, 0.86);
+      border-color: rgba(148, 235, 255, 0.45);
+      transform: translateY(-1px);
+    }
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .cta-btn {
+      background: linear-gradient(135deg, #25e5c8 0%, #22b8ff 52%, #5e6cff 100%);
+      box-shadow: 0 12px 30px rgba(34, 184, 255, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+    .cta-btn:hover {
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+      box-shadow: 0 16px 36px rgba(34, 184, 255, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+    .cta-btn:active {
+      transform: scale(0.97);
+    }
+
+    .cta-retry {
+      background: linear-gradient(135deg, #ff5f6d 0%, #ff8a3d 100%);
+      box-shadow: 0 12px 30px rgba(255, 95, 109, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+    .cta-retry:hover {
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+    }
+    .cta-retry:active {
+      transform: scale(0.97);
+    }
+
+    @keyframes floatPopup {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, 10px) scale(0.65);
+      }
+      18% {
+        opacity: 1;
+        transform: translate(-50%, -10px) scale(1.12);
+      }
+      40% {
+        transform: translate(-50%, -22px) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -62px) scale(0.92);
+      }
+    }
+
+    .popup-item {
+      position: fixed;
+      left: 50%;
+      top: 22%;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      pointer-events: none;
+      z-index: 35;
+      white-space: nowrap;
+      text-shadow: 0 4px 16px rgba(4, 18, 30, 0.45), 0 1px 0 rgba(0, 0, 0, 0.35);
+      animation: floatPopup 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes modalPop {
+      0% {
+        opacity: 0;
+        transform: translateY(18px) scale(0.9);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .modal-pop {
+      animation: modalPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes gentlePulse {
+      0%, 100% { opacity: 0.82; transform: translateX(-50%) scale(1); }
+      50% { opacity: 1; transform: translateX(-50%) scale(1.03); }
+    }
+
+    .hint-pulse {
+      animation: gentlePulse 2s ease-in-out infinite;
+    }
+
+    @keyframes swipeHand {
+      0%, 100% { transform: translateX(-10px); }
+      50% { transform: translateX(10px); }
+    }
+    .swipe-dot {
+      animation: swipeHand 1.4s ease-in-out infinite;
+    }
+
+    .progress-fill {
+      background: linear-gradient(90deg, #ffd447 0%, #5cf26a 55%, #38e8ff 100%);
+      box-shadow: 0 0 10px rgba(92, 242, 106, 0.55);
+      transition: width 0.08s linear;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="overflow-hidden">
+  <!-- Full-viewport 3D Canvas -->
+  <canvas id="game-canvas" aria-label="Melon Roll 3D game canvas"></canvas>
+
+  <!-- Confetti Burst Canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Floating Pickup Popups Layer -->
+  <div id="popups-layer" class="fixed inset-0 pointer-events-none z-30"></div>
+
+  <!-- Minimal Glassmorphic HUD -->
+  <header id="hud" class="fixed top-0 left-0 right-0 z-20 pointer-events-none px-3 sm:px-5 pt-[max(0.75rem,env(safe-area-inset-top))]">
+    <div class="flex items-start justify-between gap-2 sm:gap-4 max-w-6xl mx-auto">
+
+      <!-- Top-Left: Restart & Sound -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btn-restart" type="button" title="Restart Level (R)" aria-label="Restart Level"
+          class="icon-btn glass-pill w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-cyan-50">
+          <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+
+        <button id="btn-sound" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound"
+          class="icon-btn glass-pill w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-cyan-50">
+          <svg id="icon-sound-on" class="w-4 h-4 sm:w-[18px] sm:h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="rgba(56,232,255,0.2)" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="icon-sound-off" class="w-4 h-4 sm:w-[18px] sm:h-[18px] hidden text-rose-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Top-Center: Level Pill + Progress Bar -->
+      <div class="glass-pill rounded-full px-3.5 sm:px-5 py-1.5 sm:py-2 flex flex-col items-center gap-1 min-w-[136px] sm:min-w-[210px] max-w-[48vw]">
+        <div class="flex items-center gap-2 leading-none">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+          <span id="hud-level" class="text-[11px] sm:text-xs font-extrabold tracking-[0.14em] text-cyan-50 uppercase tabular">LEVEL 1</span>
+        </div>
+        <div class="relative w-full h-1.5 sm:h-2 rounded-full bg-white/15 overflow-hidden">
+          <div id="hud-progress" class="progress-fill h-full rounded-full" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Top-Right: Balls & Coins -->
+      <div class="glass-pill rounded-full px-3 sm:px-4 py-1.5 sm:py-2 flex items-center gap-2.5 sm:gap-3.5 text-white">
+        <div class="flex items-center gap-1.5" title="Remaining Balls">
+          <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 drop-shadow" viewBox="0 0 24 24">
+            <defs>
+              <radialGradient id="melonGrad" cx="35%" cy="32%" r="68%">
+                <stop offset="0%" stop-color="#8bf556" />
+                <stop offset="60%" stop-color="#2eb82e" />
+                <stop offset="100%" stop-color="#135c1e" />
+              </radialGradient>
+            </defs>
+            <circle cx="12" cy="12" r="10" fill="url(#melonGrad)" stroke="#0f4717" stroke-width="1" />
+            <path d="M12 2c-2.5 3.5-2.5 16.5 0 20M7 3.5c-1.5 4.2-1.5 12.8 0 17M17 3.5c1.5 4.2 1.5 12.8 0 17"
+              stroke="#0f4a19" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.78" />
+            <ellipse cx="9" cy="7.5" rx="2.2" ry="1.1" fill="#ffffff" opacity="0.38" transform="rotate(-28 9 7.5)" />
+          </svg>
+          <span id="hud-balls" class="text-xs sm:text-sm font-extrabold tabular">3</span>
+        </div>
+
+        <div class="w-px h-3.5 bg-white/20"></div>
+
+        <div class="flex items-center gap-1.5" title="Coins">
+          <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 drop-shadow" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" fill="#ffd447" stroke="#c98908" stroke-width="1.6" />
+            <circle cx="12" cy="12" r="7" fill="#ffe77a" opacity="0.65" />
+            <path d="M12 7.2l1.45 2.95 3.25.47-2.35 2.29.55 3.24L12 14.62l-2.9 1.53.55-3.24-2.35-2.29 3.25-.47L12 7.2z"
+              fill="#d98a00" />
+          </svg>
+          <span id="hud-coins" class="text-xs sm:text-sm font-extrabold text-amber-200 tabular">0</span>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Minimal Touch/Keyboard Hint (Auto-hides on first movement) -->
+  <div id="controls-hint" class="hint-pulse fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-opacity duration-300">
+    <div class="glass-pill rounded-full px-4 py-2 flex items-center gap-2.5 text-cyan-50/95 text-xs font-semibold tracking-wide whitespace-nowrap">
+      <span class="relative flex items-center justify-center w-6 h-3.5 rounded-full bg-white/15">
+        <span class="swipe-dot w-2 h-2 rounded-full bg-cyan-300 shadow-[0_0_8px_#67e8f9]"></span>
+      </span>
+      <span id="hint-text">Drag to roll &bull; Steer with WASD / Arrows</span>
+    </div>
+  </div>
+
+  <!-- Minimal Checkpoint Toast -->
+  <div id="checkpoint-toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none opacity-0 transition-all duration-300">
+    <div class="glass-pill rounded-full px-3.5 py-1 flex items-center gap-2 text-[11px] font-bold tracking-widest text-cyan-200 uppercase">
+      <span class="w-2 h-2 rounded-full bg-cyan-300 shadow-[0_0_10px_#22d3ee]"></span>
+      <span>Checkpoint Saved</span>
+    </div>
+  </div>
+
+  <!-- Virtual Drag Thumb Indicator (visible only while actively dragging on touch/mouse) -->
+  <div id="drag-indicator" class="fixed z-20 pointer-events-none hidden">
+    <div class="relative w-20 h-20 -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-200/35 bg-slate-900/20 backdrop-blur-[2px]">
+      <div id="drag-knob" class="absolute left-1/2 top-1/2 w-8 h-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-300/75 border border-white/70 shadow-[0_0_16px_rgba(56,232,255,0.55)]"></div>
+    </div>
+  </div>
+
+  <!-- Level Passed Overlay -->
+  <div id="modal-win" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/35 backdrop-blur-[4px]">
+    <div class="modal-pop glass-card rounded-3xl w-full max-w-xs sm:max-w-sm p-6 sm:p-7 text-center text-white">
+      <div class="mx-auto mb-3 w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-400/25 to-cyan-400/25 border border-emerald-300/40 flex items-center justify-center shadow-[0_0_24px_rgba(52,211,153,0.28)]">
+        <svg class="w-8 h-8 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 6L9 17l-5-5" />
+        </svg>
+      </div>
+      <div id="win-sub" class="text-[11px] font-bold tracking-[0.2em] text-cyan-300 uppercase mb-1">Level 1</div>
+      <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-white mb-5">LEVEL PASSED</h2>
+
+      <div class="grid grid-cols-2 gap-2.5 mb-5">
+        <div class="rounded-2xl bg-white/10 border border-white/15 py-3 px-2">
+          <div class="text-[10px] font-bold tracking-widest text-slate-300 uppercase mb-1">Coins Earned</div>
+          <div id="win-coins" class="text-xl font-black text-amber-300 tabular">+0</div>
+        </div>
+        <div class="rounded-2xl bg-white/10 border border-white/15 py-3 px-2">
+          <div class="text-[10px] font-bold tracking-widest text-slate-300 uppercase mb-1">Best Level</div>
+          <div id="win-best" class="text-xl font-black text-cyan-200 tabular">1</div>
+        </div>
+      </div>
+
+      <div id="win-bonus-row" class="hidden flex items-center justify-center gap-3 mb-5 text-xs font-bold">
+        <span id="win-keys-badge" class="hidden rounded-full px-3 py-1 bg-amber-400/15 border border-amber-300/35 text-amber-200"></span>
+        <span id="win-tickets-badge" class="hidden rounded-full px-3 py-1 bg-blue-400/15 border border-blue-300/35 text-blue-200"></span>
+      </div>
+
+      <button id="btn-next-level" type="button"
+        class="cta-btn w-full py-3.5 rounded-2xl text-sm sm:text-base font-extrabold tracking-wide text-slate-950 cursor-pointer">
+        Next Level
+      </button>
+    </div>
+  </div>
+
+  <!-- Out of Balls / Failed Overlay -->
+  <div id="modal-fail" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/40 backdrop-blur-[4px]">
+    <div class="modal-pop glass-card rounded-3xl w-full max-w-xs sm:max-w-sm p-6 sm:p-7 text-center text-white">
+      <div class="mx-auto mb-3 w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500/25 to-orange-400/25 border border-rose-300/40 flex items-center justify-center shadow-[0_0_24px_rgba(244,63,94,0.28)]">
+        <svg class="w-8 h-8 text-rose-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </div>
+      <div id="fail-sub" class="text-[11px] font-bold tracking-[0.2em] text-rose-300 uppercase mb-1">Level 1</div>
+      <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-white mb-2">OUT OF BALLS</h2>
+      <p id="fail-progress-text" class="text-xs font-medium text-slate-300 mb-6">Reached 0% of the track</p>
+
+      <button id="btn-try-again" type="button"
+        class="cta-retry w-full py-3.5 rounded-2xl text-sm sm:text-base font-extrabold tracking-wide text-white cursor-pointer">
+        Try Again
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. PERSISTENCE (localStorage) & CONSTANTS
+      // ============================================================
+      const SAVE_KEY = 'melon_roll_3d_v1';
+      const BALL_RADIUS = 0.68;
+      const START_BALLS = 3;
+      const SLAB_THICKNESS = 1.15;
+      const GRAVITY = -36;
+
+      function loadSave() {
+        const defaults = {
+          level: 1,
+          coins: 0,
+          bestLevel: 1,
+          soundOn: true,
+          tickets: 0,
+          keys: 0
+        };
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return defaults;
+          const parsed = JSON.parse(raw);
+          const lvl = Number.isFinite(parsed.level) && parsed.level >= 1 ? Math.floor(parsed.level) : 1;
+          const best = Number.isFinite(parsed.bestLevel) && parsed.bestLevel >= lvl ? Math.floor(parsed.bestLevel) : lvl;
+          return {
+            level: lvl,
+            coins: Number.isFinite(parsed.coins) && parsed.coins >= 0 ? Math.floor(parsed.coins) : 0,
+            bestLevel: best,
+            soundOn: typeof parsed.soundOn === 'boolean' ? parsed.soundOn : true,
+            tickets: Number.isFinite(parsed.tickets) && parsed.tickets >= 0 ? Math.floor(parsed.tickets) : 0,
+            keys: Number.isFinite(parsed.keys) && parsed.keys >= 0 ? Math.floor(parsed.keys) : 0
+          };
+        } catch {
+          return defaults;
+        }
+      }
+
+      function persistSave() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+        } catch {
+          // Ignore storage quota/private mode errors gracefully
+        }
+      }
+
+      const saveData = loadSave();
+
+      // ============================================================
+      // 2. SEEDED PRNG (deterministic infinite levels)
+      // ============================================================
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // ============================================================
+      // 3. PROCEDURAL WEB AUDIO ENGINE
+      // ============================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.enabled = saveData.soundOn;
+          this.noiseBuf = null;
+          this.lastRailTime = 0;
+          this.lastHitTime = 0;
+        }
+
+        unlock() {
+          if (!this.enabled) return;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            try {
+              this.ctx = new AudioCtx();
+              this.buildNoiseBuffer();
+            } catch {
+              return;
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+
+        buildNoiseBuffer() {
+          const sr = this.ctx.sampleRate;
+          const len = Math.floor(sr * 0.28);
+          const buf = this.ctx.createBuffer(1, len, sr);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.8);
+          }
+          this.noiseBuf = buf;
+        }
+
+        toggle() {
+          this.enabled = !this.enabled;
+          saveData.soundOn = this.enabled;
+          persistSave();
+          if (this.enabled) this.unlock();
+          return this.enabled;
+        }
+
+        tone(freqStart, freqEnd, dur, type = 'sine', vol = 0.14, delay = 0) {
+          if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freqStart, now);
+          if (freqEnd !== freqStart) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + dur);
+          }
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        }
+
+        coin() {
+          this.tone(987, 1318, 0.09, 'sine', 0.11, 0);
+          this.tone(1318, 1760, 0.16, 'triangle', 0.09, 0.06);
+        }
+
+        extraBall() {
+          this.tone(523, 659, 0.1, 'sine', 0.13, 0);
+          this.tone(659, 784, 0.1, 'sine', 0.13, 0.07);
+          this.tone(784, 1046, 0.22, 'triangle', 0.12, 0.14);
+        }
+
+        special() {
+          this.tone(698, 880, 0.11, 'triangle', 0.12, 0);
+          this.tone(880, 1175, 0.12, 'triangle', 0.12, 0.07);
+          this.tone(1175, 1568, 0.24, 'sine', 0.13, 0.14);
+        }
+
+        checkpoint() {
+          this.tone(587, 880, 0.14, 'sine', 0.12, 0);
+          this.tone(880, 1175, 0.26, 'sine', 0.1, 0.08);
+        }
+
+        crateSmash() {
+          if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          if (this.noiseBuf) {
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.noiseBuf;
+            const filt = this.ctx.createBiquadFilter();
+            filt.type = 'bandpass';
+            filt.frequency.setValueAtTime(640 + Math.random() * 240, now);
+            filt.Q.setValueAtTime(0.9, now);
+            const g = this.ctx.createGain();
+            g.gain.setValueAtTime(0.24, now);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+            src.connect(filt);
+            filt.connect(g);
+            g.connect(this.ctx.destination);
+            src.start(now);
+          }
+          this.tone(185, 72, 0.13, 'square', 0.09, 0);
+        }
+
+        railTap(speed) {
+          const t = performance.now();
+          if (t - this.lastRailTime < 110) return;
+          this.lastRailTime = t;
+          const vol = Math.min(0.11, 0.03 + speed * 0.005);
+          this.tone(240 + Math.random() * 60, 120, 0.06, 'triangle', vol, 0);
+        }
+
+        hit(heavy = false) {
+          const t = performance.now();
+          if (t - this.lastHitTime < 140) return;
+          this.lastHitTime = t;
+          this.tone(heavy ? 155 : 195, 52, heavy ? 0.22 : 0.14, 'sawtooth', heavy ? 0.18 : 0.11, 0);
+        }
+
+        fall() {
+          this.tone(420, 120, 0.42, 'sine', 0.13, 0);
+          this.tone(260, 88, 0.48, 'triangle', 0.08, 0.05);
+        }
+
+        win() {
+          const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+          notes.forEach((n, i) => {
+            this.tone(n, n * 1.005, i === notes.length - 1 ? 0.55 : 0.18, 'triangle', 0.12, i * 0.075);
+          });
+        }
+      }
+
+      const sfx = new SoundEngine();
+
+      // ============================================================
+      // 4. PROCEDURAL TEXTURES (Zero External Assets)
+      // ============================================================
+      function makeCanvas(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        return c;
+      }
+
+      function createTextures() {
+        // 4A. Watermelon striped texture
+        const wmC = makeCanvas(512, 256);
+        const wmCtx = wmC.getContext('2d');
+        const bgGrad = wmCtx.createLinearGradient(0, 0, 0, 256);
+        bgGrad.addColorStop(0, '#0f4716');
+        bgGrad.addColorStop(0.14, '#50c932');
+        bgGrad.addColorStop(0.5, '#69dc3f');
+        bgGrad.addColorStop(0.86, '#4bc230');
+        bgGrad.addColorStop(1, '#0d3f14');
+        wmCtx.fillStyle = bgGrad;
+        wmCtx.fillRect(0, 0, 512, 256);
+
+        // Mottled light green patches
+        const prng = mulberry32(991);
+        for (let i = 0; i < 240; i++) {
+          wmCtx.fillStyle = prng() > 0.45 ? 'rgba(165, 244, 104, 0.22)' : 'rgba(20, 92, 22, 0.16)';
+          const rx = prng() * 512;
+          const ry = 20 + prng() * 216;
+          wmCtx.beginPath();
+          wmCtx.ellipse(rx, ry, 4 + prng() * 14, 3 + prng() * 10, prng() * Math.PI, 0, Math.PI * 2);
+          wmCtx.fill();
+        }
+
+        // Bold dark wavy watermelon stripes radiating from poles
+        const stripes = 11;
+        for (let s = 0; s < stripes; s++) {
+          const baseX = (s + 0.5) * (512 / stripes);
+          wmCtx.beginPath();
+          for (let y = 0; y <= 256; y += 4) {
+            const v = y / 256;
+            const env = Math.sin(v * Math.PI);
+            const wave = Math.sin(v * 20 + s * 1.9) * 5.2 * env + Math.sin(v * 44 + s * 3.1) * 2.2 * env;
+            const halfW = (3.5 + 11.5 * Math.pow(env, 0.72)) * (0.85 + 0.25 * Math.sin(v * 14 + s));
+            const x = baseX + wave - halfW;
+            if (y === 0) wmCtx.moveTo(x, y);
+            else wmCtx.lineTo(x, y);
+          }
+          for (let y = 256; y >= 0; y -= 4) {
+            const v = y / 256;
+            const env = Math.sin(v * Math.PI);
+            const wave = Math.sin(v * 20 + s * 1.9) * 5.2 * env + Math.sin(v * 44 + s * 3.1) * 2.2 * env;
+            const halfW = (3.5 + 11.5 * Math.pow(env, 0.72)) * (0.85 + 0.25 * Math.sin(v * 14 + s));
+            const x = baseX + wave + halfW;
+            wmCtx.lineTo(x, y);
+          }
+          wmCtx.closePath();
+          wmCtx.fillStyle = '#0e4c18';
+          wmCtx.fill();
+          // Subtle inner darker core
+          wmCtx.strokeStyle = 'rgba(8, 52, 14, 0.65)';
+          wmCtx.lineWidth = 2;
+          wmCtx.stroke();
+        }
+        // Subtle stem scars at poles
+        wmCtx.fillStyle = '#1f2e12';
+        wmCtx.fillRect(0, 0, 512, 8);
+        wmCtx.fillStyle = '#2d4718';
+        wmCtx.fillRect(0, 248, 512, 8);
+
+        const watermelonTex = new THREE.CanvasTexture(wmC);
+        watermelonTex.wrapS = THREE.RepeatWrapping;
+        watermelonTex.anisotropy = 4;
+
+        // 4B. Golden brick runway texture + bump map
+        const brC = makeCanvas(512, 512);
+        const brCtx = brC.getContext('2d');
+        const bmC = makeCanvas(512, 512);
+        const bmCtx = bmC.getContext('2d');
+
+        brCtx.fillStyle = '#d39b18';
+        brCtx.fillRect(0, 0, 512, 512);
+        bmCtx.fillStyle = '#383838';
+        bmCtx.fillRect(0, 0, 512, 512);
+
+        const brRng = mulberry32(421);
+        const rows = 8;
+        const cols = 4;
+        const bh = 512 / rows;
+        const bw = 512 / cols;
+        const palette = ['#f9dd49', '#f6d136', '#f2c62c', '#fbe35e', '#eed03a', '#f4cc32'];
+
+        for (let r = 0; r < rows; r++) {
+          const offset = (r % 2) * (bw * 0.5);
+          for (let c = -1; c <= cols; c++) {
+            const x = c * bw + offset;
+            const y = r * bh;
+            const gap = 3.5;
+            const color = palette[Math.floor(brRng() * palette.length)];
+
+            // Brick body
+            brCtx.fillStyle = color;
+            brCtx.fillRect(x + gap, y + gap, bw - gap * 2, bh - gap * 2);
+
+            // Top bevel highlight
+            brCtx.fillStyle = 'rgba(255, 250, 200, 0.34)';
+            brCtx.fillRect(x + gap, y + gap, bw - gap * 2, 5);
+            brCtx.fillRect(x + gap, y + gap, 4, bh - gap * 2);
+
+            // Bottom bevel shade
+            brCtx.fillStyle = 'rgba(180, 122, 10, 0.28)';
+            brCtx.fillRect(x + gap, y + bh - gap - 5, bw - gap * 2, 5);
+
+            // Subtle stone speckles
+            for (let k = 0; k < 10; k++) {
+              brCtx.fillStyle = brRng() > 0.5 ? 'rgba(255,248,185,0.22)' : 'rgba(165,112,8,0.16)';
+              brCtx.fillRect(
+                x + gap + brRng() * (bw - gap * 2 - 4),
+                y + gap + brRng() * (bh - gap * 2 - 4),
+                3 + brRng() * 5,
+                2 + brRng() * 3
+              );
+            }
+
+            // Bump brick raised center
+            const bv = 195 + Math.floor(brRng() * 45);
+            bmCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+            bmCtx.fillRect(x + gap + 1, y + gap + 1, bw - gap * 2 - 2, bh - gap * 2 - 2);
+          }
+        }
+
+        const brickTex = new THREE.CanvasTexture(brC);
+        brickTex.wrapS = THREE.RepeatWrapping;
+        brickTex.wrapT = THREE.RepeatWrapping;
+        brickTex.anisotropy = 4;
+
+        const brickBump = new THREE.CanvasTexture(bmC);
+        brickBump.wrapS = THREE.RepeatWrapping;
+        brickBump.wrapT = THREE.RepeatWrapping;
+
+        // 4C. Warm orange-brown edge trim brick texture
+        const edC = makeCanvas(128, 256);
+        const edCtx = edC.getContext('2d');
+        edCtx.fillStyle = '#99581f';
+        edCtx.fillRect(0, 0, 128, 256);
+        for (let r = 0; r < 6; r++) {
+          const y = r * (256 / 6);
+          edCtx.fillStyle = r % 2 === 0 ? '#cc8132' : '#c07529';
+          edCtx.fillRect(4, y + 3, 120, 256 / 6 - 6);
+          edCtx.fillStyle = 'rgba(255,220,170,0.22)';
+          edCtx.fillRect(4, y + 3, 120, 4);
+        }
+        const edgeTex = new THREE.CanvasTexture(edC);
+        edgeTex.wrapS = THREE.RepeatWrapping;
+        edgeTex.wrapT = THREE.RepeatWrapping;
+
+        // 4D. Wooden tubular rail texture (with oval knots like video_1.mp4!)
+        const wdC = makeCanvas(256, 128);
+        const wdCtx = wdC.getContext('2d');
+        wdCtx.fillStyle = '#b46f55';
+        wdCtx.fillRect(0, 0, 256, 128);
+        const wdRng = mulberry32(802);
+        for (let i = 0; i < 48; i++) {
+          wdCtx.strokeStyle = i % 2 === 0 ? 'rgba(130, 68, 48, 0.36)' : 'rgba(224, 158, 128, 0.25)';
+          wdCtx.lineWidth = 1.5 + wdRng() * 2.5;
+          const y = wdRng() * 128;
+          wdCtx.beginPath();
+          wdCtx.moveTo(0, y);
+          wdCtx.bezierCurveTo(85, y + (wdRng() - 0.5) * 14, 170, y + (wdRng() - 0.5) * 14, 256, y);
+          wdCtx.stroke();
+        }
+        // Dark knot dots
+        for (let k = 0; k < 5; k++) {
+          const kx = 24 + wdRng() * 208;
+          const ky = 20 + wdRng() * 88;
+          wdCtx.fillStyle = '#6c3a2c';
+          wdCtx.beginPath();
+          wdCtx.ellipse(kx, ky, 7 + wdRng() * 4, 4 + wdRng() * 2, 0, 0, Math.PI * 2);
+          wdCtx.fill();
+        }
+        const woodRailTex = new THREE.CanvasTexture(wdC);
+        woodRailTex.wrapS = THREE.RepeatWrapping;
+        woodRailTex.wrapT = THREE.RepeatWrapping;
+
+        // 4E. Hammer dark grooved bark log texture
+        const bkC = makeCanvas(256, 256);
+        const bkCtx = bkC.getContext('2d');
+        bkCtx.fillStyle = '#5a321e';
+        bkCtx.fillRect(0, 0, 256, 256);
+        const bkRng = mulberry32(319);
+        for (let i = 0; i < 90; i++) {
+          bkCtx.fillStyle = bkRng() > 0.5 ? '#3e2012' : '#73442a';
+          const x = bkRng() * 256;
+          const y = bkRng() * 256;
+          bkCtx.fillRect(x, y, 28 + bkRng() * 48, 3 + bkRng() * 6);
+        }
+        const barkTex = new THREE.CanvasTexture(bkC);
+        barkTex.wrapS = THREE.RepeatWrapping;
+        barkTex.wrapT = THREE.RepeatWrapping;
+
+        // 4F. Breakable wooden crate texture
+        const crC = makeCanvas(256, 256);
+        const crCtx = crC.getContext('2d');
+        crCtx.fillStyle = '#6b3819';
+        crCtx.fillRect(0, 0, 256, 256);
+        // Inner plank recess
+        crCtx.fillStyle = '#4e2710';
+        crCtx.fillRect(28, 28, 200, 200);
+        // Horizontal planks
+        crCtx.strokeStyle = '#331708';
+        crCtx.lineWidth = 4;
+        for (let p = 1; p <= 3; p++) {
+          const py = 28 + p * 50;
+          crCtx.beginPath();
+          crCtx.moveTo(28, py);
+          crCtx.lineTo(228, py);
+          crCtx.stroke();
+        }
+        // Subtle plank sheen
+        crCtx.fillStyle = 'rgba(255, 195, 130, 0.08)';
+        crCtx.fillRect(32, 34, 192, 16);
+        crCtx.fillRect(32, 134, 192, 16);
+        // Diagonal brace
+        crCtx.strokeStyle = '#7e431f';
+        crCtx.lineWidth = 28;
+        crCtx.beginPath();
+        crCtx.moveTo(30, 226);
+        crCtx.lineTo(226, 30);
+        crCtx.stroke();
+        // Outer thick wooden frame
+        crCtx.strokeStyle = '#824621';
+        crCtx.lineWidth = 34;
+        crCtx.strokeRect(17, 17, 222, 222);
+        // Frame bevel highlight
+        crCtx.strokeStyle = 'rgba(255, 205, 150, 0.22)';
+        crCtx.lineWidth = 4;
+        crCtx.strokeRect(3, 3, 250, 250);
+        crCtx.strokeStyle = '#2d1508';
+        crCtx.lineWidth = 4;
+        crCtx.strokeRect(34, 34, 188, 188);
+
+        const crateTex = new THREE.CanvasTexture(crC);
+        crateTex.anisotropy = 4;
+
+        // 4G. Carved grey-lavender stone block texture
+        const stC = makeCanvas(256, 256);
+        const stCtx = stC.getContext('2d');
+        stCtx.fillStyle = '#9aa0b3';
+        stCtx.fillRect(0, 0, 256, 256);
+        // Inner carved square panel
+        stCtx.fillStyle = '#777c90';
+        stCtx.fillRect(36, 36, 184, 184);
+        stCtx.fillStyle = '#898ea2';
+        stCtx.fillRect(58, 58, 140, 140);
+        // Inner bevel shadow
+        stCtx.strokeStyle = '#535768';
+        stCtx.lineWidth = 8;
+        stCtx.strokeRect(36, 36, 184, 184);
+        stCtx.strokeStyle = 'rgba(240, 245, 255, 0.4)';
+        stCtx.lineWidth = 5;
+        stCtx.strokeRect(8, 8, 240, 240);
+        // Corner rivets
+        stCtx.fillStyle = '#62667a';
+        [[22, 22], [234, 22], [22, 234], [234, 234]].forEach(([rx, ry]) => {
+          stCtx.beginPath();
+          stCtx.arc(rx, ry, 7, 0, Math.PI * 2);
+          stCtx.fill();
+        });
+        // Subtle inner diamond emblem
+        stCtx.strokeStyle = 'rgba(70, 74, 92, 0.45)';
+        stCtx.lineWidth = 6;
+        stCtx.strokeRect(92, 92, 72, 72);
+
+        const stoneTex = new THREE.CanvasTexture(stC);
+        stoneTex.anisotropy = 4;
+
+        // 4H. Checkered finish line strip
+        const ckC = makeCanvas(256, 64);
+        const ckCtx = ckC.getContext('2d');
+        const ts = 32;
+        for (let y = 0; y < 2; y++) {
+          for (let x = 0; x < 8; x++) {
+            ckCtx.fillStyle = (x + y) % 2 === 0 ? '#18181f' : '#ffffff';
+            ckCtx.fillRect(x * ts, y * ts, ts, ts);
+          }
+        }
+        const checkerTex = new THREE.CanvasTexture(ckC);
+        checkerTex.wrapS = THREE.RepeatWrapping;
+        checkerTex.wrapT = THREE.RepeatWrapping;
+
+        // 4I. Blue/yellow checkered Ticket texture
+        const tkC = makeCanvas(128, 192);
+        const tkCtx = tkC.getContext('2d');
+        // Bottom royal blue
+        tkCtx.fillStyle = '#1559ef';
+        tkCtx.fillRect(0, 0, 128, 192);
+        // Top checkered banner
+        for (let y = 0; y < 3; y++) {
+          for (let x = 0; x < 6; x++) {
+            tkCtx.fillStyle = (x + y) % 2 === 0 ? '#11141c' : '#ffffff';
+            tkCtx.fillRect(x * (128 / 6), y * 22, 128 / 6 + 1, 22);
+          }
+        }
+        // Bright gold star in center
+        tkCtx.fillStyle = '#ffd82e';
+        tkCtx.strokeStyle = '#d48d00';
+        tkCtx.lineWidth = 3;
+        tkCtx.beginPath();
+        const cx = 64, cy = 126, spikes = 5, outerR = 34, innerR = 15;
+        for (let i = 0; i < spikes * 2; i++) {
+          const rad = i % 2 === 0 ? outerR : innerR;
+          const ang = (i * Math.PI) / spikes - Math.PI / 2;
+          const px = cx + Math.cos(ang) * rad;
+          const py = cy + Math.sin(ang) * rad;
+          if (i === 0) tkCtx.moveTo(px, py);
+          else tkCtx.lineTo(px, py);
+        }
+        tkCtx.closePath();
+        tkCtx.fill();
+        tkCtx.stroke();
+        const ticketTex = new THREE.CanvasTexture(tkC);
+
+        // 4J. Wooden directional arrow signboard texture (Left & Right)
+        function makeSignTex(dir) {
+          const sC = makeCanvas(256, 96);
+          const sCtx = sC.getContext('2d');
+          sCtx.clearRect(0, 0, 256, 96);
+          // Rounded plank
+          sCtx.fillStyle = '#8b5742';
+          roundRect(sCtx, 6, 8, 244, 80, 38);
+          sCtx.fill();
+          sCtx.fillStyle = '#c48668';
+          roundRect(sCtx, 14, 15, 228, 66, 31);
+          sCtx.fill();
+          sCtx.strokeStyle = '#7c4835';
+          sCtx.lineWidth = 5;
+          roundRect(sCtx, 22, 22, 212, 52, 24);
+          sCtx.stroke();
+          // Three crisp chevrons
+          sCtx.strokeStyle = '#4e353f';
+          sCtx.lineWidth = 10;
+          sCtx.lineCap = 'round';
+          sCtx.lineJoin = 'round';
+          [74, 128, 182].forEach((ax) => {
+            sCtx.beginPath();
+            if (dir === 'left') {
+              sCtx.moveTo(ax + 12, 34);
+              sCtx.lineTo(ax - 10, 48);
+              sCtx.lineTo(ax + 12, 62);
+            } else {
+              sCtx.moveTo(ax - 12, 34);
+              sCtx.lineTo(ax + 10, 48);
+              sCtx.lineTo(ax - 12, 62);
+            }
+            sCtx.stroke();
+          });
+          return new THREE.CanvasTexture(sC);
+        }
+
+        function roundRect(ctx, x, y, w, h, r) {
+          ctx.beginPath();
+          ctx.moveTo(x + r, y);
+          ctx.arcTo(x + w, y, x + w, y + h, r);
+          ctx.arcTo(x + w, y + h, x, y + h, r);
+          ctx.arcTo(x, y + h, x, y, r);
+          ctx.arcTo(x, y, x + w, y, r);
+          ctx.closePath();
+        }
+
+        const signLeftTex = makeSignTex('left');
+        const signRightTex = makeSignTex('right');
+
+        // 4K. Checkpoint glowing cyan pad texture
+        const cpC = makeCanvas(256, 256);
+        const cpCtx = cpC.getContext('2d');
+        cpCtx.fillStyle = '#1f262e';
+        cpCtx.fillRect(0, 0, 256, 256);
+        cpCtx.strokeStyle = '#dce7ee';
+        cpCtx.lineWidth = 14;
+        cpCtx.strokeRect(20, 20, 216, 216);
+        cpCtx.strokeStyle = '#2cf2ff';
+        cpCtx.lineWidth = 16;
+        cpCtx.beginPath();
+        cpCtx.arc(128, 128, 72, 0, Math.PI * 2);
+        cpCtx.stroke();
+        cpCtx.lineWidth = 14;
+        cpCtx.beginPath();
+        cpCtx.arc(128, 128, 36, 0, Math.PI * 2);
+        cpCtx.stroke();
+        const cpGrad = cpCtx.createRadialGradient(128, 128, 6, 128, 128, 110);
+        cpGrad.addColorStop(0, 'rgba(60, 245, 255, 0.7)');
+        cpGrad.addColorStop(0.55, 'rgba(30, 210, 235, 0.2)');
+        cpGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        cpCtx.fillStyle = cpGrad;
+        cpCtx.fillRect(0, 0, 256, 256);
+        const checkpointTex = new THREE.CanvasTexture(cpC);
+
+        // 4L. Coin embossed star texture
+        const cnC = makeCanvas(128, 128);
+        const cnCtx = cnC.getContext('2d');
+        cnCtx.fillStyle = '#ffe03d';
+        cnCtx.fillRect(0, 0, 128, 128);
+        cnCtx.strokeStyle = '#d49a00';
+        cnCtx.lineWidth = 10;
+        cnCtx.beginPath();
+        cnCtx.arc(64, 64, 52, 0, Math.PI * 2);
+        cnCtx.stroke();
+        cnCtx.fillStyle = '#e8b308';
+        cnCtx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const rad = i % 2 === 0 ? 34 : 15;
+          const ang = (i * Math.PI) / 5 - Math.PI / 2;
+          const px = 64 + Math.cos(ang) * rad;
+          const py = 64 + Math.sin(ang) * rad;
+          if (i === 0) cnCtx.moveTo(px, py);
+          else cnCtx.lineTo(px, py);
+        }
+        cnCtx.closePath();
+        cnCtx.fill();
+        cnCtx.strokeStyle = '#b97e00';
+        cnCtx.lineWidth = 3;
+        cnCtx.stroke();
+        const coinTex = new THREE.CanvasTexture(cnC);
+
+        // 4M. Soft radial contact shadow
+        const shC = makeCanvas(128, 128);
+        const shCtx = shC.getContext('2d');
+        const shGrad = shCtx.createRadialGradient(64, 64, 6, 64, 64, 60);
+        shGrad.addColorStop(0, 'rgba(20, 16, 6, 0.56)');
+        shGrad.addColorStop(0.5, 'rgba(20, 16, 6, 0.25)');
+        shGrad.addColorStop(1, 'rgba(20, 16, 6, 0)');
+        shCtx.fillStyle = shGrad;
+        shCtx.fillRect(0, 0, 128, 128);
+        const shadowTex = new THREE.CanvasTexture(shC);
+
+        // 4N. Gradient sky dome texture
+        const skC = makeCanvas(32, 256);
+        const skCtx = skC.getContext('2d');
+        const skGrad = skCtx.createLinearGradient(0, 0, 0, 256);
+        skGrad.addColorStop(0, '#5fd6f0');
+        skGrad.addColorStop(0.36, '#84e8ee');
+        skGrad.addColorStop(0.62, '#aef5ee');
+        skGrad.addColorStop(1, '#79e6df');
+        skCtx.fillStyle = skGrad;
+        skCtx.fillRect(0, 0, 32, 256);
+        const skyTex = new THREE.CanvasTexture(skC);
+
+        return {
+          watermelonTex,
+          brickTex,
+          brickBump,
+          edgeTex,
+          woodRailTex,
+          barkTex,
+          crateTex,
+          stoneTex,
+          checkerTex,
+          ticketTex,
+          signLeftTex,
+          signRightTex,
+          checkpointTex,
+          coinTex,
+          shadowTex,
+          skyTex
+        };
+      }
+
+      // ============================================================
+      // 5. THREE.JS SCENE SETUP
+      // ============================================================
+      const canvas = document.getElementById('game-canvas');
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.Fog('#94eef0', 85, 290);
+
+      const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 460);
+
+      // Lighting (bright cheerful daytime sunlit look matching video_1.mp4)
+      const hemiLight = new THREE.HemisphereLight('#eaffff', '#5ee860', 0.92);
+      hemiLight.position.set(0, 80, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight('#fffbe3', 1.02);
+      dirLight.position.set(28, 62, 34);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      dirLight.shadow.camera.near = 10;
+      dirLight.shadow.camera.far = 160;
+      const shDim = 34;
+      dirLight.shadow.camera.left = -shDim;
+      dirLight.shadow.camera.right = shDim;
+      dirLight.shadow.camera.top = shDim;
+      dirLight.shadow.camera.bottom = -shDim;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+      scene.add(dirLight.target);
+
+      const rimLight = new THREE.DirectionalLight('#a8f7ff', 0.35);
+      rimLight.position.set(-30, 18, -40);
+      scene.add(rimLight);
+
+      const textures = createTextures();
+
+      // Sky dome
+      const skyGeo = new THREE.SphereGeometry(340, 24, 16);
+      const skyMat = new THREE.MeshBasicMaterial({ map: textures.skyTex, side: THREE.BackSide, fog: false });
+      const skyDome = new THREE.Mesh(skyGeo, skyMat);
+      scene.add(skyDome);
+
+      // Shared Reusable Materials
+      const sharedMats = {
+        watermelon: new THREE.MeshStandardMaterial({
+          map: textures.watermelonTex,
+          roughness: 0.22,
+          metalness: 0.04
+        }),
+        rail: new THREE.MeshStandardMaterial({
+          map: textures.woodRailTex,
+          roughness: 0.72,
+          metalness: 0.02
+        }),
+        slabSide: new THREE.MeshStandardMaterial({
+          color: '#3f200e',
+          roughness: 0.92,
+          metalness: 0.02
+        }),
+        edgeTrim: new THREE.MeshStandardMaterial({
+          map: textures.edgeTex,
+          roughness: 0.75,
+          metalness: 0.04
+        }),
+        bark: new THREE.MeshStandardMaterial({
+          map: textures.barkTex,
+          roughness: 0.9,
+          metalness: 0.02
+        }),
+        hammerShaft: new THREE.MeshStandardMaterial({
+          color: '#a96d54',
+          roughness: 0.72
+        }),
+        hammerCollar: new THREE.MeshStandardMaterial({
+          color: '#c9a98e',
+          roughness: 0.45,
+          metalness: 0.25
+        }),
+        hammerPivot: new THREE.MeshStandardMaterial({
+          color: '#8f131b',
+          roughness: 0.35,
+          metalness: 0.25
+        }),
+        crate: new THREE.MeshStandardMaterial({
+          map: textures.crateTex,
+          roughness: 0.82
+        }),
+        stone: new THREE.MeshStandardMaterial({
+          map: textures.stoneTex,
+          roughness: 0.82,
+          metalness: 0.06
+        }),
+        coinFace: new THREE.MeshStandardMaterial({
+          map: textures.coinTex,
+          roughness: 0.28,
+          metalness: 0.65,
+          emissive: '#593e00',
+          emissiveIntensity: 0.18
+        }),
+        coinRim: new THREE.MeshStandardMaterial({
+          color: '#eab000',
+          roughness: 0.25,
+          metalness: 0.78
+        }),
+        goldKey: new THREE.MeshStandardMaterial({
+          color: '#ffd829',
+          roughness: 0.25,
+          metalness: 0.72,
+          emissive: '#6e4e00',
+          emissiveIntensity: 0.2
+        }),
+        goldHalo: new THREE.MeshBasicMaterial({
+          color: '#ffe866'
+        }),
+        ticketMat: new THREE.MeshStandardMaterial({
+          map: textures.ticketTex,
+          roughness: 0.3,
+          metalness: 0.08,
+          side: THREE.DoubleSide
+        }),
+        checkpointPad: new THREE.MeshBasicMaterial({
+          map: textures.checkpointTex
+        }),
+        checkpointCol: new THREE.MeshBasicMaterial({
+          color: '#4cf4ff',
+          transparent: true,
+          opacity: 0.18,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        }),
+        checker: new THREE.MeshStandardMaterial({
+          map: textures.checkerTex,
+          roughness: 0.6
+        }),
+        archRed: new THREE.MeshStandardMaterial({
+          color: '#da1a4c',
+          roughness: 0.28,
+          metalness: 0.12
+        }),
+        archPurple: new THREE.MeshStandardMaterial({
+          color: '#6b19ba',
+          roughness: 0.3,
+          metalness: 0.18
+        }),
+        archWhite: new THREE.MeshBasicMaterial({
+          color: '#ffffff'
+        }),
+        debrisCrate: new THREE.MeshStandardMaterial({
+          map: textures.crateTex,
+          roughness: 0.85
+        }),
+        shadow: new THREE.MeshBasicMaterial({
+          map: textures.shadowTex,
+          transparent: true,
+          depthWrite: false
+        })
+      };
+
+      // Shared Reusable Geometries
+      const sharedGeos = {
+        crate: new THREE.BoxGeometry(1.16, 1.16, 1.16),
+        debris: new THREE.BoxGeometry(0.46, 0.46, 0.46),
+        stone: new THREE.BoxGeometry(1.65, 1.65, 1.65),
+        coin: new THREE.CylinderGeometry(0.56, 0.56, 0.16, 20),
+        extraBall: new THREE.SphereGeometry(BALL_RADIUS * 0.92, 22, 16),
+        spark: new THREE.BoxGeometry(0.18, 0.18, 0.7),
+        starPuff: new THREE.OctahedronGeometry(0.22, 0),
+        cloudSphere: new THREE.SphereGeometry(1, 10, 8)
+      };
+      sharedGeos.coin.rotateX(Math.PI / 2);
+
+      // Player Ball & Contact Shadow
+      const playerMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(BALL_RADIUS, 32, 24),
+        sharedMats.watermelon
+      );
+      playerMesh.castShadow = true;
+      playerMesh.receiveShadow = false;
+      scene.add(playerMesh);
+
+      const shadowDisc = new THREE.Mesh(
+        new THREE.PlaneGeometry(BALL_RADIUS * 2.7, BALL_RADIUS * 2.7),
+        sharedMats.shadow
+      );
+      shadowDisc.rotation.x = -Math.PI / 2;
+      scene.add(shadowDisc);
+
+      // ============================================================
+      // 6. VALLEY LANDSCAPE, RIVERS, LOW-POLY TREES & CLOUDS
+      // ============================================================
+      const valleyGroup = new THREE.Group();
+      scene.add(valleyGroup);
+
+      const riverPoints = [];
+      function riverXAtZ(z) {
+        return Math.sin(z * 0.019) * 34 + Math.cos(z * 0.0085) * 18 + 26;
+      }
+
+      function buildValleyEnvironment() {
+        const size = 480;
+        const segs = 68;
+        const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+        geo.rotateX(-Math.PI / 2);
+
+        const pos = geo.attributes.position;
+        const colors = new Float32Array(pos.count * 3);
+        const cLow = new THREE.Color('#42db3c');
+        const cMid = new THREE.Color('#5be845');
+        const cHill = new THREE.Color('#70f04d');
+        const cBank = new THREE.Color('#8ee85a');
+        const cMesa = new THREE.Color('#c8be96');
+        const tmp = new THREE.Color();
+
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          const distFromRiver = Math.abs(x - riverXAtZ(z));
+          const rad = Math.hypot(x, z);
+
+          // Rolling hills
+          let h = -22 + Math.sin(x * 0.032) * 3.8 + Math.cos(z * 0.028) * 3.6 + Math.sin((x + z) * 0.018) * 5.2;
+
+          // Carve smooth river basin
+          if (distFromRiver < 19) {
+            const t = distFromRiver / 19;
+            h = -28.5 + (h - -28.5) * (t * t);
+          }
+
+          // Distant hills / dramatic mesa ridges
+          if (rad > 125) {
+            const rt = Math.min(1, (rad - 125) / 95);
+            h += rt * rt * 26 * (0.65 + 0.35 * Math.sin(Math.atan2(z, x) * 5 + 0.7));
+          }
+
+          // Subtle low-poly mesa plateau far behind track
+          const mesaDist = Math.hypot(x + 28, z + 178);
+          if (mesaDist < 55) {
+            const mt = 1 - mesaDist / 55;
+            const plateau = Math.min(1, mt * 2.1);
+            h += plateau * 24;
+          }
+
+          pos.setY(i, h);
+
+          if (h > -8 && mesaDist < 58) {
+            tmp.copy(cMesa);
+          } else if (distFromRiver < 15) {
+            tmp.copy(cBank);
+          } else if (h < -21) {
+            tmp.copy(cLow);
+          } else if (h < -14) {
+            tmp.copy(cMid);
+          } else {
+            tmp.copy(cHill);
+          }
+          // Subtle per-vertex brightness variation
+          const jitter = 0.94 + 0.12 * Math.sin(x * 0.17 + z * 0.23);
+          colors[i * 3] = Math.min(1, tmp.r * jitter);
+          colors[i * 3 + 1] = Math.min(1, tmp.g * jitter);
+          colors[i * 3 + 2] = Math.min(1, tmp.b * jitter);
+        }
+
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geo.computeVertexNormals();
+
+        const terrainMat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          flatShading: true,
+          roughness: 0.92,
+          metalness: 0.0
+        });
+        const terrain = new THREE.Mesh(geo, terrainMat);
+        terrain.receiveShadow = false;
+        valleyGroup.add(terrain);
+
+        // Winding bright turquoise river ribbon
+        const rLen = 460;
+        const rSegs = 90;
+        const rWidth = 22;
+        const rGeo = new THREE.BufferGeometry();
+        const rVerts = [];
+        const rIdx = [];
+        for (let i = 0; i <= rSegs; i++) {
+          const z = -rLen * 0.5 + (i / rSegs) * rLen;
+          const cx = riverXAtZ(z);
+          rVerts.push(cx - rWidth, -24.1, z);
+          rVerts.push(cx + rWidth, -24.1, z);
+          if (i < rSegs) {
+            const b = i * 2;
+            rIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+          }
+        }
+        rGeo.setAttribute('position', new THREE.Float32BufferAttribute(rVerts, 3));
+        rGeo.setIndex(rIdx);
+        rGeo.computeVertexNormals();
+        const riverMat = new THREE.MeshBasicMaterial({ color: '#27ebd8' });
+        const riverMesh = new THREE.Mesh(rGeo, riverMat);
+        valleyGroup.add(riverMesh);
+
+        // Instanced low-poly pine trees
+        const treeCount = 190;
+        const rng = mulberry32(777);
+        const trunkGeo = new THREE.CylinderGeometry(0.32, 0.45, 2.8, 5);
+        const coneGeo = new THREE.ConeGeometry(2.15, 7.2, 6);
+        const coneGeo2 = new THREE.ConeGeometry(1.6, 5.2, 6);
+        const trunkMat = new THREE.MeshStandardMaterial({ color: '#6e4527', flatShading: true, roughness: 0.95 });
+        const pineMat = new THREE.MeshStandardMaterial({ color: '#2eaa35', flatShading: true, roughness: 0.88 });
+        const pineMatTop = new THREE.MeshStandardMaterial({ color: '#45c83e', flatShading: true, roughness: 0.88 });
+
+        const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
+        const cones1 = new THREE.InstancedMesh(coneGeo, pineMat, treeCount);
+        const cones2 = new THREE.InstancedMesh(coneGeo2, pineMatTop, treeCount);
+        const dummy = new THREE.Object3D();
+
+        let placed = 0;
+        let attempts = 0;
+        while (placed < treeCount && attempts < 1400) {
+          attempts++;
+          const x = (rng() - 0.5) * 320;
+          const z = (rng() - 0.5) * 320;
+          if (Math.abs(x - riverXAtZ(z)) < 17) continue;
+          const rad = Math.hypot(x, z);
+          if (rad > 175) continue;
+          const h = -22 + Math.sin(x * 0.032) * 3.8 + Math.cos(z * 0.028) * 3.6 + Math.sin((x + z) * 0.018) * 5.2;
+          const sc = 0.85 + rng() * 1.15;
+
+          dummy.position.set(x, h + 1.1 * sc, z);
+          dummy.scale.set(sc, sc, sc);
+          dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+          dummy.updateMatrix();
+          trunks.setMatrixAt(placed, dummy.matrix);
+
+          dummy.position.set(x, h + 5.1 * sc, z);
+          dummy.updateMatrix();
+          cones1.setMatrixAt(placed, dummy.matrix);
+
+          dummy.position.set(x, h + 7.6 * sc, z);
+          dummy.updateMatrix();
+          cones2.setMatrixAt(placed, dummy.matrix);
+          placed++;
+        }
+        trunks.count = placed;
+        cones1.count = placed;
+        cones2.count = placed;
+        valleyGroup.add(trunks, cones1, cones2);
+
+        // Fluffy rounded valley bushes / leafy trees
+        const bushCount = 85;
+        const bushGeo = new THREE.IcosahedronGeometry(2.3, 1);
+        const bushMat = new THREE.MeshStandardMaterial({ color: '#45d43d', flatShading: true, roughness: 0.9 });
+        const bushes = new THREE.InstancedMesh(bushGeo, bushMat, bushCount);
+        let bp = 0;
+        for (let i = 0; i < 400 && bp < bushCount; i++) {
+          const x = (rng() - 0.5) * 260;
+          const z = (rng() - 0.5) * 260;
+          if (Math.abs(x - riverXAtZ(z)) < 18) continue;
+          const h = -22 + Math.sin(x * 0.032) * 3.8 + Math.cos(z * 0.028) * 3.6 + Math.sin((x + z) * 0.018) * 5.2;
+          const sc = 0.7 + rng() * 1.25;
+          dummy.position.set(x, h + 0.9 * sc, z);
+          dummy.scale.set(sc, sc * 0.85, sc);
+          dummy.rotation.set(rng() * 0.4, rng() * Math.PI * 2, 0);
+          dummy.updateMatrix();
+          bushes.setMatrixAt(bp, dummy.matrix);
+          bp++;
+        }
+        bushes.count = bp;
+        valleyGroup.add(bushes);
+      }
+
+      // Soft puffy clouds drifting slowly
+      const cloudGroup = new THREE.Group();
+      scene.add(cloudGroup);
+      const clouds = [];
+      function buildClouds() {
+        const cMat = new THREE.MeshBasicMaterial({ color: '#e9ffff', transparent: true, opacity: 0.82, fog: false });
+        const rng = mulberry32(551);
+        for (let i = 0; i < 20; i++) {
+          const g = new THREE.Group();
+          const puffs = 3 + Math.floor(rng() * 3);
+          for (let p = 0; p < puffs; p++) {
+            const m = new THREE.Mesh(sharedGeos.cloudSphere, cMat);
+            const r = 4 + rng() * 4.5;
+            m.scale.set(r * 1.45, r * 0.68, r * 0.95);
+            m.position.set((p - puffs * 0.5) * 5.5, (rng() - 0.3) * 1.8, (rng() - 0.5) * 2.5);
+            g.add(m);
+          }
+          g.position.set((rng() - 0.5) * 300, 28 + rng() * 38, (rng() - 0.5) * 300);
+          g.userData.speed = 0.6 + rng() * 1.1;
+          cloudGroup.add(g);
+          clouds.push(g);
+        }
+      }
+
+      buildValleyEnvironment();
+      buildClouds();
+
+      // ============================================================
+      // 7. TRACK GEOMETRY HELPERS & LEVEL GENERATOR
+      // ============================================================
+      // Direction helper: 0 = Forward(-Z), 1 = Right(+X), 3 = Left(-X)
+      const DIRS = {
+        0: { fx: 0, fz: -1, rx: 1, rz: 0, yaw: 0 },
+        1: { fx: 1, fz: 0, rx: 0, rz: 1, yaw: -Math.PI / 2 },
+        3: { fx: -1, fz: 0, rx: 0, rz: -1, yaw: Math.PI / 2 }
+      };
+
+      function getLeftDir(d) {
+        return d === 0 ? 3 : d === 1 ? 0 : 0; // keep -Z bias so tracks never loop backward
+      }
+      function getRightDir(d) {
+        return d === 0 ? 1 : d === 3 ? 0 : 0;
+      }
+
+      // Dynamic level container & disposable resources tracker
+      const levelGroup = new THREE.Group();
+      scene.add(levelGroup);
+      const fxGroup = new THREE.Group();
+      scene.add(fxGroup);
+
+      let disposableGeos = [];
+      let disposableMats = [];
+
+      function trackDisposableGeo(g) {
+        disposableGeos.push(g);
+        return g;
+      }
+      function trackDisposableMat(m) {
+        disposableMats.push(m);
+        return m;
+      }
+
+      function clearLevelGroup() {
+        while (levelGroup.children.length > 0) levelGroup.remove(levelGroup.children[0]);
+        while (fxGroup.children.length > 0) fxGroup.remove(fxGroup.children[0]);
+        for (const g of disposableGeos) g.dispose();
+        for (const m of disposableMats) m.dispose();
+        disposableGeos = [];
+        disposableMats = [];
+      }
+
+      // Level runtime data
+      let levelData = null;
+      let hammers = [];
+      let crates = [];
+      let stones = [];
+      let pickups = [];
+      let checkpoints = [];
+      let debris = [];
+      let sparks = [];
+
+      // Create straight segment height & slope functions
+      function attachProfile(seg) {
+        seg.heightAt = (s) => {
+          const t = Math.max(0, Math.min(1, s / seg.length));
+          if (seg.profile === 'hump') {
+            return seg.y0 + Math.sin(t * Math.PI) * seg.humpAmp;
+          }
+          if (seg.profile === 'ramp') {
+            const sm = t * t * (3 - 2 * t);
+            return seg.y0 + (seg.y1 - seg.y0) * sm;
+          }
+          return seg.y0;
+        };
+        seg.slopeAt = (s) => {
+          const eps = 0.08;
+          const h1 = seg.heightAt(Math.max(0, s - eps));
+          const h2 = seg.heightAt(Math.min(seg.length, s + eps));
+          return (h2 - h1) / Math.max(0.01, Math.min(seg.length, s + eps) - Math.max(0, s - eps));
+        };
+      }
+
+      function buildStraightSegmentMesh(seg) {
+        const d = DIRS[seg.dir];
+        const hw = seg.width * 0.5;
+        const borderW = 0.48;
+        const innerHW = hw - borderW;
+        const steps = seg.profile === 'flat' ? 2 : 24;
+
+        // Top brick surface
+        const topPos = [];
+        const topUV = [];
+        const topIdx = [];
+
+        // Left & right orange-brown edge border strips
+        const edgePos = [];
+        const edgeUV = [];
+        const edgeIdx = [];
+
+        // Underside & dark vertical walls
+        const sidePos = [];
+        const sideIdx = [];
+
+        const pushQuad = (arr, idxArr, a, b, c, dPt) => {
+          const base = arr.length / 3;
+          arr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], dPt[0], dPt[1], dPt[2]);
+          idxArr.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        };
+
+        for (let i = 0; i <= steps; i++) {
+          const s = (i / steps) * seg.length;
+          const cx = seg.x0 + d.fx * s;
+          const cz = seg.z0 + d.fz * s;
+          const y = seg.heightAt(s);
+
+          // Inner top golden brick vertices
+          topPos.push(cx - d.rx * innerHW, y, cz - d.rz * innerHW);
+          topPos.push(cx + d.rx * innerHW, y, cz + d.rz * innerHW);
+          topUV.push(0, s / 4.2, (innerHW * 2) / 4.8, s / 4.2);
+
+          // Left border strip
+          const lb = edgePos.length / 3;
+          edgePos.push(cx - d.rx * hw, y, cz - d.rz * hw);
+          edgePos.push(cx - d.rx * innerHW, y + 0.004, cz - d.rz * innerHW);
+          edgeUV.push(0, s / 3.5, 1, s / 3.5);
+          // Right border strip
+          edgePos.push(cx + d.rx * innerHW, y + 0.004, cz + d.rz * innerHW);
+          edgePos.push(cx + d.rx * hw, y, cz + d.rz * hw);
+          edgeUV.push(0, s / 3.5, 1, s / 3.5);
+
+          // Side slab vertices (left top, left bot, right top, right bot)
+          sidePos.push(cx - d.rx * hw, y, cz - d.rz * hw);
+          sidePos.push(cx - d.rx * hw, y - SLAB_THICKNESS, cz - d.rz * hw);
+          sidePos.push(cx + d.rx * hw, y, cz + d.rz * hw);
+          sidePos.push(cx + d.rx * hw, y - SLAB_THICKNESS, cz + d.rz * hw);
+
+          if (i < steps) {
+            const b = i * 2;
+            topIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+
+            const eb = i * 4;
+            edgeIdx.push(eb, eb + 1, eb + 4, eb + 1, eb + 5, eb + 4);
+            edgeIdx.push(eb + 2, eb + 3, eb + 6, eb + 3, eb + 7, eb + 6);
+
+            const sb = i * 4;
+            // Left outer wall
+            sideIdx.push(sb, sb + 4, sb + 1, sb + 1, sb + 4, sb + 5);
+            // Right outer wall
+            sideIdx.push(sb + 2, sb + 3, sb + 6, sb + 3, sb + 7, sb + 6);
+            // Bottom underside
+            sideIdx.push(sb + 1, sb + 5, sb + 3, sb + 3, sb + 5, sb + 7);
+          }
+        }
+
+        // Front/back end caps of slab
+        const endCapS = [0, seg.length];
+        endCapS.forEach((s, ci) => {
+          const cx = seg.x0 + d.fx * s;
+          const cz = seg.z0 + d.fz * s;
+          const y = seg.heightAt(s);
+          const L0 = [cx - d.rx * hw, y, cz - d.rz * hw];
+          const R0 = [cx + d.rx * hw, y, cz + d.rz * hw];
+          const R1 = [cx + d.rx * hw, y - SLAB_THICKNESS, cz + d.rz * hw];
+          const L1 = [cx - d.rx * hw, y - SLAB_THICKNESS, cz - d.rz * hw];
+          if (ci === 0) pushQuad(sidePos, sideIdx, L0, L1, R1, R0);
+          else pushQuad(sidePos, sideIdx, R0, R1, L1, L0);
+        });
+
+        const topGeo = trackDisposableGeo(new THREE.BufferGeometry());
+        topGeo.setAttribute('position', new THREE.Float32BufferAttribute(topPos, 3));
+        topGeo.setAttribute('uv', new THREE.Float32BufferAttribute(topUV, 2));
+        topGeo.setIndex(topIdx);
+        topGeo.computeVertexNormals();
+
+        const topMat = trackDisposableMat(new THREE.MeshStandardMaterial({
+          map: textures.brickTex,
+          bumpMap: textures.brickBump,
+          bumpScale: 0.03,
+          roughness: 0.62,
+          metalness: 0.04
+        }));
+        const topMesh = new THREE.Mesh(topGeo, topMat);
+        topMesh.receiveShadow = true;
+        levelGroup.add(topMesh);
+
+        const edgeGeo = trackDisposableGeo(new THREE.BufferGeometry());
+        edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePos, 3));
+        edgeGeo.setAttribute('uv', new THREE.Float32BufferAttribute(edgeUV, 2));
+        edgeGeo.setIndex(edgeIdx);
+        edgeGeo.computeVertexNormals();
+        const edgeMesh = new THREE.Mesh(edgeGeo, sharedMats.edgeTrim);
+        edgeMesh.receiveShadow = true;
+        levelGroup.add(edgeMesh);
+
+        const sideGeo = trackDisposableGeo(new THREE.BufferGeometry());
+        sideGeo.setAttribute('position', new THREE.Float32BufferAttribute(sidePos, 3));
+        sideGeo.setIndex(sideIdx);
+        sideGeo.computeVertexNormals();
+        const sideMesh = new THREE.Mesh(sideGeo, sharedMats.slabSide);
+        levelGroup.add(sideMesh);
+
+        // Wooden tubular side guardrails
+        seg.rails.forEach((rail) => {
+          const sideSign = rail.side === 'left' ? -1 : 1;
+          const lat = sideSign * (hw - 0.24);
+          const pts = [];
+          const rStart = rail.s0;
+          const rEnd = rail.s1;
+          const rLen = rEnd - rStart;
+          const railSteps = Math.max(6, Math.round(rLen / 2.2));
+          const railH = 0.78;
+
+          for (let i = 0; i <= railSteps; i++) {
+            const s = rStart + (i / railSteps) * rLen;
+            const yBase = seg.heightAt(s);
+            let hOff = railH;
+            const endDist = Math.min(s - rStart, rEnd - s);
+            if (endDist < 0.95) {
+              const t = Math.max(0, endDist / 0.95);
+              hOff = -0.05 + (railH + 0.05) * Math.sin(t * Math.PI * 0.5);
+            }
+            const px = seg.x0 + d.fx * s + d.rx * lat;
+            const pz = seg.z0 + d.fz * s + d.rz * lat;
+            pts.push(new THREE.Vector3(px, yBase + hOff, pz));
+          }
+
+          const curve = new THREE.CatmullRomCurve3(pts);
+          const tubeGeo = trackDisposableGeo(new THREE.TubeGeometry(curve, Math.max(12, Math.round(rLen * 1.6)), 0.16, 8, false));
+          const tube = new THREE.Mesh(tubeGeo, sharedMats.rail);
+          tube.castShadow = true;
+          tube.receiveShadow = true;
+          levelGroup.add(tube);
+        });
+      }
+
+      function buildPlatformMesh(plat) {
+        const half = plat.half;
+        const r = 1.65;
+        const shape = new THREE.Shape();
+        shape.moveTo(-half + r, -half);
+        shape.lineTo(half - r, -half);
+        shape.quadraticCurveTo(half, -half, half, -half + r);
+        shape.lineTo(half, half - r);
+        shape.quadraticCurveTo(half, half, half - r, half);
+        shape.lineTo(-half + r, half);
+        shape.quadraticCurveTo(-half, half, -half, half - r);
+        shape.lineTo(-half, -half + r);
+        shape.quadraticCurveTo(-half, -half, -half + r, -half);
+
+        // Dark espresso slab body
+        const bodyGeo = trackDisposableGeo(new THREE.ExtrudeGeometry(shape, {
+          depth: SLAB_THICKNESS,
+          bevelEnabled: false,
+          curveSegments: 8
+        }));
+        bodyGeo.rotateX(Math.PI / 2);
+        const bodyMesh = new THREE.Mesh(bodyGeo, sharedMats.slabSide);
+        bodyMesh.position.set(plat.cx, plat.y - 0.02, plat.cz);
+        levelGroup.add(bodyMesh);
+
+        // Orange border rim
+        const rimGeo = trackDisposableGeo(new THREE.ShapeGeometry(shape, 8));
+        rimGeo.rotateX(-Math.PI / 2);
+        const rimMesh = new THREE.Mesh(rimGeo, sharedMats.edgeTrim);
+        rimMesh.position.set(plat.cx, plat.y - 0.002, plat.cz);
+        rimMesh.receiveShadow = true;
+        levelGroup.add(rimMesh);
+
+        // Golden brick inner surface
+        const ih = half - 0.44;
+        const ir = Math.max(0.5, r - 0.35);
+        const iShape = new THREE.Shape();
+        iShape.moveTo(-ih + ir, -ih);
+        iShape.lineTo(ih - ir, -ih);
+        iShape.quadraticCurveTo(ih, -ih, ih, -ih + ir);
+        iShape.lineTo(ih, ih - ir);
+        iShape.quadraticCurveTo(ih, ih, ih - ir, ih);
+        iShape.lineTo(-ih + ir, ih);
+        iShape.quadraticCurveTo(-ih, ih, -ih, ih - ir);
+        iShape.lineTo(-ih, -ih + ir);
+        iShape.quadraticCurveTo(-ih, -ih, -ih + ir, -ih);
+
+        const topGeo = trackDisposableGeo(new THREE.ShapeGeometry(iShape, 8));
+        topGeo.rotateX(-Math.PI / 2);
+        // Scale UVs cleanly so bricks match straight segments
+        const uv = topGeo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) {
+          uv.setXY(i, uv.getX(i) / 4.8, uv.getY(i) / 4.2);
+        }
+        const topMat = trackDisposableMat(new THREE.MeshStandardMaterial({
+          map: textures.brickTex,
+          bumpMap: textures.brickBump,
+          bumpScale: 0.03,
+          roughness: 0.62,
+          metalness: 0.04
+        }));
+        const topMesh = new THREE.Mesh(topGeo, topMat);
+        topMesh.position.set(plat.cx, plat.y + 0.003, plat.cz);
+        topMesh.receiveShadow = true;
+        levelGroup.add(topMesh);
+
+        // Build short arched wooden rail bumpers on closed outer walls
+        plat.bumpers.forEach((b) => {
+          const pts = [];
+          const p0 = new THREE.Vector3(b.x0, plat.y - 0.04, b.z0);
+          const p1 = new THREE.Vector3(b.x0, plat.y + 0.85, b.z0);
+          const p2 = new THREE.Vector3((b.x0 + b.x1) * 0.5, plat.y + 0.9, (b.z0 + b.z1) * 0.5);
+          const p3 = new THREE.Vector3(b.x1, plat.y + 0.85, b.z1);
+          const p4 = new THREE.Vector3(b.x1, plat.y - 0.04, b.z1);
+          pts.push(p0, p1, p2, p3, p4);
+          const c = new THREE.CatmullRomCurve3(pts);
+          const tg = trackDisposableGeo(new THREE.TubeGeometry(c, 16, 0.16, 8, false));
+          const m = new THREE.Mesh(tg, sharedMats.rail);
+          m.castShadow = true;
+          levelGroup.add(m);
+        });
+
+        // Directional floating arrow signboard (just like frame_03, frame_06, frame_07!)
+        if (plat.signDir) {
+          const entryD = DIRS[plat.entryDir];
+          const signTex = plat.signDir === 'left' ? textures.signLeftTex : textures.signRightTex;
+          const signMat = trackDisposableMat(new THREE.MeshBasicMaterial({
+            map: signTex,
+            transparent: true,
+            side: THREE.DoubleSide
+          }));
+          const signPlane = new THREE.Mesh(trackDisposableGeo(new THREE.PlaneGeometry(5.2, 1.95)), signMat);
+          signPlane.position.set(
+            plat.cx + entryD.fx * (plat.half + 2.4),
+            plat.y + 3.05,
+            plat.cz + entryD.fz * (plat.half + 2.4)
+          );
+          signPlane.rotation.y = entryD.yaw;
+          signPlane.userData.bobBaseY = plat.y + 3.05;
+          signPlane.userData.bobPhase = Math.random() * Math.PI * 2;
+          levelGroup.add(signPlane);
+          plat.signMesh = signPlane;
+        }
+      }
+
+      // Twin Swinging Wooden Hammers obstacle (matches frame_01 & frame_02!)
+      function spawnTwinHammers(seg, s, speed, phase, maxAngle) {
+        const d = DIRS[seg.dir];
+        const cx = seg.x0 + d.fx * s;
+        const cz = seg.z0 + d.fz * s;
+        const y = seg.heightAt(s);
+
+        const group = new THREE.Group();
+        group.position.set(cx, y, cz);
+        group.rotation.y = d.yaw;
+        levelGroup.add(group);
+
+        const pivotY = 7.15;
+        const armLen = 5.85;
+        const logRadius = 0.72;
+        const logLen = 2.65;
+
+        // Bold dark crimson circular pivot hub with crisp brass cap
+        const hub = new THREE.Mesh(
+          trackDisposableGeo(new THREE.CylinderGeometry(0.48, 0.48, 0.72, 18)),
+          sharedMats.hammerPivot
+        );
+        hub.rotation.x = Math.PI / 2;
+        hub.position.set(0, pivotY, 0);
+        hub.castShadow = true;
+        group.add(hub);
+
+        const hubCap = new THREE.Mesh(
+          trackDisposableGeo(new THREE.CylinderGeometry(0.22, 0.22, 0.84, 14)),
+          sharedMats.coinRim
+        );
+        hubCap.rotation.x = Math.PI / 2;
+        hubCap.position.set(0, pivotY, 0);
+        group.add(hubCap);
+
+        const arms = [];
+        [-1, 1].forEach((side) => {
+          const pivot = new THREE.Group();
+          pivot.position.set(0, pivotY, 0);
+          group.add(pivot);
+
+          // Wooden shaft
+          const shaft = new THREE.Mesh(
+            trackDisposableGeo(new THREE.CylinderGeometry(0.17, 0.19, armLen + 0.5, 10)),
+            sharedMats.hammerShaft
+          );
+          shaft.position.set(0, -armLen * 0.5 + 0.25, 0);
+          shaft.castShadow = true;
+          pivot.add(shaft);
+
+          // Tan metallic collar sleeve
+          const collar = new THREE.Mesh(
+            trackDisposableGeo(new THREE.CylinderGeometry(0.3, 0.27, 0.85, 12)),
+            sharedMats.hammerCollar
+          );
+          collar.position.set(0, -armLen + 0.58, 0);
+          pivot.add(collar);
+
+          // Big bark-textured cylindrical wooden log hammerhead (cross-aligned!)
+          const log = new THREE.Mesh(
+            trackDisposableGeo(new THREE.CylinderGeometry(logRadius, logRadius, logLen, 14)),
+            sharedMats.bark
+          );
+          log.rotation.z = Math.PI / 2;
+          log.position.set(0, -armLen, 0);
+          log.castShadow = true;
+          log.receiveShadow = true;
+          pivot.add(log);
+
+          arms.push({ side, pivot, log });
+        });
+
+        hammers.push({
+          group,
+          seg,
+          s,
+          baseY: y,
+          pivotY,
+          armLen,
+          logRadius,
+          logLen,
+          speed,
+          phase,
+          minAngle: 0.25,
+          maxAngle: maxAngle || 0.86,
+          arms
+        });
+      }
+
+      // Breakable Wooden Crate
+      function spawnCrate(x, y, z, yaw = 0) {
+        const mesh = new THREE.Mesh(sharedGeos.crate, sharedMats.crate);
+        mesh.position.set(x, y + 0.58, z);
+        mesh.rotation.y = yaw;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        levelGroup.add(mesh);
+        crates.push({
+          mesh,
+          x,
+          y: y + 0.58,
+          z,
+          half: 0.58,
+          broken: false
+        });
+      }
+
+      // Static Grey Stone Block
+      function spawnStone(x, y, z, yaw = 0) {
+        const mesh = new THREE.Mesh(sharedGeos.stone, sharedMats.stone);
+        mesh.position.set(x, y + 0.825, z);
+        mesh.rotation.y = yaw;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        levelGroup.add(mesh);
+        stones.push({ x, y: y + 0.825, z, half: 0.825 });
+      }
+
+      // Pickups: coin, ball, key, ticket
+      function spawnPickup(type, x, y, z) {
+        let mesh;
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+
+        if (type === 'coin') {
+          mesh = new THREE.Mesh(sharedGeos.coin, [sharedMats.coinRim, sharedMats.coinFace, sharedMats.coinFace]);
+          mesh.castShadow = true;
+          g.add(mesh);
+        } else if (type === 'ball') {
+          mesh = new THREE.Mesh(sharedGeos.extraBall, sharedMats.watermelon);
+          mesh.castShadow = true;
+          g.add(mesh);
+        } else if (type === 'key') {
+          // Stylized golden key inside a glowing golden ring (matches frame_06 & frame_07!)
+          const keyG = new THREE.Group();
+          const bow = new THREE.Mesh(trackDisposableGeo(new THREE.TorusGeometry(0.36, 0.11, 10, 18)), sharedMats.goldKey);
+          bow.position.set(-0.34, 0.18, 0);
+          keyG.add(bow);
+          const shaft = new THREE.Mesh(trackDisposableGeo(new THREE.CylinderGeometry(0.085, 0.085, 0.95, 10)), sharedMats.goldKey);
+          shaft.rotation.z = Math.PI / 2;
+          shaft.position.set(0.24, 0.18, 0);
+          keyG.add(shaft);
+          const tooth1 = new THREE.Mesh(trackDisposableGeo(new THREE.BoxGeometry(0.14, 0.28, 0.11)), sharedMats.goldKey);
+          tooth1.position.set(0.56, 0.0, 0);
+          keyG.add(tooth1);
+          const tooth2 = new THREE.Mesh(trackDisposableGeo(new THREE.BoxGeometry(0.12, 0.2, 0.11)), sharedMats.goldKey);
+          tooth2.position.set(0.34, 0.04, 0);
+          keyG.add(tooth2);
+          keyG.rotation.z = -0.35;
+          g.add(keyG);
+
+          const halo = new THREE.Mesh(
+            trackDisposableGeo(new THREE.TorusGeometry(1.18, 0.05, 8, 32)),
+            sharedMats.goldHalo
+          );
+          g.add(halo);
+          g.userData.halo = halo;
+        } else if (type === 'ticket') {
+          mesh = new THREE.Mesh(trackDisposableGeo(new THREE.BoxGeometry(0.88, 1.32, 0.1)), sharedMats.ticketMat);
+          mesh.castShadow = true;
+          g.add(mesh);
+        }
+
+        levelGroup.add(g);
+        pickups.push({
+          type,
+          group: g,
+          x,
+          baseY: y,
+          z,
+          phase: Math.random() * Math.PI * 2,
+          radius: type === 'coin' ? 0.95 : type === 'key' ? 1.15 : 1.0,
+          collected: false
+        });
+      }
+
+      // Checkpoint glow pad (matches frame_05, frame_07, frame_10!)
+      function spawnCheckpoint(x, y, z, dir, arcS) {
+        const pad = new THREE.Mesh(
+          trackDisposableGeo(new THREE.PlaneGeometry(2.35, 2.35)),
+          sharedMats.checkpointPad
+        );
+        pad.rotation.x = -Math.PI / 2;
+        pad.position.set(x, y + 0.02, z);
+        levelGroup.add(pad);
+
+        // Subtle vertical cyan shimmer column
+        const col = new THREE.Mesh(trackDisposableGeo(new THREE.CylinderGeometry(1.05, 1.18, 2.8, 16, 1, true)), sharedMats.checkpointCol);
+        col.position.set(x, y + 1.4, z);
+        levelGroup.add(col);
+
+        checkpoints.push({ x, y, z, dir, arcS, activated: false, col });
+      }
+
+      // Bold Red / Purple Curved Finish Arch (matches frame_11 & frame_12!)
+      function buildFinishArch(seg, s) {
+        const d = DIRS[seg.dir];
+        const cx = seg.x0 + d.fx * s;
+        const cz = seg.z0 + d.fz * s;
+        const y = seg.heightAt(s);
+        const halfW = seg.width * 0.5;
+
+        const g = new THREE.Group();
+        g.position.set(cx, y, cz);
+        g.rotation.y = d.yaw;
+        levelGroup.add(g);
+
+        // Black & white checkered finish line strip on the track
+        const strip = new THREE.Mesh(
+          trackDisposableGeo(new THREE.PlaneGeometry(seg.width, 1.85)),
+          sharedMats.checker
+        );
+        strip.rotation.x = -Math.PI / 2;
+        strip.position.set(0, 0.025, 0);
+        g.add(strip);
+
+        // Left & right bold curved horn wings (crimson outer, deep purple inner!)
+        [-1, 1].forEach((side) => {
+          const wingGroup = new THREE.Group();
+          const outerCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * (halfW + 0.25), -0.3, 0),
+            new THREE.Vector3(side * (halfW + 1.6), 1.4, 0),
+            new THREE.Vector3(side * (halfW + 1.1), 3.3, 0),
+            new THREE.Vector3(side * (halfW - 1.1), 4.6, 0)
+          ]);
+          const outerGeo = trackDisposableGeo(new THREE.TubeGeometry(outerCurve, 18, 0.56, 8, false));
+          const outer = new THREE.Mesh(outerGeo, sharedMats.archRed);
+          outer.castShadow = true;
+          wingGroup.add(outer);
+
+          const innerCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * (halfW + 0.05), -0.25, 0),
+            new THREE.Vector3(side * (halfW + 1.05), 1.4, 0),
+            new THREE.Vector3(side * (halfW + 0.65), 3.05, 0),
+            new THREE.Vector3(side * (halfW - 1.15), 4.25, 0)
+          ]);
+          const innerGeo = trackDisposableGeo(new THREE.TubeGeometry(innerCurve, 18, 0.42, 8, false));
+          const inner = new THREE.Mesh(innerGeo, sharedMats.archPurple);
+          wingGroup.add(inner);
+
+          // Crisp white side chevron arrow badge
+          const chevron = new THREE.Mesh(
+            trackDisposableGeo(new THREE.BoxGeometry(0.18, 0.58, 0.18)),
+            sharedMats.archWhite
+          );
+          chevron.position.set(side * (halfW + 1.45), 1.65, 0.52);
+          chevron.rotation.z = side * 0.45;
+          wingGroup.add(chevron);
+
+          g.add(wingGroup);
+        });
+
+        return { x: cx, y, z: cz, seg, s };
+      }
+
+      // ============================================================
+      // 8. PROCEDURAL INFINITE LEVEL GENERATOR
+      // ============================================================
+      function generateLevel(levelNum) {
+        clearLevelGroup();
+        hammers = [];
+        crates = [];
+        stones = [];
+        pickups = [];
+        checkpoints = [];
+        debris = [];
+        sparks = [];
+
+        const rng = mulberry32(levelNum * 2654435761 + 1013904223);
+        const difficulty = Math.min(1, (levelNum - 1) / 14);
+        const baseWidth = Math.max(5.2, 6.9 - difficulty * 1.45);
+
+        const segments = [];
+        const platforms = [];
+
+        let curX = 0;
+        let curZ = 0;
+        let curY = 0;
+        let curDir = 0; // Start heading straight -Z
+        let arcS = 0;
+
+        // Number of straight segments scales with level
+        const numLegs = Math.min(9, 4 + Math.floor((levelNum - 1) / 2));
+
+        function addStraight(length, width, profile, opts = {}) {
+          const d = DIRS[curDir];
+          const seg = {
+            index: segments.length,
+            dir: curDir,
+            x0: curX,
+            z0: curZ,
+            y0: curY,
+            y1: profile === 'ramp' ? curY + (opts.deltaY || 0) : curY,
+            length,
+            width,
+            profile,
+            humpAmp: opts.humpAmp || 0,
+            sStart: arcS,
+            sEnd: arcS + length,
+            rails: opts.rails || []
+          };
+          attachProfile(seg);
+          segments.push(seg);
+          buildStraightSegmentMesh(seg);
+
+          curX += d.fx * length;
+          curZ += d.fz * length;
+          curY = seg.y1;
+          arcS += length;
+          return seg;
+        }
+
+        function addCorner(nextDir, width) {
+          const inD = DIRS[curDir];
+          const outD = DIRS[nextDir];
+          const half = width * 0.5 + 2.6;
+          const cx = curX + inD.fx * half;
+          const cz = curZ + inD.fz * half;
+
+          // Determine turn side relative to incoming heading
+          let signDir = 'left';
+          if (curDir === 0) signDir = nextDir === 1 ? 'right' : 'left';
+          else if (curDir === 1) signDir = 'left';
+          else if (curDir === 3) signDir = 'right';
+
+          // Build outer bumper rails along the two closed walls (opposite entry & opposite exit)
+          const bumpers = [];
+          const edgeDist = half - 0.25;
+          // Wall directly ahead of entry (opposite entry)
+          const fx = inD.fx, fz = inD.fz;
+          const rx = inD.rx, rz = inD.rz;
+          const wallGap = 1.65;
+          const span = half - 2.0;
+          if (levelNum <= 6) {
+            // Solid comfortable twin bumpers on back edge
+            bumpers.push({
+              x0: cx + fx * edgeDist - rx * (span),
+              z0: cz + fz * edgeDist - rz * (span),
+              x1: cx + fx * edgeDist - rx * (wallGap * 0.5),
+              z1: cz + fz * edgeDist - rz * (wallGap * 0.5)
+            });
+            bumpers.push({
+              x0: cx + fx * edgeDist + rx * (wallGap * 0.5),
+              z0: cz + fz * edgeDist + rz * (wallGap * 0.5),
+              x1: cx + fx * edgeDist + rx * (span),
+              z1: cz + fz * edgeDist + rz * (span)
+            });
+          } else {
+            // Center bumper only (leaving side corners exhilarating!)
+            bumpers.push({
+              x0: cx + fx * edgeDist - rx * 1.9,
+              z0: cz + fz * edgeDist - rz * 1.9,
+              x1: cx + fx * edgeDist + rx * 1.9,
+              z1: cz + fz * edgeDist + rz * 1.9
+            });
+          }
+
+          // Small rail on the outer turn edge (opposite exit)
+          const sideBackX = -outD.fx * edgeDist;
+          const sideBackZ = -outD.fz * edgeDist;
+          bumpers.push({
+            x0: cx + sideBackX + outD.rx * (half * 0.15) - inD.fx * (half * 0.35),
+            z0: cz + sideBackZ + outD.rz * (half * 0.15) - inD.fz * (half * 0.35),
+            x1: cx + sideBackX + outD.rx * (half * 0.15) + inD.fx * (half * 0.35),
+            z1: cz + sideBackZ + outD.rz * (half * 0.15) + inD.fz * (half * 0.35)
+          });
+
+          const plat = {
+            cx,
+            cz,
+            y: curY,
+            half,
+            entryDir: curDir,
+            exitDir: nextDir,
+            signDir,
+            sStart: arcS,
+            sEnd: arcS + half * 2,
+            bumpers,
+            signMesh: null
+          };
+          platforms.push(plat);
+          buildPlatformMesh(plat);
+
+          // Place grey stone blocks near the back corners of the platform (matches frame_06 & frame_07!)
+          const stoneOff = half - 1.55;
+          spawnStone(cx + fx * stoneOff - rx * (half - 1.95), curY, cz + fz * stoneOff - rz * (half - 1.95), inD.yaw);
+          spawnStone(cx + fx * stoneOff + rx * (half - 1.95), curY, cz + fz * stoneOff + rz * (half - 1.95), inD.yaw);
+
+          // Advance cursor to exit edge of platform
+          curX = cx + outD.fx * half;
+          curZ = cz + outD.fz * half;
+          curDir = nextDir;
+          arcS += half * 2;
+          return plat;
+        }
+
+        // Helper to place a crate cluster on a straight segment
+        function addCrateWall(seg, sCenter, countAcross, stackedHigh) {
+          const d = DIRS[seg.dir];
+          const spacing = 1.24;
+          const startLat = -((countAcross - 1) * spacing) * 0.5;
+          for (let i = 0; i < countAcross; i++) {
+            const lat = startLat + i * spacing;
+            const px = seg.x0 + d.fx * sCenter + d.rx * lat;
+            const pz = seg.z0 + d.fz * sCenter + d.rz * lat;
+            const py = seg.heightAt(sCenter);
+            spawnCrate(px, py, pz, d.yaw);
+            if (stackedHigh && (i === 0 || i === countAcross - 1 || rng() > 0.3)) {
+              spawnCrate(px, py + 1.16, pz, d.yaw);
+            }
+          }
+        }
+
+        // Helper to place coin lines along a straight segment
+        function addCoinLine(seg, sStart, count, spacing, lat = 0) {
+          const d = DIRS[seg.dir];
+          for (let i = 0; i < count; i++) {
+            const s = sStart + i * spacing;
+            if (s < 2 || s > seg.length - 2) continue;
+            const px = seg.x0 + d.fx * s + d.rx * lat;
+            const pz = seg.z0 + d.fz * s + d.rz * lat;
+            spawnPickup('coin', px, seg.heightAt(s) + 1.0, pz);
+          }
+        }
+
+        // --------------------------------------------------------
+        // Build handcrafted-feeling Opening Leg (Iconic Level 1 & scaled higher levels)
+        // --------------------------------------------------------
+        const leg0Len = 36 + Math.min(18, levelNum * 1.5);
+        const leg0Rails = [
+          { side: 'left', s0: 0, s1: leg0Len * 0.55 },
+          { side: 'right', s0: 0, s1: leg0Len * 0.55 }
+        ];
+        if (levelNum <= 4) {
+          leg0Rails.push(
+            { side: 'left', s0: leg0Len * 0.65, s1: leg0Len - 0.8 },
+            { side: 'right', s0: leg0Len * 0.65, s1: leg0Len - 0.8 }
+          );
+        }
+        const leg0 = addStraight(leg0Len, baseWidth, levelNum === 1 ? 'hump' : (rng() > 0.3 ? 'hump' : 'flat'), {
+          humpAmp: 1.85 + Math.min(1.6, difficulty * 1.4),
+          rails: leg0Rails
+        });
+        // Iconic leading coins into swinging twin hammers!
+        addCoinLine(leg0, 10, 3, 2.8, 0);
+        spawnTwinHammers(
+          leg0,
+          leg0Len * 0.58,
+          1.45 + difficulty * 1.35,
+          0.35,
+          0.84
+        );
+        addCoinLine(leg0, leg0Len * 0.68, 3, 2.5, 0);
+
+        // Build subsequent alternating corner legs (guaranteed zero overlap!)
+        let finishInfo = null;
+        let placedKey = false;
+        let placedTicket = false;
+        let placedExtraBall = false;
+
+        for (let i = 1; i < numLegs; i++) {
+          const isLast = i === numLegs - 1;
+          // Choose next direction biased strictly forward (-Z) or perpendicular left/right
+          let nextDir;
+          if (curDir === 0) {
+            nextDir = (i + levelNum) % 2 === 0 ? 1 : 3;
+          } else {
+            nextDir = 0;
+          }
+
+          const plat = addCorner(nextDir, baseWidth);
+
+          // Place spinning gold key on first corner platform (just like frame_06 & frame_07!)
+          if (!placedKey) {
+            const inD = DIRS[plat.entryDir];
+            spawnPickup('key', plat.cx - inD.fx * 1.4, plat.y + 1.45, plat.cz - inD.fz * 1.4);
+            placedKey = true;
+          } else if (!placedExtraBall && rng() > 0.3) {
+            spawnPickup('ball', plat.cx, plat.y + 1.1, plat.cz);
+            placedExtraBall = true;
+          } else {
+            spawnPickup('coin', plat.cx, plat.y + 1.0, plat.cz);
+          }
+
+          // Compute segment length & width
+          const segLen = isLast ? 42 + Math.min(14, levelNum) : 28 + Math.floor(rng() * 14) + Math.min(12, levelNum);
+          const segW = Math.max(4.9, baseWidth - (rng() > 0.65 && levelNum >= 3 ? 0.55 : 0));
+          const wantRails = levelNum <= 2 ? true : rng() > difficulty * 0.55;
+          const rails = wantRails
+            ? [
+                { side: 'left', s0: 1.0, s1: segLen - 1.0 },
+                { side: 'right', s0: 1.0, s1: segLen - 1.0 }
+              ]
+            : [
+                { side: 'left', s0: 1.0, s1: segLen * 0.42 },
+                { side: 'right', s0: segLen * 0.58, s1: segLen - 1.0 }
+              ];
+
+          let profile = 'flat';
+          let deltaY = 0;
+          let humpAmp = 0;
+          if (!isLast && rng() > 0.42) {
+            if (rng() > 0.5) {
+              profile = 'hump';
+              humpAmp = 1.6 + rng() * 1.7;
+            } else {
+              profile = 'ramp';
+              deltaY = curY > 3.5 ? -2.4 : 2.6;
+            }
+          }
+
+          const seg = addStraight(segLen, segW, profile, { deltaY, humpAmp, rails });
+          const d = DIRS[seg.dir];
+
+          // Checkpoint near the start of mid-level straightaways
+          if (i === 1 || (numLegs >= 6 && i === Math.floor(numLegs / 2))) {
+            spawnCheckpoint(
+              seg.x0 + d.fx * 4.5,
+              seg.heightAt(4.5),
+              seg.z0 + d.fz * 4.5,
+              seg.dir,
+              seg.sStart + 4.5
+            );
+          }
+
+          if (!isLast) {
+            // Extra ball pickup on leg 1 or later
+            if (!placedExtraBall && i === 1) {
+              spawnPickup('ball', seg.x0 + d.fx * 11, seg.heightAt(11) + 1.15, seg.z0 + d.fz * 11);
+              placedExtraBall = true;
+            }
+
+            // Pick a feature archetype: Hammer gauntlet, Stone slalom, or Crate smash alley
+            const roll = rng();
+            if (roll < 0.44 || (levelNum >= 3 && i === 2)) {
+              const hCount = levelNum >= 4 && segLen > 32 ? 2 : 1;
+              for (let h = 0; h < hCount; h++) {
+                const hs = hCount === 1 ? segLen * 0.56 : segLen * (0.4 + h * 0.34);
+                spawnTwinHammers(seg, hs, 1.5 + difficulty * 1.45 + h * 0.25, h * Math.PI * 0.85, 0.84);
+              }
+              addCoinLine(seg, segLen * 0.52, 3, 2.4, 0);
+            } else if (roll < 0.72) {
+              // Stone block slalom with fair guaranteed gap
+              const gapSide = rng() > 0.5 ? -1 : 1;
+              const s1 = segLen * 0.44;
+              const s2 = segLen * 0.72;
+              spawnStone(seg.x0 + d.fx * s1 - d.rx * gapSide * (segW * 0.26), seg.heightAt(s1), seg.z0 + d.fz * s1 - d.rz * gapSide * (segW * 0.26), d.yaw);
+              addCoinLine(seg, s1 - 2, 2, 2.4, gapSide * (segW * 0.24));
+              if (segLen > 30) {
+                spawnStone(seg.x0 + d.fx * s2 + d.rx * gapSide * (segW * 0.26), seg.heightAt(s2), seg.z0 + d.fz * s2 + d.rz * gapSide * (segW * 0.26), d.yaw);
+              }
+            } else {
+              // Smashable wooden crate wall
+              addCrateWall(seg, segLen * 0.52, Math.min(3, Math.floor(segW / 1.8)), rng() > 0.35);
+              addCoinLine(seg, segLen * 0.52 + 3.2, 3, 2.2, 0);
+            }
+          } else {
+            // Iconic Final Straightaway (matches frame_10, frame_11, frame_12!)
+            if (!placedTicket) {
+              spawnPickup('ticket', seg.x0 + d.fx * 9.5, seg.heightAt(9.5) + 1.35, seg.z0 + d.fz * 9.5);
+              placedTicket = true;
+            }
+            // Smashable wooden crate stacks right before the Finish Arch!
+            addCrateWall(seg, segLen * 0.44, 2, true);
+            addCrateWall(seg, segLen * 0.58, 3, levelNum >= 2);
+            addCoinLine(seg, segLen * 0.48, 3, 2.1, 0);
+
+            // Optional final swinging hammer on higher levels
+            if (levelNum >= 4) {
+              spawnTwinHammers(seg, segLen * 0.3, 1.8 + difficulty * 1.1, 1.2, 0.85);
+            }
+
+            finishInfo = buildFinishArch(seg, segLen - 10.5);
+            // Extra celebratory coin trio just before finish
+            addCoinLine(seg, segLen - 16, 2, 2.3, 0);
+          }
+        }
+
+        // Reposition lush valley environment gently beneath the track center
+        const midX = curX * 0.5;
+        const midZ = curZ * 0.5;
+        valleyGroup.position.set(midX, 0, midZ);
+        cloudGroup.position.set(midX, 0, midZ);
+
+        return {
+          levelNum,
+          segments,
+          platforms,
+          totalLength: finishInfo ? finishInfo.seg.sStart + finishInfo.s : arcS,
+          finish: finishInfo,
+          startPos: { x: 0, y: segments[0].heightAt(3.2) + BALL_RADIUS, z: -3.2, dir: 0 }
+        };
+      }
+
+      // ============================================================
+      // 9. GROUND, RAIL & COLLISION QUERIES
+      // ============================================================
+      function queryGround(x, z, curY) {
+        let best = null;
+
+        // Check straight segments
+        for (let i = 0; i < levelData.segments.length; i++) {
+          const seg = levelData.segments[i];
+          const d = DIRS[seg.dir];
+          const dx = x - seg.x0;
+          const dz = z - seg.z0;
+          const s = dx * d.fx + dz * d.fz;
+          const lat = dx * d.rx + dz * d.rz;
+          const hw = seg.width * 0.5;
+
+          if (s >= -0.35 && s <= seg.length + 0.35 && Math.abs(lat) <= hw + 0.08) {
+            const sc = Math.max(0, Math.min(seg.length, s));
+            const y = seg.heightAt(sc);
+            // Only snap to surfaces within reasonable vertical tolerance
+            if (curY >= y - 1.35) {
+              const slope = seg.slopeAt(sc);
+              const invLen = 1 / Math.hypot(slope, 1);
+              const cand = {
+                type: 'seg',
+                obj: seg,
+                y,
+                s: sc,
+                lat,
+                dir: seg.dir,
+                arcS: seg.sStart + sc,
+                nx: -d.fx * slope * invLen,
+                ny: invLen,
+                nz: -d.fz * slope * invLen
+              };
+              if (!best || cand.y > best.y + 0.01) {
+                best = cand;
+              }
+            }
+          }
+        }
+
+        // Check corner platforms
+        for (let i = 0; i < levelData.platforms.length; i++) {
+          const plat = levelData.platforms[i];
+          const dx = x - plat.cx;
+          const dz = z - plat.cz;
+          const half = plat.half;
+          if (Math.abs(dx) <= half + 0.08 && Math.abs(dz) <= half + 0.08) {
+            // Check rounded corner cut-out slightly
+            const r = 1.45;
+            const ax = Math.max(0, Math.abs(dx) - (half - r));
+            const az = Math.max(0, Math.abs(dz) - (half - r));
+            if (ax * ax + az * az <= (r + 0.25) * (r + 0.25)) {
+              if (curY >= plat.y - 1.35) {
+                const cand = {
+                  type: 'plat',
+                  obj: plat,
+                  y: plat.y,
+                  dir: plat.exitDir,
+                  arcS: plat.sStart + half,
+                  nx: 0,
+                  ny: 1,
+                  nz: 0
+                };
+                if (!best || cand.y >= best.y - 0.005) {
+                  best = cand;
+                }
+              }
+            }
+          }
+        }
+
+        return best;
+      }
+
+      function shortestAngleDiff(current, target) {
+        let diff = (target - current + Math.PI) % (Math.PI * 2);
+        if (diff < 0) diff += Math.PI * 2;
+        return diff - Math.PI;
+      }
+
+      // ============================================================
+      // 10. FX: DEBRIS, SPARK BURST, POPUPS & CONFETTI
+      // ============================================================
+      function spawnCrateDebris(x, y, z, vx, vz) {
+        const count = 6;
+        for (let i = 0; i < count; i++) {
+          const m = new THREE.Mesh(sharedGeos.debris, sharedMats.debrisCrate);
+          const sc = 0.65 + Math.random() * 0.55;
+          m.scale.set(sc, sc, sc);
+          m.position.set(
+            x + (Math.random() - 0.5) * 0.7,
+            y + (Math.random() - 0.5) * 0.7,
+            z + (Math.random() - 0.5) * 0.7
+          );
+          m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+          fxGroup.add(m);
+          debris.push({
+            mesh: m,
+            vx: vx * (0.45 + Math.random() * 0.65) + (Math.random() - 0.5) * 11,
+            vy: 4.5 + Math.random() * 8.5,
+            vz: vz * (0.45 + Math.random() * 0.65) + (Math.random() - 0.5) * 11,
+            rx: (Math.random() - 0.5) * 14,
+            ry: (Math.random() - 0.5) * 14,
+            rz: (Math.random() - 0.5) * 14,
+            life: 1.55 + Math.random() * 0.45
+          });
+        }
+      }
+
+      const sparkMatCache = new Map();
+      function getSparkMat(colorHex) {
+        let m = sparkMatCache.get(colorHex);
+        if (!m) {
+          m = new THREE.MeshBasicMaterial({ color: colorHex });
+          sparkMatCache.set(colorHex, m);
+        }
+        return m;
+      }
+
+      function spawnSparks(x, y, z, colorHex = '#fff8a6', count = 18, speed = 14) {
+        const mat = getSparkMat(colorHex);
+        for (let i = 0; i < count; i++) {
+          const m = new THREE.Mesh(sharedGeos.starPuff, mat);
+          m.position.set(x, y, z);
+          const ang = (i / count) * Math.PI * 2 + Math.random() * 0.3;
+          const elev = 0.25 + Math.random() * 0.85;
+          const sp = speed * (0.55 + Math.random() * 0.65);
+          fxGroup.add(m);
+          sparks.push({
+            mesh: m,
+            vx: Math.cos(ang) * sp,
+            vy: Math.sin(elev) * sp,
+            vz: Math.sin(ang) * sp,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.7
+          });
+        }
+      }
+
+      // Floating DOM popups (+10, 1 BALL, 1 KEY, 1 TICKET)
+      const popupsLayer = document.getElementById('popups-layer');
+      function showPopup(text, colorClass = 'text-white') {
+        const el = document.createElement('div');
+        el.className = `popup-item text-2xl sm:text-3xl ${colorClass}`;
+        el.textContent = text;
+        popupsLayer.appendChild(el);
+        setTimeout(() => el.remove(), 960);
+      }
+
+      // Confetti canvas engine
+      const confettiCanvas = document.getElementById('confetti-canvas');
+      const confCtx = confettiCanvas.getContext('2d');
+      let confettiPieces = [];
+      let confettiActive = false;
+
+      function resizeConfetti() {
+        confettiCanvas.width = window.innerWidth;
+        confettiCanvas.height = window.innerHeight;
+      }
+      resizeConfetti();
+
+      function launchConfetti() {
+        const colors = ['#ffd447', '#38e8ff', '#5cf26a', '#ff5f8a', '#b37dff', '#ffffff'];
+        confettiPieces = [];
+        for (let i = 0; i < 120; i++) {
+          confettiPieces.push({
+            x: Math.random() * window.innerWidth,
+            y: -20 - Math.random() * 140,
+            vx: (Math.random() - 0.5) * 210,
+            vy: 140 + Math.random() * 240,
+            w: 6 + Math.random() * 7,
+            h: 4 + Math.random() * 6,
+            rot: Math.random() * Math.PI * 2,
+            vr: (Math.random() - 0.5) * 10,
+            color: colors[i % colors.length]
+          });
+        }
+        confettiActive = true;
+      }
+
+      function clearConfetti() {
+        confettiActive = false;
+        confettiPieces = [];
+        confCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      }
+
+      function updateConfetti(dt) {
+        if (!confettiActive) return;
+        confCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        let alive = 0;
+        for (const p of confettiPieces) {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= 0.992;
+          p.rot += p.vr * dt;
+          if (p.y < confettiCanvas.height + 30) {
+            alive++;
+            confCtx.save();
+            confCtx.translate(p.x, p.y);
+            confCtx.rotate(p.rot);
+            confCtx.fillStyle = p.color;
+            confCtx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+            confCtx.restore();
+          }
+        }
+        if (alive === 0) confettiActive = false;
+      }
+
+      // ============================================================
+      // 11. GAME STATE, HUD & INPUT
+      // ============================================================
+      const ui = {
+        level: document.getElementById('hud-level'),
+        progress: document.getElementById('hud-progress'),
+        balls: document.getElementById('hud-balls'),
+        coins: document.getElementById('hud-coins'),
+        btnRestart: document.getElementById('btn-restart'),
+        btnSound: document.getElementById('btn-sound'),
+        iconSoundOn: document.getElementById('icon-sound-on'),
+        iconSoundOff: document.getElementById('icon-sound-off'),
+        hint: document.getElementById('controls-hint'),
+        hintText: document.getElementById('hint-text'),
+        cpToast: document.getElementById('checkpoint-toast'),
+        dragInd: document.getElementById('drag-indicator'),
+        dragKnob: document.getElementById('drag-knob'),
+        modalWin: document.getElementById('modal-win'),
+        winSub: document.getElementById('win-sub'),
+        winCoins: document.getElementById('win-coins'),
+        winBest: document.getElementById('win-best'),
+        winBonusRow: document.getElementById('win-bonus-row'),
+        winKeysBadge: document.getElementById('win-keys-badge'),
+        winTicketsBadge: document.getElementById('win-tickets-badge'),
+        btnNext: document.getElementById('btn-next-level'),
+        modalFail: document.getElementById('modal-fail'),
+        failSub: document.getElementById('fail-sub'),
+        failProgress: document.getElementById('fail-progress-text'),
+        btnTryAgain: document.getElementById('btn-try-again')
+      };
+
+      const isTouchPrimary = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      if (isTouchPrimary) {
+        ui.hintText.textContent = 'Swipe or drag to roll & steer';
+      }
+
+      const game = {
+        state: 'playing', // 'playing' | 'falling' | 'won' | 'failed'
+        levelCoins: 0,
+        levelKeys: 0,
+        levelTickets: 0,
+        ballsLeft: START_BALLS,
+        maxProgress: 0,
+        fallTimer: 0,
+        invulnTimer: 0,
+        shakeTimer: 0,
+        shakeAmp: 0,
+        movedYet: false,
+        cpToastTimer: 0,
+        winCruiseTimer: 0,
+        respawn: { x: 0, y: 1, z: -3.2, dir: 0 },
+        pos: new THREE.Vector3(),
+        vel: new THREE.Vector3(),
+        grounded: true,
+        groundY: 0,
+        curDir: 0,
+        camYaw: 0,
+        camPos: new THREE.Vector3(0, 7.5, 6),
+        camLook: new THREE.Vector3(0, 1, -6),
+        time: 0
+      };
+
+      function syncSoundIcon() {
+        ui.iconSoundOn.classList.toggle('hidden', !sfx.enabled);
+        ui.iconSoundOff.classList.toggle('hidden', sfx.enabled);
+      }
+
+      function updateHUD() {
+        ui.level.textContent = `LEVEL ${saveData.level}`;
+        ui.balls.textContent = String(game.ballsLeft);
+        ui.coins.textContent = String(saveData.coins);
+        ui.progress.style.width = `${Math.round(game.maxProgress * 100)}%`;
+        syncSoundIcon();
+      }
+
+      function hideModals() {
+        ui.modalWin.classList.add('hidden');
+        ui.modalWin.classList.remove('flex');
+        ui.modalFail.classList.add('hidden');
+        ui.modalFail.classList.remove('flex');
+      }
+
+      let winTimeoutId = null;
+
+      function startLevel(lvlNum) {
+        if (winTimeoutId !== null) {
+          clearTimeout(winTimeoutId);
+          winTimeoutId = null;
+        }
+        saveData.level = lvlNum;
+        if (lvlNum > saveData.bestLevel) saveData.bestLevel = lvlNum;
+        persistSave();
+
+        clearConfetti();
+        hideModals();
+        levelData = generateLevel(lvlNum);
+
+        game.state = 'playing';
+        game.levelCoins = 0;
+        game.levelKeys = 0;
+        game.levelTickets = 0;
+        game.ballsLeft = START_BALLS;
+        game.maxProgress = 0;
+        game.fallTimer = 0;
+        game.invulnTimer = 0;
+        game.shakeTimer = 0;
+        game.movedYet = false;
+        game.winCruiseTimer = 0;
+
+        game.respawn = { ...levelData.startPos };
+        placeBallAtRespawn(true);
+        ui.hint.style.opacity = '1';
+        updateHUD();
+      }
+
+      function placeBallAtRespawn(snapCam = false) {
+        game.pos.set(game.respawn.x, game.respawn.y, game.respawn.z);
+        game.vel.set(0, 0, 0);
+        game.grounded = true;
+        game.curDir = game.respawn.dir;
+        game.groundY = game.respawn.y - BALL_RADIUS;
+        playerMesh.position.copy(game.pos);
+        playerMesh.visible = true;
+        playerMesh.quaternion.identity();
+        shadowDisc.position.set(game.pos.x, game.groundY + 0.025, game.pos.z);
+
+        const targetYaw = DIRS[game.curDir].yaw;
+        if (snapCam) {
+          game.camYaw = targetYaw;
+          const dist = getCamDist();
+          const h = getCamHeight();
+          game.camPos.set(
+            game.pos.x + Math.sin(targetYaw) * dist,
+            game.pos.y + h,
+            game.pos.z + Math.cos(targetYaw) * dist
+          );
+          game.camLook.set(
+            game.pos.x - Math.sin(targetYaw) * 6.5,
+            game.pos.y + 0.4,
+            game.pos.z - Math.cos(targetYaw) * 6.5
+          );
+          camera.position.copy(game.camPos);
+          camera.lookAt(game.camLook);
+        }
+      }
+
+      function triggerShake(amp, dur) {
+        game.shakeAmp = Math.max(game.shakeAmp, amp);
+        game.shakeTimer = Math.max(game.shakeTimer, dur);
+      }
+
+      // Keyboard input
+      const keys = {};
+      window.addEventListener('keydown', (e) => {
+        sfx.unlock();
+        const code = e.code;
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+          e.preventDefault();
+        }
+        keys[code] = true;
+
+        if (code === 'KeyR') {
+          startLevel(saveData.level);
+        } else if (code === 'KeyM') {
+          sfx.toggle();
+          syncSoundIcon();
+        } else if (code === 'Enter' || code === 'Space') {
+          if (game.state === 'won') {
+            startLevel(saveData.level);
+          } else if (game.state === 'failed') {
+            startLevel(saveData.level);
+          }
+        }
+      }, { passive: false });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+      });
+
+      // Pointer drag/swipe control (mobile touch + tablet + desktop mouse!)
+      const drag = {
+        active: false,
+        id: null,
+        originX: 0,
+        originY: 0,
+        dx: 0,
+        dy: 0,
+        maxR: 62
+      };
+
+      canvas.addEventListener('pointerdown', (e) => {
+        sfx.unlock();
+        if (game.state !== 'playing') return;
+        drag.active = true;
+        drag.id = e.pointerId;
+        drag.originX = e.clientX;
+        drag.originY = e.clientY;
+        drag.dx = 0;
+        drag.dy = 0;
+        try { canvas.setPointerCapture(e.pointerId); } catch {}
+        ui.dragInd.style.left = `${e.clientX}px`;
+        ui.dragInd.style.top = `${e.clientY}px`;
+        ui.dragKnob.style.transform = `translate(-50%, -50%)`;
+        ui.dragInd.classList.remove('hidden');
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!drag.active || e.pointerId !== drag.id) return;
+        const rx = e.clientX - drag.originX;
+        const ry = e.clientY - drag.originY;
+        const len = Math.hypot(rx, ry);
+        const clamped = Math.min(len, drag.maxR);
+        const nx = len > 0.001 ? rx / len : 0;
+        const ny = len > 0.001 ? ry / len : 0;
+        drag.dx = (nx * clamped) / drag.maxR;
+        drag.dy = (ny * clamped) / drag.maxR;
+
+        ui.dragKnob.style.transform = `translate(calc(-50% + ${nx * clamped * 0.68}px), calc(-50% + ${ny * clamped * 0.68}px))`;
+      });
+
+      function endDrag(e) {
+        if (!drag.active) return;
+        if (e && e.pointerId !== drag.id) return;
+        drag.active = false;
+        drag.id = null;
+        drag.dx = 0;
+        drag.dy = 0;
+        ui.dragInd.classList.add('hidden');
+      }
+
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+      window.addEventListener('blur', () => {
+        endDrag();
+        Object.keys(keys).forEach((k) => { keys[k] = false; });
+      });
+
+      // UI button handlers
+      ui.btnRestart.addEventListener('click', () => {
+        sfx.unlock();
+        startLevel(saveData.level);
+      });
+      ui.btnSound.addEventListener('click', () => {
+        sfx.toggle();
+        syncSoundIcon();
+      });
+      ui.btnNext.addEventListener('click', () => {
+        sfx.unlock();
+        startLevel(saveData.level);
+      });
+      ui.btnTryAgain.addEventListener('click', () => {
+        sfx.unlock();
+        startLevel(saveData.level);
+      });
+
+      // Responsive camera parameters (portrait mobile vs landscape desktop!)
+      function getCamDist() {
+        const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        return aspect < 0.8 ? 11.4 : aspect < 1.2 ? 9.8 : 8.6;
+      }
+      function getCamHeight() {
+        const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        return aspect < 0.8 ? 6.4 : 5.4;
+      }
+
+      function handleResize() {
+        const w = window.innerWidth;
+        const h = Math.max(1, window.innerHeight);
+        const aspect = w / h;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        camera.aspect = aspect;
+        camera.fov = aspect < 0.72 ? 64 : aspect < 1.1 ? 60 : 56;
+        camera.updateProjectionMatrix();
+        resizeConfetti();
+      }
+      window.addEventListener('resize', handleResize);
+      handleResize();
+
+      // ============================================================
+      // 12. PHYSICS & SIMULATION STEP
+      // ============================================================
+      const qDelta = new THREE.Quaternion();
+      const vAxis = new THREE.Vector3();
+      const _desiredPos = new THREE.Vector3();
+      const _desiredLook = new THREE.Vector3();
+
+      function updateHammers(t) {
+        for (const h of hammers) {
+          const s = Math.sin(t * h.speed + h.phase);
+          const ang = h.minAngle + (h.maxAngle - h.minAngle) * (0.5 + 0.5 * s);
+          for (const arm of h.arms) {
+            arm.pivot.rotation.z = arm.side * ang;
+          }
+        }
+      }
+
+      function collideHammers(dt) {
+        if (game.state !== 'playing' || game.invulnTimer > 0) return;
+
+        for (const h of hammers) {
+          const d = DIRS[h.seg.dir];
+          const dx = game.pos.x - h.group.position.x;
+          const dz = game.pos.z - h.group.position.z;
+          // Local coordinates relative to hammer pivot plane
+          const u = dx * d.fx + dz * d.fz; // forward distance from hammer plane
+          const v = dx * d.rx + dz * d.rz; // lateral across-track distance
+          const ly = game.pos.y - h.baseY;
+
+          if (Math.abs(u) > h.logRadius + BALL_RADIUS + 0.25) continue;
+          if (ly > h.pivotY) continue;
+
+          for (const arm of h.arms) {
+            const ang = arm.pivot.rotation.z; // side * angle
+            const sinA = Math.sin(ang);
+            const cosA = Math.cos(ang);
+            // Local log center in pivot space: (0, -armLen, 0) rotated by Z = ang
+            const cx = h.armLen * sinA;
+            const cy = h.pivotY - h.armLen * cosA;
+            // Log cylinder axis is local X rotated by Z = ang => dir = (cosA, sinA)
+            const halfLen = h.logLen * 0.5;
+            const relV = v - cx;
+            const relY = ly - cy;
+            const proj = Math.max(-halfLen, Math.min(halfLen, relV * cosA + relY * sinA));
+            const nearV = cx + proj * cosA;
+            const nearY = cy + proj * sinA;
+
+            const dv = v - nearV;
+            const dy = ly - nearY;
+            const distSq = u * u + dv * dv + dy * dy;
+            const minR = BALL_RADIUS + h.logRadius;
+
+            if (distSq < minR * minR) {
+              const dist = Math.sqrt(distSq) || 0.01;
+              const pushN = (minR - dist) + 0.14;
+              // Compute outward lateral/forward normal
+              const nv = dv / dist;
+              const nu = u / dist;
+              // Push ball out cleanly
+              game.pos.x += (d.fx * nu + d.rx * nv) * pushN;
+              game.pos.z += (d.fz * nu + d.rz * nv) * pushN;
+
+              // Strong juicy knockback impulse
+              const knockLat = Math.sign(v || arm.side) * 11.5;
+              const knockBack = (u < 0 ? -1 : 1) * 9.5;
+              game.vel.x = d.fx * knockBack + d.rx * knockLat;
+              game.vel.z = d.fz * knockBack + d.rz * knockLat;
+              game.vel.y = Math.max(game.vel.y, 4.2);
+
+              sfx.hit(true);
+              triggerShake(0.42, 0.28);
+              spawnSparks(game.pos.x, game.pos.y, game.pos.z, '#ffda7a', 14, 11);
+              game.invulnTimer = 0.22;
+              return;
+            }
+          }
+        }
+      }
+
+      function collideCrates() {
+        const speed = Math.hypot(game.vel.x, game.vel.z);
+        for (const c of crates) {
+          if (c.broken) continue;
+          const dx = game.pos.x - c.x;
+          const dy = game.pos.y - c.y;
+          const dz = game.pos.z - c.z;
+          const thresh = c.half + BALL_RADIUS + 0.06;
+          if (Math.abs(dx) < thresh && Math.abs(dy) < thresh && Math.abs(dz) < thresh) {
+            c.broken = true;
+            levelGroup.remove(c.mesh);
+            sfx.crateSmash();
+            spawnCrateDebris(c.x, c.y, c.z, game.vel.x, game.vel.z);
+            spawnSparks(c.x, c.y + 0.15, c.z, '#e0a56a', 7, 8);
+            // Slight satisfying crunch slow-down (keeps momentum fun!)
+            const damp = speed > 10 ? 0.93 : 0.86;
+            game.vel.x *= damp;
+            game.vel.z *= damp;
+            triggerShake(0.18, 0.12);
+          }
+        }
+      }
+
+      function collideStones() {
+        for (const st of stones) {
+          const cx = Math.max(st.x - st.half, Math.min(st.x + st.half, game.pos.x));
+          const cy = Math.max(st.y - st.half, Math.min(st.y + st.half, game.pos.y));
+          const cz = Math.max(st.z - st.half, Math.min(st.z + st.half, game.pos.z));
+          const dx = game.pos.x - cx;
+          const dy = game.pos.y - cy;
+          const dz = game.pos.z - cz;
+          const dSq = dx * dx + dy * dy + dz * dz;
+          if (dSq < BALL_RADIUS * BALL_RADIUS) {
+            const dist = Math.sqrt(dSq) || 0.001;
+            const nx = dx / dist;
+            const nz = dz / dist;
+            const pen = BALL_RADIUS - dist;
+            game.pos.x += nx * pen;
+            game.pos.z += nz * pen;
+            const vn = game.vel.x * nx + game.vel.z * nz;
+            if (vn < 0) {
+              game.vel.x -= 1.45 * vn * nx;
+              game.vel.z -= 1.45 * vn * nz;
+              if (Math.abs(vn) > 2.5) {
+                sfx.hit(false);
+                triggerShake(0.14, 0.1);
+              }
+            }
+          }
+        }
+      }
+
+      function checkPickups() {
+        for (const p of pickups) {
+          if (p.collected) continue;
+          const dist = Math.hypot(game.pos.x - p.x, game.pos.y - p.group.position.y, game.pos.z - p.z);
+          if (dist < p.radius + BALL_RADIUS) {
+            p.collected = true;
+            levelGroup.remove(p.group);
+
+            if (p.type === 'coin') {
+              saveData.coins += 10;
+              game.levelCoins += 10;
+              persistSave();
+              sfx.coin();
+              showPopup('+10', 'text-amber-300');
+              spawnSparks(p.x, p.baseY, p.z, '#ffe76b', 9, 8);
+            } else if (p.type === 'ball') {
+              game.ballsLeft += 1;
+              sfx.extraBall();
+              showPopup('1 BALL', 'text-emerald-300');
+              spawnSparks(p.x, p.baseY, p.z, '#7cff88', 14, 10);
+            } else if (p.type === 'key') {
+              saveData.keys += 1;
+              game.levelKeys += 1;
+              saveData.coins += 25;
+              game.levelCoins += 25;
+              persistSave();
+              sfx.special();
+              showPopup('1 KEY', 'text-yellow-300');
+              spawnSparks(p.x, p.baseY, p.z, '#ffef78', 16, 11);
+            } else if (p.type === 'ticket') {
+              saveData.tickets += 1;
+              game.levelTickets += 1;
+              saveData.coins += 50;
+              game.levelCoins += 50;
+              persistSave();
+              sfx.special();
+              showPopup('1 TICKET', 'text-cyan-300');
+              spawnSparks(p.x, p.baseY, p.z, '#66eaff', 16, 12);
+            }
+            updateHUD();
+          }
+        }
+      }
+
+      function checkCheckpoints() {
+        for (const cp of checkpoints) {
+          if (cp.activated) continue;
+          const dist = Math.hypot(game.pos.x - cp.x, game.pos.z - cp.z);
+          if (dist < 2.25 && Math.abs(game.pos.y - (cp.y + BALL_RADIUS)) < 1.6) {
+            cp.activated = true;
+            cp.col.visible = false;
+            game.respawn = { x: cp.x, y: cp.y + BALL_RADIUS + 0.05, z: cp.z, dir: cp.dir };
+            sfx.checkpoint();
+            spawnSparks(cp.x, cp.y + 0.9, cp.z, '#4cf4ff', 14, 9);
+            game.cpToastTimer = 2.0;
+          }
+        }
+      }
+
+      function checkFinish() {
+        if (!levelData.finish || game.state !== 'playing') return;
+        const f = levelData.finish;
+        const d = DIRS[f.seg.dir];
+        const dx = game.pos.x - f.x;
+        const dz = game.pos.z - f.z;
+        const forwardDist = dx * d.fx + dz * d.fz;
+        const latDist = Math.abs(dx * d.rx + dz * d.rz);
+
+        if (forwardDist >= -0.4 && forwardDist <= 2.6 && latDist <= f.seg.width * 0.6 && Math.abs(game.pos.y - (f.y + BALL_RADIUS)) < 2.4) {
+          game.state = 'won';
+          game.maxProgress = 1;
+          game.winCruiseTimer = 0;
+
+          // Bright white/gold radial spark burst right on the checkered line (matches frame_12!)
+          spawnSparks(f.x, f.y + 0.9, f.z, '#ffffff', 28, 17);
+          spawnSparks(f.x, f.y + 1.2, f.z, '#ffe45c', 18, 13);
+          launchConfetti();
+          sfx.win();
+          endDrag();
+
+          // Persist progression to next level immediately so refresh preserves progress!
+          const clearedLevel = saveData.level;
+          saveData.coins += 20; // Completion bonus
+          game.levelCoins += 20;
+          saveData.level = clearedLevel + 1;
+          if (saveData.level > saveData.bestLevel) {
+            saveData.bestLevel = saveData.level;
+          }
+          persistSave();
+
+          // Update HUD progress immediately
+          ui.progress.style.width = '100%';
+          ui.coins.textContent = String(saveData.coins);
+
+          // Show clean LEVEL PASSED card after brief celebratory spark moment
+          winTimeoutId = setTimeout(() => {
+            winTimeoutId = null;
+            if (game.state !== 'won') return;
+            ui.winSub.textContent = `Level ${clearedLevel}`;
+            ui.winCoins.textContent = `+${game.levelCoins}`;
+            ui.winBest.textContent = String(saveData.bestLevel);
+
+            const hasBonus = game.levelKeys > 0 || game.levelTickets > 0;
+            ui.winBonusRow.classList.toggle('hidden', !hasBonus);
+            if (game.levelKeys > 0) {
+              ui.winKeysBadge.textContent = `★ ${game.levelKeys} Key`;
+              ui.winKeysBadge.classList.remove('hidden');
+            } else {
+              ui.winKeysBadge.classList.add('hidden');
+            }
+            if (game.levelTickets > 0) {
+              ui.winTicketsBadge.textContent = `◆ ${game.levelTickets} Ticket`;
+              ui.winTicketsBadge.classList.remove('hidden');
+            } else {
+              ui.winTicketsBadge.classList.add('hidden');
+            }
+
+            ui.modalWin.classList.remove('hidden');
+            ui.modalWin.classList.add('flex');
+          }, 580);
+        }
+      }
+
+      function enforceSegmentRails(ground) {
+        if (ground.type !== 'seg') return;
+        const seg = ground.obj;
+        const d = DIRS[seg.dir];
+        const hw = seg.width * 0.5;
+        const railInner = hw - 0.36 - BALL_RADIUS * 0.92;
+
+        for (const rail of seg.rails) {
+          if (ground.s < rail.s0 + 0.1 || ground.s > rail.s1 - 0.1) continue;
+          const isLeft = rail.side === 'left';
+          if (isLeft && ground.lat < -railInner) {
+            const pen = -railInner - ground.lat;
+            game.pos.x += d.rx * pen;
+            game.pos.z += d.rz * pen;
+            const vLat = game.vel.x * d.rx + game.vel.z * d.rz;
+            if (vLat < 0) {
+              game.vel.x -= 1.38 * vLat * d.rx;
+              game.vel.z -= 1.38 * vLat * d.rz;
+              if (Math.abs(vLat) > 1.8) sfx.railTap(Math.abs(vLat));
+            }
+          } else if (!isLeft && ground.lat > railInner) {
+            const pen = ground.lat - railInner;
+            game.pos.x -= d.rx * pen;
+            game.pos.z -= d.rz * pen;
+            const vLat = game.vel.x * d.rx + game.vel.z * d.rz;
+            if (vLat > 0) {
+              game.vel.x -= 1.38 * vLat * d.rx;
+              game.vel.z -= 1.38 * vLat * d.rz;
+              if (Math.abs(vLat) > 1.8) sfx.railTap(Math.abs(vLat));
+            }
+          }
+        }
+      }
+
+      function enforcePlatformBumpers(ground) {
+        if (ground.type !== 'plat') return;
+        const plat = ground.obj;
+        const hitR = BALL_RADIUS * 0.92 + 0.18;
+
+        for (const b of plat.bumpers) {
+          const bx = b.x1 - b.x0;
+          const bz = b.z1 - b.z0;
+          const lenSq = bx * bx + bz * bz || 1;
+          const t = Math.max(0, Math.min(1, ((game.pos.x - b.x0) * bx + (game.pos.z - b.z0) * bz) / lenSq));
+          const px = b.x0 + bx * t;
+          const pz = b.z0 + bz * t;
+          const dx = game.pos.x - px;
+          const dz = game.pos.z - pz;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < hitR * hitR) {
+            const dist = Math.sqrt(dSq) || 0.001;
+            const nx = dx / dist;
+            const nz = dz / dist;
+            const pen = hitR - dist;
+            game.pos.x += nx * pen;
+            game.pos.z += nz * pen;
+            const vn = game.vel.x * nx + game.vel.z * nz;
+            if (vn < 0) {
+              game.vel.x -= 1.38 * vn * nx;
+              game.vel.z -= 1.38 * vn * nz;
+              if (Math.abs(vn) > 1.8) sfx.railTap(Math.abs(vn));
+            }
+          }
+        }
+      }
+
+      function stepPhysics(dt) {
+        game.time += dt;
+        updateHammers(game.time);
+
+        if (game.invulnTimer > 0) game.invulnTimer = Math.max(0, game.invulnTimer - dt);
+        if (game.shakeTimer > 0) {
+          game.shakeTimer = Math.max(0, game.shakeTimer - dt);
+          if (game.shakeTimer === 0) game.shakeAmp = 0;
+        }
+        if (game.cpToastTimer > 0) {
+          game.cpToastTimer = Math.max(0, game.cpToastTimer - dt);
+          ui.cpToast.style.opacity = game.cpToastTimer > 0 ? '1' : '0';
+        }
+
+        // Gather camera-relative player steering input
+        let inFwd = 0;
+        let inRight = 0;
+        if (game.state === 'playing') {
+          if (keys.KeyW || keys.ArrowUp) inFwd += 1;
+          if (keys.KeyS || keys.ArrowDown) inFwd -= 1;
+          if (keys.KeyD || keys.ArrowRight) inRight += 1;
+          if (keys.KeyA || keys.ArrowLeft) inRight -= 1;
+
+          if (drag.active) {
+            inFwd = Math.max(-1, Math.min(1, inFwd - drag.dy * 1.25));
+            inRight = Math.max(-1, Math.min(1, inRight + drag.dx * 1.2));
+          }
+
+          if (!game.movedYet && (Math.abs(inFwd) > 0.08 || Math.abs(inRight) > 0.08)) {
+            game.movedYet = true;
+            ui.hint.style.opacity = '0';
+          }
+        }
+
+        // Camera XZ basis for intuitive screen-space steering around 90-degree corners
+        const camFwdX = -Math.sin(game.camYaw);
+        const camFwdZ = -Math.cos(game.camYaw);
+        const camRightX = Math.cos(game.camYaw);
+        const camRightZ = -Math.sin(game.camYaw);
+
+        const prevX = game.pos.x;
+        const prevZ = game.pos.z;
+
+        if (game.state === 'playing') {
+          const accel = game.grounded ? 31.5 : 13.5;
+          const ax = (camFwdX * inFwd + camRightX * inRight) * accel;
+          const az = (camFwdZ * inFwd + camRightZ * inRight) * accel;
+
+          game.vel.x += ax * dt;
+          game.vel.z += az * dt;
+
+          // Smooth momentum friction
+          const dragPow = game.grounded ? (Math.abs(inFwd) + Math.abs(inRight) > 0.05 ? 0.985 : 0.952) : 0.994;
+          const f = Math.pow(dragPow, dt * 60);
+          game.vel.x *= f;
+          game.vel.z *= f;
+
+          // Clamp max horizontal speed
+          const hSpeed = Math.hypot(game.vel.x, game.vel.z);
+          const maxSpd = 18.8;
+          if (hSpeed > maxSpd) {
+            const s = maxSpd / hSpeed;
+            game.vel.x *= s;
+            game.vel.z *= s;
+          }
+
+          // Integrate position
+          game.pos.x += game.vel.x * dt;
+          game.pos.z += game.vel.z * dt;
+          game.vel.y += GRAVITY * dt;
+          game.pos.y += game.vel.y * dt;
+
+          // Ground support query
+          const ground = queryGround(game.pos.x, game.pos.z, game.pos.y);
+          if (ground) {
+            const targetY = ground.y + BALL_RADIUS;
+            if (game.pos.y <= targetY + 0.14 && game.vel.y <= 3.5) {
+              // Subtle gravity pull along ramps/humps so rolling feels real!
+              game.vel.x += ground.nx * 18.0 * dt;
+              game.vel.z += ground.nz * 18.0 * dt;
+
+              game.pos.y = targetY;
+              game.vel.y = 0;
+              game.grounded = true;
+              game.groundY = ground.y;
+              game.curDir = ground.dir;
+
+              enforceSegmentRails(ground);
+              enforcePlatformBumpers(ground);
+
+              const prog = Math.max(0, Math.min(1, ground.arcS / Math.max(1, levelData.totalLength)));
+              if (prog > game.maxProgress) {
+                game.maxProgress = prog;
+                ui.progress.style.width = `${Math.round(game.maxProgress * 100)}%`;
+              }
+            } else {
+              game.grounded = false;
+            }
+          } else {
+            game.grounded = false;
+          }
+
+          // Obstacles & pickups
+          collideHammers(dt);
+          collideCrates();
+          collideStones();
+          checkPickups();
+          checkCheckpoints();
+          checkFinish();
+
+          // Check falling off track
+          const lowestTrackY = game.respawn.y - 6.8;
+          if (game.pos.y < lowestTrackY) {
+            game.state = 'falling';
+            game.fallTimer = 0.72;
+            game.ballsLeft = Math.max(0, game.ballsLeft - 1);
+            updateHUD();
+            sfx.fall();
+            endDrag();
+          }
+        } else if (game.state === 'falling') {
+          game.pos.x += game.vel.x * dt;
+          game.pos.z += game.vel.z * dt;
+          game.vel.y += GRAVITY * dt;
+          game.pos.y += game.vel.y * dt;
+          game.fallTimer -= dt;
+
+          if (game.fallTimer <= 0) {
+            if (game.ballsLeft > 0) {
+              game.state = 'playing';
+              game.invulnTimer = 0.85;
+              placeBallAtRespawn(true);
+            } else {
+              game.state = 'failed';
+              ui.failSub.textContent = `Level ${saveData.level}`;
+              ui.failProgress.textContent = `Reached ${Math.round(game.maxProgress * 100)}% of the track`;
+              ui.modalFail.classList.remove('hidden');
+              ui.modalFail.classList.add('flex');
+            }
+          }
+        } else if (game.state === 'won') {
+          game.winCruiseTimer += dt;
+          const damp = Math.pow(0.93, dt * 60);
+          game.vel.x *= damp;
+          game.vel.z *= damp;
+          game.pos.x += game.vel.x * dt;
+          game.pos.z += game.vel.z * dt;
+          const ground = queryGround(game.pos.x, game.pos.z, game.pos.y);
+          if (ground) {
+            game.pos.y = ground.y + BALL_RADIUS;
+            game.groundY = ground.y;
+          }
+        }
+
+        // Exact physical quaternion rolling rotation matching velocity & direction!
+        const moveX = game.pos.x - prevX;
+        const moveZ = game.pos.z - prevZ;
+        const moveDist = Math.hypot(moveX, moveZ);
+        if (moveDist > 0.0001) {
+          vAxis.set(moveZ, 0, -moveX).normalize();
+          qDelta.setFromAxisAngle(vAxis, moveDist / BALL_RADIUS);
+          playerMesh.quaternion.premultiply(qDelta).normalize();
+        }
+
+        playerMesh.position.copy(game.pos);
+        // Subtle blink during respawn invulnerability
+        if (game.invulnTimer > 0 && game.state === 'playing') {
+          playerMesh.visible = Math.floor(game.invulnTimer * 18) % 2 === 0;
+        } else {
+          playerMesh.visible = true;
+        }
+
+        // Update contact shadow disc beneath ball
+        if (game.grounded || game.state === 'won') {
+          shadowDisc.visible = true;
+          shadowDisc.position.set(game.pos.x, game.groundY + 0.025, game.pos.z);
+          const airGap = Math.max(0, game.pos.y - (game.groundY + BALL_RADIUS));
+          const shScale = Math.max(0.5, 1 - airGap * 0.14);
+          shadowDisc.scale.set(shScale, shScale, 1);
+        } else {
+          shadowDisc.visible = false;
+        }
+
+        // Animate pickups & floating arrow signboards
+        for (const p of pickups) {
+          if (p.collected) continue;
+          p.group.rotation.y += (p.type === 'key' ? 1.8 : p.type === 'ticket' ? 1.65 : 2.35) * dt;
+          p.group.position.y = p.baseY + Math.sin(game.time * 3.1 + p.phase) * 0.16;
+          if (p.group.userData.halo) {
+            p.group.userData.halo.rotation.z += 1.4 * dt;
+          }
+        }
+
+        if (levelData) {
+          for (const plat of levelData.platforms) {
+            if (plat.signMesh) {
+              plat.signMesh.position.y = plat.signMesh.userData.bobBaseY + Math.sin(game.time * 2.6 + plat.signMesh.userData.bobPhase) * 0.18;
+            }
+          }
+        }
+
+        // Animate clouds lazily
+        for (const c of clouds) {
+          c.position.x += c.userData.speed * dt;
+          if (c.position.x > 165) c.position.x = -165;
+        }
+
+        // Update flying crate debris
+        for (let i = debris.length - 1; i >= 0; i--) {
+          const db = debris[i];
+          db.life -= dt;
+          if (db.life <= 0) {
+            fxGroup.remove(db.mesh);
+            debris.splice(i, 1);
+            continue;
+          }
+          db.vy += GRAVITY * 0.85 * dt;
+          db.mesh.position.x += db.vx * dt;
+          db.mesh.position.y += db.vy * dt;
+          db.mesh.position.z += db.vz * dt;
+          db.mesh.rotation.x += db.rx * dt;
+          db.mesh.rotation.y += db.ry * dt;
+          db.mesh.rotation.z += db.rz * dt;
+          if (db.life < 0.45) {
+            const s = Math.max(0.01, db.life / 0.45);
+            db.mesh.scale.set(s, s, s);
+          }
+        }
+
+        // Update spark particles
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const sp = sparks[i];
+          sp.life -= dt;
+          if (sp.life <= 0) {
+            fxGroup.remove(sp.mesh);
+            sparks.splice(i, 1);
+            continue;
+          }
+          sp.vy += GRAVITY * 0.42 * dt;
+          sp.mesh.position.x += sp.vx * dt;
+          sp.mesh.position.y += sp.vy * dt;
+          sp.mesh.position.z += sp.vz * dt;
+          const sc = Math.max(0.01, sp.life / sp.maxLife);
+          sp.mesh.scale.set(sc, sc, sc);
+        }
+
+        // Smooth camera follow around 90° corners + subtle victory orbit
+        let targetYaw = DIRS[game.curDir].yaw;
+        if (game.state === 'won') {
+          targetYaw += Math.sin(game.winCruiseTimer * 0.9) * 0.35;
+        }
+        const yawDiff = shortestAngleDiff(game.camYaw, targetYaw);
+        game.camYaw += yawDiff * (1 - Math.exp(-4.4 * dt));
+
+        const dist = getCamDist() + (game.state === 'won' ? 1.2 : 0);
+        const h = getCamHeight() + (game.state === 'won' ? 0.6 : 0);
+
+        _desiredPos.set(
+          game.pos.x + Math.sin(game.camYaw) * dist,
+          (game.state === 'falling' ? Math.max(game.respawn.y - 2, game.pos.y) : game.pos.y) + h,
+          game.pos.z + Math.cos(game.camYaw) * dist
+        );
+        _desiredLook.set(
+          game.pos.x - Math.sin(game.camYaw) * 5.6,
+          game.pos.y + 0.35,
+          game.pos.z - Math.cos(game.camYaw) * 5.6
+        );
+
+        const camLerp = 1 - Math.exp(-8.5 * dt);
+        game.camPos.lerp(_desiredPos, camLerp);
+        game.camLook.lerp(_desiredLook, 1 - Math.exp(-10.5 * dt));
+
+        camera.position.copy(game.camPos);
+        if (game.shakeTimer > 0) {
+          const sa = game.shakeAmp * (game.shakeTimer / 0.28);
+          camera.position.x += (Math.random() - 0.5) * sa;
+          camera.position.y += (Math.random() - 0.5) * sa * 0.7;
+        }
+        camera.lookAt(game.camLook);
+
+        // Keep directional shadow frustum centered on player for crisp shadows everywhere
+        dirLight.position.set(game.pos.x + 26, game.pos.y + 52, game.pos.z + 28);
+        dirLight.target.position.copy(game.pos);
+        skyDome.position.copy(game.pos);
+
+        updateConfetti(dt);
+      }
+
+      // ============================================================
+      // 13. MAIN LOOP
+      // ============================================================
+      let lastTime = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const rawDt = (now - lastTime) * 0.001;
+        lastTime = now;
+        const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+
+        stepPhysics(dt);
+        renderer.render(scene, camera);
+      }
+
+      // Boot at saved localStorage level!
+      startLevel(saveData.level);
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>

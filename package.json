@@ -1,0 +1,26 @@
+{
+  "name": "games-hub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Centralized white-theme gaming dashboard connecting all games inside Games-all.",
+  "type": "module",
+  "scripts": {
+    "discover": "node scripts/discover-games.mjs",
+    "predev": "node scripts/discover-games.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/discover-games.mjs",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "lucide-react": "^0.475.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.0.0",
+    "vite": "^6.0.0"
+  }
+}

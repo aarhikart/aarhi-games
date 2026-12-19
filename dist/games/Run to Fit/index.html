@@ -1,0 +1,2830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Body 3D Runner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #28a6ff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+    }
+    .ui-text-stroke {
+      -webkit-text-stroke: 2px rgba(72, 46, 0, 0.72);
+      paint-order: stroke fill;
+      text-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+    }
+    @keyframes pulseStart {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      50% { transform: translate(-50%, -50%) scale(1.07); }
+    }
+    .tap-start-anim {
+      animation: pulseStart 1.45s ease-in-out infinite;
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.65) translateY(16px); }
+      65% { opacity: 1; transform: scale(1.05) translateY(-2px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .pop-in {
+      animation: popIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .btn-gloss {
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.22), 0 10px 24px rgba(0, 0, 0, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-gloss:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22), 0 4px 10px rgba(0, 0, 0, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.3);
+    }
+    .coin-pill {
+      box-shadow: 0 4px 12px rgba(10, 62, 130, 0.22), inset 0 -2px 0 rgba(0, 0, 0, 0.06);
+    }
+    .level-pill {
+      background: linear-gradient(180deg, #3291ff 0%, #1d70dc 100%);
+      box-shadow: 0 4px 0 #1450a6, 0 8px 16px rgba(10, 50, 120, 0.25), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+    }
+    .pause-btn {
+      box-shadow: 0 4px 0 #b87a00, 0 6px 14px rgba(0, 0, 0, 0.2);
+      transition: transform 0.1s ease;
+    }
+    .pause-btn:active {
+      transform: translateY(2px);
+    }
+    .safe-top {
+      padding-top: max(14px, env(safe-area-inset-top));
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(14px, env(safe-area-inset-right));
+    }
+    .safe-bottom {
+      padding-bottom: max(32px, env(safe-area-inset-bottom));
+    }
+    /* Crisp floating 2D confetti overlay for finish burst */
+    .confetti-piece {
+      position: fixed;
+      top: -16px;
+      pointer-events: none;
+      will-change: transform, opacity;
+      z-index: 35;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Minimal HUD (exact match to reference video) -->
+  <div id="hud" class="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between safe-top">
+    <!-- Top-left: Coin pill -->
+    <div class="coin-pill pointer-events-auto flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 sm:px-4 sm:py-2 min-w-[92px] sm:min-w-[108px]">
+      <svg class="h-6 w-6 sm:h-7 sm:w-7 shrink-0 drop-shadow-sm" viewBox="0 0 36 36" aria-hidden="true">
+        <defs>
+          <radialGradient id="coinGrad" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#fff07c"/>
+            <stop offset="48%" stop-color="#ffc926"/>
+            <stop offset="100%" stop-color="#e59400"/>
+          </radialGradient>
+        </defs>
+        <circle cx="18" cy="18" r="16" fill="url(#coinGrad)" stroke="#d98200" stroke-width="2"/>
+        <circle cx="18" cy="18" r="11.5" fill="none" stroke="#fff3a8" stroke-width="2" opacity="0.75"/>
+        <ellipse cx="13" cy="12" rx="4" ry="2.2" transform="rotate(-28 13 12)" fill="#ffffff" opacity="0.55"/>
+      </svg>
+      <span id="coin-count" class="text-[20px] sm:text-[22px] font-extrabold tracking-tight text-slate-700 leading-none">0</span>
+    </div>
+
+    <!-- Top-center: Level pill -->
+    <div class="level-pill absolute left-1/2 -translate-x-1/2 rounded-full px-5 py-1.5 sm:px-6 sm:py-2" style="top: max(14px, env(safe-area-inset-top));">
+      <span id="level-label" class="text-[19px] sm:text-[22px] font-extrabold tracking-wide text-white leading-none drop-shadow-sm whitespace-nowrap">Level:1</span>
+    </div>
+
+    <!-- Top-right: Minimal pause button -->
+    <button id="pause-btn" type="button" aria-label="Pause" class="pause-btn pointer-events-auto flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl bg-gradient-to-b from-yellow-300 to-amber-500">
+      <span id="pause-icon-bars" class="flex items-center gap-[5px]">
+        <span class="block h-5 w-[5px] rounded-full bg-white shadow-sm"></span>
+        <span class="block h-5 w-[5px] rounded-full bg-white shadow-sm"></span>
+      </span>
+      <svg id="pause-icon-play" class="hidden h-5 w-5 translate-x-[1px] fill-white drop-shadow-sm" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6 4l15 8-15 8z"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Start screen overlay: clean "Tap to start" over character -->
+  <div id="start-overlay" class="fixed inset-0 z-10 cursor-pointer">
+    <div class="tap-start-anim pointer-events-none absolute left-1/2 top-[67%] w-full text-center px-4">
+      <span class="ui-text-stroke text-[34px] sm:text-[42px] font-black tracking-wide text-[#ffcf33]">Tap to start</span>
+    </div>
+  </div>
+
+  <!-- Minimal paused overlay (click button or overlay to resume) -->
+  <div id="pause-overlay" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-slate-900/25 backdrop-blur-[2px]">
+    <button id="resume-btn" type="button" class="btn-gloss flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-b from-yellow-300 to-amber-500 border-4 border-white">
+      <svg class="h-9 w-9 translate-x-[2px] fill-white" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6 4l15 8-15 8z"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Win overlay: strictly rainbow "Up to standard" banner + 200 reward + green "Next" button -->
+  <div id="win-overlay" class="hidden pointer-events-none fixed inset-0 z-40 flex flex-col items-center justify-between safe-top safe-bottom pt-[66px] sm:pt-[76px]">
+    <div class="pop-in flex flex-col items-center">
+      <!-- Rainbow banner matching video -->
+      <div class="relative w-[310px] sm:w-[360px] h-[142px] sm:h-[162px]">
+        <svg viewBox="0 0 360 165" class="w-full h-full drop-shadow-lg" aria-label="Up to standard">
+          <!-- Rainbow arcs -->
+          <path d="M 60 112 A 120 105 0 0 1 300 112" fill="none" stroke="#ff5e78" stroke-width="17" stroke-linecap="round"/>
+          <path d="M 75 112 A 105 90 0 0 1 285 112" fill="none" stroke="#ffa53b" stroke-width="16" stroke-linecap="round"/>
+          <path d="M 90 112 A 90 75 0 0 1 270 112" fill="none" stroke="#ffe14d" stroke-width="15" stroke-linecap="round"/>
+          <path d="M 104 112 A 76 61 0 0 1 256 112" fill="none" stroke="#7fe36d" stroke-width="14" stroke-linecap="round"/>
+          <path d="M 118 112 A 62 47 0 0 1 242 112" fill="none" stroke="#5ac8fa" stroke-width="13" stroke-linecap="round"/>
+          <path d="M 131 112 A 49 34 0 0 1 229 112" fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round" opacity="0.22"/>
+          <!-- Ribbon tails -->
+          <polygon points="18,98 66,86 64,124 14,132 30,113" fill="#1884d6"/>
+          <polygon points="342,98 294,86 296,124 346,132 330,113" fill="#1884d6"/>
+          <polygon points="52,95 66,86 64,124 50,117" fill="#0e5f9e"/>
+          <polygon points="308,95 294,86 296,124 310,117" fill="#0e5f9e"/>
+          <!-- Center ribbon band -->
+          <rect x="44" y="84" width="272" height="46" rx="14" fill="url(#ribbonGrad)" stroke="#ffda47" stroke-width="4"/>
+          <defs>
+            <linearGradient id="ribbonGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#35b0ff"/>
+              <stop offset="100%" stop-color="#1778d1"/>
+            </linearGradient>
+          </defs>
+          <text x="180" y="116" text-anchor="middle" font-size="30" font-weight="900" fill="#ffffff" stroke="#0d4e8f" stroke-width="4.5" paint-order="stroke fill" letter-spacing="0.4">Up to standard</text>
+        </svg>
+      </div>
+      <!-- Coin reward (+200) -->
+      <div class="-mt-3 flex items-center gap-2 rounded-full bg-black/20 px-4 py-1 backdrop-blur-[2px]">
+        <svg class="h-7 w-7" viewBox="0 0 36 36" aria-hidden="true">
+          <circle cx="18" cy="18" r="16" fill="url(#coinGrad)" stroke="#d98200" stroke-width="2"/>
+          <circle cx="18" cy="18" r="11.5" fill="none" stroke="#fff3a8" stroke-width="2" opacity="0.75"/>
+        </svg>
+        <span class="text-[28px] font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]">+200</span>
+      </div>
+    </div>
+
+    <div class="pop-in pointer-events-auto mb-2 sm:mb-4">
+      <button id="next-btn" type="button" class="btn-gloss rounded-2xl border-[3px] border-white bg-gradient-to-b from-[#34d06b] to-[#1d8e4b] px-14 py-3.5 text-[24px] sm:text-[26px] font-black tracking-wide text-white min-w-[210px]">
+        Next
+      </button>
+    </div>
+  </div>
+
+  <!-- Fail overlay: minimal "Try Again" button only -->
+  <div id="fail-overlay" class="hidden pointer-events-none fixed inset-0 z-40 flex flex-col items-center justify-end safe-bottom pb-14">
+    <button id="retry-btn" type="button" class="pop-in btn-gloss pointer-events-auto rounded-2xl border-[3px] border-white bg-gradient-to-b from-[#ff7a45] to-[#e04224] px-12 py-3.5 text-[24px] sm:text-[26px] font-black tracking-wide text-white min-w-[210px]">
+      Try Again
+    </button>
+  </div>
+
+  <!-- Confetti layer -->
+  <div id="confetti-layer" class="pointer-events-none fixed inset-0 z-[35] overflow-hidden"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // -------------------------------------------------------------------------
+    // Constants & Configuration
+    // -------------------------------------------------------------------------
+    const TRACK_WIDTH = 7.4;
+    const RAIL_WIDTH = 0.34;
+    const RAIL_HEIGHT = 0.36;
+    const TREADMILL_HEIGHT = 0.14;
+    const BASE_RUN_SPEED = 11.4;
+    const COIN_REWARD = 200;
+
+    // Weight scale mapping: bodyFactor 0.0 (slimmest) -> 52, 1.0 (heaviest) -> 190
+    const MIN_WEIGHT = 52;
+    const MAX_WEIGHT = 190;
+    const GREEN_MIN_WEIGHT = 50;
+
+    // Outfit palettes (Level 1 starts in Orange dress & unlocks Sailor outfit!)
+    const OUTFITS = [
+      {
+        name: 'orange',
+        type: 'dress',
+        primary: 0xf44d0e,
+        secondary: 0xff6f2e,
+        trim: 0xd93800,
+        shoe: 0xe61e26,
+        sock: null,
+        bow: null,
+        hair: 0x6f311b
+      },
+      {
+        name: 'sailor_navy',
+        type: 'sailor',
+        primary: 0xffffff,
+        secondary: 0x203582,
+        trim: 0xffffff,
+        shoe: 0x1d2542,
+        sock: 0xf5f8ff,
+        bow: 0x3b86ff,
+        hair: 0x73351d
+      },
+      {
+        name: 'sailor_pink',
+        type: 'sailor',
+        primary: 0xffffff,
+        secondary: 0xeb5a93,
+        trim: 0xffffff,
+        shoe: 0x8f2d56,
+        sock: 0xfff5f9,
+        bow: 0xff89b5,
+        hair: 0x6c331e
+      },
+      {
+        name: 'sailor_mint',
+        type: 'sailor',
+        primary: 0xffffff,
+        secondary: 0x1ea38c,
+        trim: 0xffffff,
+        shoe: 0x145d50,
+        sock: 0xf2fffc,
+        bow: 0x45d6ba,
+        hair: 0x6b321d
+      },
+      {
+        name: 'sailor_violet',
+        type: 'sailor',
+        primary: 0xffffff,
+        secondary: 0x6d52c9,
+        trim: 0xffffff,
+        shoe: 0x412c82,
+        sock: 0xf7f4ff,
+        bow: 0xa288ff,
+        hair: 0x6f311b
+      },
+      {
+        name: 'sailor_sky',
+        type: 'sailor',
+        primary: 0xffffff,
+        secondary: 0x2282db,
+        trim: 0xffffff,
+        shoe: 0x154d84,
+        sock: 0xf2f9ff,
+        bow: 0x64bfff,
+        hair: 0x72361f
+      }
+    ];
+
+    // -------------------------------------------------------------------------
+    // Procedural Seeded PRNG (deterministic infinite levels)
+    // -------------------------------------------------------------------------
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function() {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function clamp(v, lo, hi) {
+      return v < lo ? lo : v > hi ? hi : v;
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    function easeOutBack(t) {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+
+    function easeInOutQuad(t) {
+      return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    }
+
+    // -------------------------------------------------------------------------
+    // Procedural WebAudio Synthesizer (zero external assets)
+    // -------------------------------------------------------------------------
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.lastTreadTick = 0;
+      }
+      unlock() {
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        } catch (_) {}
+      }
+      tone(freq, endFreq, dur, type = 'sine', vol = 0.08, delay = 0) {
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== freq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+          }
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        } catch (_) {}
+      }
+      healthy() {
+        this.tone(540, 880, 0.13, 'triangle', 0.09, 0);
+        this.tone(760, 1140, 0.14, 'sine', 0.06, 0.04);
+      }
+      junk() {
+        this.tone(240, 120, 0.16, 'sawtooth', 0.055, 0);
+        this.tone(180, 95, 0.15, 'triangle', 0.06, 0.02);
+      }
+      treadTick(time) {
+        if (time - this.lastTreadTick < 0.14) return;
+        this.lastTreadTick = time;
+        this.tone(420, 560, 0.055, 'sine', 0.032, 0);
+      }
+      scaleStop() {
+        this.tone(330, 440, 0.16, 'triangle', 0.06, 0);
+      }
+      glassLift() {
+        this.tone(523, 659, 0.22, 'sine', 0.07, 0);
+        this.tone(659, 784, 0.25, 'sine', 0.07, 0.09);
+        this.tone(784, 1046, 0.36, 'triangle', 0.08, 0.18);
+      }
+      win() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => {
+          this.tone(n, n, 0.28, 'triangle', 0.085, i * 0.09);
+        });
+      }
+      fail() {
+        this.tone(330, 260, 0.22, 'triangle', 0.08, 0);
+        this.tone(260, 185, 0.32, 'triangle', 0.08, 0.16);
+      }
+    }
+    const sfx = new SoundFX();
+
+    // -------------------------------------------------------------------------
+    // Procedural Textures (zero external images)
+    // -------------------------------------------------------------------------
+    function createSkyTexture() {
+      const c = document.createElement('canvas');
+      c.width = 16;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 512);
+      g.addColorStop(0.0, '#0f86ff');
+      g.addColorStop(0.32, '#22a3ff');
+      g.addColorStop(0.62, '#53c2ff');
+      g.addColorStop(0.84, '#92dcff');
+      g.addColorStop(1.0, '#c8efff');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 16, 512);
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createTrackTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Crisp alternating white and light-blue horizontal stripes
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 256, 256);
+
+      const blueGrad = ctx.createLinearGradient(0, 256, 0, 512);
+      blueGrad.addColorStop(0, '#99d5ff');
+      blueGrad.addColorStop(0.5, '#a8ddff');
+      blueGrad.addColorStop(1, '#99d5ff');
+      ctx.fillStyle = blueGrad;
+      ctx.fillRect(0, 256, 256, 256);
+
+      // Subtle glossy sheen line along edges
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(0, 0, 14, 512);
+      ctx.fillRect(242, 0, 14, 512);
+
+      // Soft stripe divider
+      ctx.fillStyle = 'rgba(110, 165, 225, 0.25)';
+      ctx.fillRect(0, 254, 256, 4);
+      ctx.fillRect(0, 508, 256, 4);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.encoding = THREE.sRGBEncoding;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function createTreadmillBeltTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#252830';
+      ctx.fillRect(0, 0, 128, 256);
+      for (let y = 0; y < 256; y += 32) {
+        ctx.fillStyle = '#383e4a';
+        ctx.fillRect(8, y, 112, 8);
+        ctx.fillStyle = '#1b1d24';
+        ctx.fillRect(8, y + 8, 112, 4);
+      }
+      // Subtle center guide chevrons
+      ctx.strokeStyle = 'rgba(130, 230, 160, 0.28)';
+      ctx.lineWidth = 4;
+      for (let y = 32; y < 256; y += 64) {
+        ctx.beginPath();
+        ctx.moveTo(46, y + 10);
+        ctx.lineTo(64, y - 4);
+        ctx.lineTo(82, y + 10);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function weightToDialAngle(weight) {
+      // Dial shows 0 at top (-90 deg in canvas), clockwise 0..200 around 360 deg
+      return (clamp(weight, 0, 200) / 200) * Math.PI * 2;
+    }
+
+    function createScaleDialTexture(greenMax) {
+      const size = 512;
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+      const cx = size / 2;
+      const cy = size / 2;
+
+      // Soft white inner face
+      const bg = ctx.createRadialGradient(cx, cy - 30, 20, cx, cy, 240);
+      bg.addColorStop(0, '#ffffff');
+      bg.addColorStop(0.88, '#f4f7fc');
+      bg.addColorStop(1, '#dce4f2');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 246, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle inner ring shadow
+      ctx.strokeStyle = 'rgba(120, 130, 160, 0.22)';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 242, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Green target arc zone (matching reference video!)
+      const startAng = -Math.PI / 2 + weightToDialAngle(GREEN_MIN_WEIGHT);
+      const endAng = -Math.PI / 2 + weightToDialAngle(greenMax);
+      ctx.save();
+      ctx.strokeStyle = '#25b84b';
+      ctx.lineWidth = 42;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 204, startAng, endAng);
+      ctx.stroke();
+      // Slight glossy highlight inside green band
+      ctx.strokeStyle = '#4be06e';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 214, startAng, endAng);
+      ctx.stroke();
+      ctx.restore();
+
+      // Heavy zone subtle pink-red indicator arc after greenMax
+      const redStart = endAng;
+      const redEnd = -Math.PI / 2 + weightToDialAngle(192);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(244, 78, 94, 0.22)';
+      ctx.lineWidth = 22;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 214, redStart, redEnd);
+      ctx.stroke();
+      ctx.restore();
+
+      // Tick marks & numbers (0, 20, 40, ..., 180)
+      for (let w = 0; w < 200; w += 5) {
+        const ang = -Math.PI / 2 + weightToDialAngle(w);
+        const isMajor = w % 20 === 0;
+        const isMid = w % 10 === 0;
+        const rOuter = 226;
+        const rInner = isMajor ? 186 : (isMid ? 198 : 208);
+
+        ctx.strokeStyle = (w >= GREEN_MIN_WEIGHT && w <= greenMax) ? '#eaffef' : '#2a2e45';
+        ctx.lineWidth = isMajor ? 5 : (isMid ? 3 : 2);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * rInner, cy + Math.sin(ang) * rInner);
+        ctx.lineTo(cx + Math.cos(ang) * rOuter, cy + Math.sin(ang) * rOuter);
+        ctx.stroke();
+
+        if (isMajor) {
+          const rNum = 152;
+          ctx.fillStyle = '#2c2f48';
+          ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(w), cx + Math.cos(ang) * rNum, cy + Math.sin(ang) * rNum);
+        }
+      }
+
+      // Soft decorative blue center cap dot ring
+      ctx.fillStyle = '#d4e6f9';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // -------------------------------------------------------------------------
+    // Shared Geometries & Helpers
+    // -------------------------------------------------------------------------
+    function createStarShape(outerR, innerR, points = 5) {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < points * 2; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = (i / (points * 2)) * Math.PI * 2 - Math.PI / 2;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      shape.closePath();
+      return shape;
+    }
+
+    function createStarMesh(outerR, depth, color) {
+      const shape = createStarShape(outerR, outerR * 0.46, 5);
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: depth,
+        bevelEnabled: true,
+        bevelThickness: depth * 0.25,
+        bevelSize: outerR * 0.06,
+        bevelSegments: 2
+      });
+      geo.center();
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.35,
+        metalness: 0.08,
+        emissive: color,
+        emissiveIntensity: 0.14
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      return mesh;
+    }
+
+    // Track disposable objects cleanly per level
+    function disposeGroup(group) {
+      if (!group) return;
+      const disposedGeo = new Set();
+      const disposedMat = new Set();
+      group.traverse((obj) => {
+        if (obj.geometry && !(obj.geometry.userData && obj.geometry.userData.sharedGeo) && !disposedGeo.has(obj.geometry)) {
+          obj.geometry.dispose();
+          disposedGeo.add(obj.geometry);
+        }
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => {
+            if (m && !(m.userData && m.userData.sharedMat) && !disposedMat.has(m)) {
+              if (m.map && !(m.map.userData && m.map.userData.sharedTex)) {
+                m.map.dispose();
+              }
+              m.dispose();
+              disposedMat.add(m);
+            }
+          });
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // Player & Mannequin Builder (Stylized 3D Female Runner matching video)
+    // -------------------------------------------------------------------------
+    function buildRunnerCharacter(outfit, isMannequin = false) {
+      const root = new THREE.Group();
+
+      const skinMat = new THREE.MeshStandardMaterial({
+        color: isMannequin ? 0xe7ebf5 : 0xf2c5a6,
+        roughness: 0.55,
+        metalness: isMannequin ? 0.18 : 0.02
+      });
+      const hairMat = new THREE.MeshStandardMaterial({
+        color: outfit.hair,
+        roughness: 0.5,
+        metalness: 0.05
+      });
+      const primaryMat = new THREE.MeshStandardMaterial({
+        color: outfit.primary,
+        roughness: 0.38,
+        metalness: 0.05
+      });
+      const secondaryMat = new THREE.MeshStandardMaterial({
+        color: outfit.secondary,
+        roughness: 0.42,
+        metalness: 0.06
+      });
+      const trimMat = new THREE.MeshStandardMaterial({
+        color: outfit.trim,
+        roughness: 0.45
+      });
+      const shoeMat = new THREE.MeshStandardMaterial({
+        color: outfit.shoe,
+        roughness: 0.32,
+        metalness: 0.12
+      });
+      const sockMat = outfit.sock
+        ? new THREE.MeshStandardMaterial({ color: outfit.sock, roughness: 0.6 })
+        : null;
+      const bowMat = outfit.bow
+        ? new THREE.MeshStandardMaterial({ color: outfit.bow, roughness: 0.4 })
+        : null;
+
+      // Upper body root (bounces while running)
+      const bodyPivot = new THREE.Group();
+      bodyPivot.position.y = 1.02;
+      root.add(bodyPivot);
+
+      // Pelvis / Hips / Skirt base (morphs dramatically wider/slimmer!)
+      const hipsGroup = new THREE.Group();
+      hipsGroup.position.y = 0.0;
+      bodyPivot.add(hipsGroup);
+
+      // Hips / Dress skirt core
+      const skirtGeo = new THREE.SphereGeometry(0.32, 20, 16);
+      skirtGeo.scale(1.06, 0.92, 0.88);
+      const skirtMesh = new THREE.Mesh(skirtGeo, outfit.type === 'sailor' ? secondaryMat : primaryMat);
+      skirtMesh.castShadow = true;
+      skirtMesh.receiveShadow = true;
+      hipsGroup.add(skirtMesh);
+
+      if (outfit.type === 'sailor') {
+        // Pleated bell skirt flare for sailor outfit
+        const flareGeo = new THREE.CylinderGeometry(0.24, 0.36, 0.38, 18);
+        const flareMesh = new THREE.Mesh(flareGeo, secondaryMat);
+        flareMesh.position.y = -0.1;
+        flareMesh.scale.set(1.02, 1, 0.88);
+        flareMesh.castShadow = true;
+        hipsGroup.add(flareMesh);
+
+        // White crisp hem stripe around sailor skirt
+        const hemGeo = new THREE.TorusGeometry(0.34, 0.022, 8, 24);
+        hemGeo.rotateX(Math.PI / 2);
+        hemGeo.scale(1.03, 1, 0.89);
+        const hem = new THREE.Mesh(hemGeo, trimMat);
+        hem.position.y = -0.25;
+        hipsGroup.add(hem);
+      } else {
+        // Orange mini-dress flared lower hem
+        const hemGeo = new THREE.CylinderGeometry(0.31, 0.28, 0.26, 18);
+        const hemMesh = new THREE.Mesh(hemGeo, primaryMat);
+        hemMesh.position.y = -0.12;
+        hemMesh.scale.set(1.02, 1, 0.88);
+        hemMesh.castShadow = true;
+        hipsGroup.add(hemMesh);
+
+        // Back zipper seam detail matching video!
+        const zipGeo = new THREE.BoxGeometry(0.024, 0.42, 0.04);
+        const zipMat = new THREE.MeshStandardMaterial({ color: 0xc29044, roughness: 0.4, metalness: 0.4 });
+        const zip = new THREE.Mesh(zipGeo, zipMat);
+        zip.position.set(0, 0.12, -0.27);
+        hipsGroup.add(zip);
+      }
+
+      // Torso group
+      const torsoGroup = new THREE.Group();
+      torsoGroup.position.y = 0.26;
+      bodyPivot.add(torsoGroup);
+
+      const torsoGeo = new THREE.CylinderGeometry(0.22, 0.21, 0.48, 16);
+      torsoGeo.scale(1.0, 1.0, 0.78);
+      const torsoMesh = new THREE.Mesh(torsoGeo, outfit.type === 'sailor' ? primaryMat : skinMat);
+      torsoMesh.position.y = 0.22;
+      torsoMesh.castShadow = true;
+      torsoGroup.add(torsoMesh);
+
+      if (outfit.type === 'dress') {
+        // Orange dress bodice covering lower/mid back
+        const bodiceGeo = new THREE.CylinderGeometry(0.23, 0.24, 0.34, 16);
+        bodiceGeo.scale(1.01, 1.0, 0.82);
+        const bodice = new THREE.Mesh(bodiceGeo, primaryMat);
+        bodice.position.y = 0.12;
+        bodice.castShadow = true;
+        torsoGroup.add(bodice);
+
+        // Spaghetti straps over shoulders
+        [-0.14, 0.14].forEach((sx) => {
+          const strapGeo = new THREE.BoxGeometry(0.032, 0.28, 0.34);
+          const strap = new THREE.Mesh(strapGeo, primaryMat);
+          strap.position.set(sx, 0.33, 0);
+          torsoGroup.add(strap);
+        });
+
+        // Subtle back zipper top
+        const topZip = new THREE.Mesh(
+          new THREE.BoxGeometry(0.022, 0.26, 0.03),
+          new THREE.MeshStandardMaterial({ color: 0xc29044, roughness: 0.4, metalness: 0.4 })
+        );
+        topZip.position.set(0, 0.13, -0.19);
+        torsoGroup.add(topZip);
+      } else {
+        // Sailor navy collar flap (drapes cleanly across the back!)
+        const collarGeo = new THREE.BoxGeometry(0.46, 0.26, 0.08);
+        const collar = new THREE.Mesh(collarGeo, secondaryMat);
+        collar.position.set(0, 0.34, -0.15);
+        collar.rotation.x = 0.18;
+        torsoGroup.add(collar);
+
+        // White trim lines on sailor collar back
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.028, 0.09), trimMat);
+        stripe.position.set(0, 0.245, -0.158);
+        stripe.rotation.x = 0.18;
+        torsoGroup.add(stripe);
+
+        // Front sailor collar V & light-blue bow
+        const frontCollar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.12), secondaryMat);
+        frontCollar.position.set(0, 0.38, 0.14);
+        torsoGroup.add(frontCollar);
+
+        if (bowMat) {
+          const bow = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), bowMat);
+          bow.scale.set(1.4, 0.9, 0.6);
+          bow.position.set(0, 0.28, 0.20);
+          torsoGroup.add(bow);
+
+          [-0.04, 0.04].forEach((bx) => {
+            const tail = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.15, 0.02), bowMat);
+            tail.position.set(bx, 0.20, 0.19);
+            tail.rotation.z = bx < 0 ? 0.24 : -0.24;
+            torsoGroup.add(tail);
+          });
+        }
+
+        // Sailor short puffy sleeves on torso sides
+        [-0.26, 0.26].forEach((sx) => {
+          const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), primaryMat);
+          sleeve.position.set(sx, 0.38, 0);
+          sleeve.scale.set(1.05, 0.95, 0.95);
+          torsoGroup.add(sleeve);
+
+          const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.016, 6, 16), secondaryMat);
+          cuff.rotation.y = Math.PI / 2;
+          cuff.position.set(sx + (sx < 0 ? -0.05 : 0.05), 0.36, 0);
+          torsoGroup.add(cuff);
+        });
+      }
+
+      // Upper chest subtle contour
+      const chest = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 12, 10),
+        outfit.type === 'sailor' ? primaryMat : (outfit.type === 'dress' ? primaryMat : skinMat)
+      );
+      chest.scale.set(1.32, 0.78, 0.95);
+      chest.position.set(0, 0.29, 0.11);
+      torsoGroup.add(chest);
+
+      // Shoulders
+      const shoulderBar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.085, 0.085, 0.48, 12),
+        outfit.type === 'sailor' ? primaryMat : skinMat
+      );
+      shoulderBar.rotation.z = Math.PI / 2;
+      shoulderBar.position.set(0, 0.40, 0);
+      shoulderBar.castShadow = true;
+      torsoGroup.add(shoulderBar);
+
+      // Neck & Head (only full head if not mannequin, mannequin stops at neck cap)
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.078, 0.16, 12), skinMat);
+      neck.position.set(0, 0.50, 0);
+      torsoGroup.add(neck);
+
+      let headGroup = null;
+      if (!isMannequin) {
+        headGroup = new THREE.Group();
+        headGroup.position.set(0, 0.69, 0);
+        torsoGroup.add(headGroup);
+
+        const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.20, 18, 16), skinMat);
+        headMesh.scale.set(0.95, 1.05, 0.98);
+        headMesh.castShadow = true;
+        headGroup.add(headMesh);
+
+        // Simple stylized eyes (visible when camera orbits to front on finish pedestal!)
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x261d1c, roughness: 0.2 });
+        const blushMat = new THREE.MeshStandardMaterial({ color: 0xff8b94, roughness: 0.8 });
+        [-0.068, 0.068].forEach((ex) => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), eyeMat);
+          eye.position.set(ex, 0.015, 0.175);
+          eye.scale.set(1, 1.25, 0.55);
+          headGroup.add(eye);
+
+          const glint = new THREE.Mesh(
+            new THREE.SphereGeometry(0.008, 6, 6),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+          );
+          glint.position.set(ex + 0.008, 0.024, 0.188);
+          headGroup.add(glint);
+
+          const blush = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), blushMat);
+          blush.position.set(ex * 1.45, -0.04, 0.162);
+          blush.scale.set(1.2, 0.65, 0.35);
+          headGroup.add(blush);
+        });
+
+        // Cute smile arc
+        const smileGeo = new THREE.TorusGeometry(0.038, 0.008, 6, 12, Math.PI);
+        const smile = new THREE.Mesh(smileGeo, new THREE.MeshBasicMaterial({ color: 0xc94a5a }));
+        smile.position.set(0, -0.055, 0.182);
+        smile.rotation.z = Math.PI;
+        headGroup.add(smile);
+
+        // Brown bob haircut matching video!
+        const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.222, 18, 16), hairMat);
+        hairTop.position.set(0, 0.035, -0.015);
+        hairTop.scale.set(1.02, 0.96, 1.03);
+        hairTop.castShadow = true;
+        headGroup.add(hairTop);
+
+        const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.19, 0.28, 16), hairMat);
+        hairBack.position.set(0, -0.075, -0.045);
+        hairBack.scale.set(1.02, 1.0, 0.95);
+        hairBack.castShadow = true;
+        headGroup.add(hairBack);
+
+        // Side bob curls framing face
+        [-0.16, 0.16].forEach((hx) => {
+          const lock = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.24, 10), hairMat);
+          lock.position.set(hx, -0.06, 0.05);
+          lock.rotation.z = hx < 0 ? 0.12 : -0.12;
+          headGroup.add(lock);
+        });
+      }
+
+      // Helper to build Arms
+      function buildArm(side) {
+        const armPivot = new THREE.Group();
+        armPivot.position.set(side * 0.27, 0.39, 0);
+        torsoGroup.add(armPivot);
+
+        const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.052, 0.32, 10), skinMat);
+        upperArm.position.y = -0.16;
+        upperArm.castShadow = true;
+        armPivot.add(upperArm);
+
+        const elbowPivot = new THREE.Group();
+        elbowPivot.position.y = -0.32;
+        armPivot.add(elbowPivot);
+
+        const foreArm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.28, 10), skinMat);
+        foreArm.position.y = -0.14;
+        foreArm.castShadow = true;
+        elbowPivot.add(foreArm);
+
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), skinMat);
+        hand.position.y = -0.29;
+        hand.scale.set(0.9, 1.1, 0.7);
+        elbowPivot.add(hand);
+
+        return { armPivot, elbowPivot, upperArm };
+      }
+
+      const leftArm = buildArm(-1);
+      const rightArm = buildArm(1);
+
+      // Helper to build Legs (anchored cleanly at hipPivot y=0.92)
+      function buildLeg(side) {
+        const legPivot = new THREE.Group();
+        legPivot.position.set(side * 0.15, 0.90, 0);
+        root.add(legPivot);
+
+        const thighMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.082, 0.45, 14), skinMat);
+        thighMesh.position.y = -0.22;
+        thighMesh.castShadow = true;
+        legPivot.add(thighMesh);
+
+        const kneePivot = new THREE.Group();
+        kneePivot.position.y = -0.44;
+        legPivot.add(kneePivot);
+
+        const calfMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.082, 0.048, 0.40, 12),
+          sockMat || skinMat
+        );
+        calfMesh.position.y = -0.20;
+        calfMesh.castShadow = true;
+        kneePivot.add(calfMesh);
+
+        if (sockMat) {
+          // Small skin knee segment above white knee-high sock
+          const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), skinMat);
+          kneeCap.position.y = -0.02;
+          kneePivot.add(kneeCap);
+          // Navy stripe trim on top of sock
+          const sockBand = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.011, 6, 14), secondaryMat);
+          sockBand.rotation.x = Math.PI / 2;
+          sockBand.position.y = -0.07;
+          kneePivot.add(sockBand);
+        }
+
+        // Shoe / High heel
+        const shoeGroup = new THREE.Group();
+        shoeGroup.position.set(0, -0.42, 0.03);
+        kneePivot.add(shoeGroup);
+
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.068, 0.18), shoeMat);
+        foot.position.set(0, -0.01, 0.02);
+        foot.castShadow = true;
+        shoeGroup.add(foot);
+
+        const heel = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.01, 0.075, 8), shoeMat);
+        heel.position.set(0, -0.045, -0.055);
+        shoeGroup.add(heel);
+
+        return { legPivot, kneePivot, thighMesh, calfMesh, shoeGroup };
+      }
+
+      const leftLeg = isMannequin ? null : buildLeg(-1);
+      const rightLeg = isMannequin ? null : buildLeg(1);
+
+      if (isMannequin) {
+        // Mannequin omits legs and arms to look like the exact video glass-case display bust!
+        leftArm.armPivot.visible = false;
+        rightArm.armPivot.visible = false;
+      }
+
+      return {
+        root,
+        bodyPivot,
+        hipsGroup,
+        torsoGroup,
+        headGroup,
+        leftArm,
+        rightArm,
+        leftLeg,
+        rightLeg,
+        outfit
+      };
+    }
+
+    function applyBodyMorph(charRig, factor, squashY = 1.0) {
+      // Clamp cleanly so mesh never flips, breaks, or clips!
+      const f = clamp(factor, 0.0, 1.0);
+      // Hips / skirt scale dramatically wide when heavy (matching video!)
+      const hipX = lerp(0.84, 1.72, f);
+      const hipZ = lerp(0.82, 1.62, f);
+      const hipY = lerp(0.95, 1.08, f) * squashY;
+      charRig.hipsGroup.scale.set(hipX, hipY, hipZ);
+
+      // Torso widens moderately
+      const torsoX = lerp(0.88, 1.38, f);
+      const torsoZ = lerp(0.86, 1.30, f);
+      charRig.torsoGroup.scale.set(torsoX, 1.0 / Math.sqrt(squashY * 0.5 + 0.5), torsoZ);
+
+      // Counter-scale head so head always keeps crisp stylized proportions
+      if (charRig.headGroup) {
+        charRig.headGroup.scale.set(1 / torsoX * lerp(1.0, 1.05, f), 1.0, 1 / torsoZ * lerp(1.0, 1.05, f));
+      }
+
+      // Counter-scale arm spacing & angle so arms never clip into wide hips!
+      const armOffset = lerp(0.24, 0.285, f);
+      const armFlare = lerp(0.14, 0.52, f);
+      const armThick = lerp(0.85, 1.38, f);
+      charRig.leftArm.armPivot.position.x = -armOffset;
+      charRig.rightArm.armPivot.position.x = armOffset;
+      charRig.leftArm.armPivot.scale.set(armThick / torsoX * 0.96, 1.0, armThick / torsoZ * 0.96);
+      charRig.rightArm.armPivot.scale.set(armThick / torsoX * 0.96, 1.0, armThick / torsoZ * 0.96);
+      charRig.leftArm.armPivot.userData.baseFlare = -armFlare;
+      charRig.rightArm.armPivot.userData.baseFlare = armFlare;
+
+      // Legs widen and separate smoothly when heavy so thighs don't intersect
+      if (charRig.leftLeg && charRig.rightLeg) {
+        const legX = lerp(0.135, 0.275, f);
+        const thighScale = lerp(0.82, 1.66, f);
+        const calfScale = lerp(0.84, 1.44, f);
+        charRig.leftLeg.legPivot.position.x = -legX;
+        charRig.rightLeg.legPivot.position.x = legX;
+        charRig.leftLeg.thighMesh.scale.set(thighScale, 1.0, thighScale * 0.96);
+        charRig.rightLeg.thighMesh.scale.set(thighScale, 1.0, thighScale * 0.96);
+        charRig.leftLeg.calfMesh.scale.set(calfScale, 1.0, calfScale * 0.96);
+        charRig.rightLeg.calfMesh.scale.set(calfScale, 1.0, calfScale * 0.96);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Procedural 3D Food & Fitness Item Builders (Exact Video Match!)
+    // -------------------------------------------------------------------------
+    function createBroccoli() {
+      const g = new THREE.Group();
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x7fd14b, roughness: 0.55 });
+      const headMat = new THREE.MeshStandardMaterial({ color: 0x2f9e31, roughness: 0.65 });
+      const headHiMat = new THREE.MeshStandardMaterial({ color: 0x43b843, roughness: 0.6 });
+
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.17, 0.56, 12), stemMat);
+      stem.position.y = 0.28;
+      stem.castShadow = true;
+      g.add(stem);
+
+      const branchL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.26, 8), stemMat);
+      branchL.position.set(-0.14, 0.52, 0);
+      branchL.rotation.z = 0.5;
+      g.add(branchL);
+
+      const branchR = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.26, 8), stemMat);
+      branchR.position.set(0.14, 0.52, 0);
+      branchR.rotation.z = -0.5;
+      g.add(branchR);
+
+      const puffs = [
+        [0, 0.72, 0, 0.25, headMat],
+        [-0.22, 0.66, 0.04, 0.21, headHiMat],
+        [0.22, 0.66, -0.02, 0.21, headMat],
+        [0.02, 0.72, 0.18, 0.17, headHiMat],
+        [-0.06, 0.70, -0.17, 0.18, headMat]
+      ];
+      puffs.forEach(([x, y, z, r, m]) => {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), m);
+        s.position.set(x, y, z);
+        s.castShadow = true;
+        g.add(s);
+      });
+      return g;
+    }
+
+    function createTomato() {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: 0xef391c, roughness: 0.24, metalness: 0.04 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 14), mat);
+      body.scale.set(1.06, 0.86, 1.06);
+      body.position.y = 0.31;
+      body.castShadow = true;
+      g.add(body);
+
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x2ca834, roughness: 0.5 });
+      for (let i = 0; i < 5; i++) {
+        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 5), leafMat);
+        const a = (i / 5) * Math.PI * 2;
+        leaf.position.set(Math.cos(a) * 0.09, 0.60, Math.sin(a) * 0.09);
+        leaf.rotation.z = Math.cos(a) * 1.1;
+        leaf.rotation.x = Math.sin(a) * 1.1;
+        g.add(leaf);
+      }
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.036, 0.12, 8), leafMat);
+      stalk.position.y = 0.66;
+      g.add(stalk);
+      return g;
+    }
+
+    function createCucumber() {
+      const g = new THREE.Group();
+      const darkGreen = new THREE.MeshStandardMaterial({ color: 0x236f22, roughness: 0.35 });
+      const lightGreen = new THREE.MeshStandardMaterial({ color: 0x45a336, roughness: 0.4 });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.72, 14), darkGreen);
+      body.position.y = 0.54;
+      body.castShadow = true;
+      g.add(body);
+
+      const top = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 10), darkGreen);
+      top.position.y = 0.90;
+      g.add(top);
+
+      const bot = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 10), darkGreen);
+      bot.position.y = 0.18;
+      g.add(bot);
+
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.70, 6), lightGreen);
+        rib.position.set(Math.cos(a) * 0.20, 0.54, Math.sin(a) * 0.20);
+        g.add(rib);
+      }
+      return g;
+    }
+
+    function createJumpRope() {
+      const g = new THREE.Group();
+      const ropeMat = new THREE.MeshStandardMaterial({ color: 0xf76ab3, roughness: 0.4 });
+      const handleMat = new THREE.MeshStandardMaterial({ color: 0x22222c, roughness: 0.35 });
+      const tipMat = new THREE.MeshStandardMaterial({ color: 0xff4c4c, roughness: 0.4 });
+
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.56, 0.34, 0),
+        new THREE.Vector3(-0.28, 0.54, 0.08),
+        new THREE.Vector3(0.0, 0.30, -0.05),
+        new THREE.Vector3(0.28, 0.56, 0.06),
+        new THREE.Vector3(0.56, 0.34, 0)
+      ]);
+      const rope = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.032, 8, false), ropeMat);
+      rope.castShadow = true;
+      g.add(rope);
+
+      [-0.62, 0.62].forEach((hx) => {
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.32, 10), handleMat);
+        handle.rotation.z = Math.PI / 2;
+        handle.position.set(hx, 0.34, 0);
+        handle.castShadow = true;
+        g.add(handle);
+
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), tipMat);
+        cap.position.set(hx + (hx < 0 ? -0.15 : 0.15), 0.34, 0);
+        g.add(cap);
+      });
+      return g;
+    }
+
+    function createDumbbell() {
+      const g = new THREE.Group();
+      const blueMat = new THREE.MeshStandardMaterial({ color: 0x3f8ef2, roughness: 0.32, metalness: 0.15 });
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.64, 12), blueMat);
+      bar.rotation.z = Math.PI / 2;
+      bar.position.y = 0.32;
+      bar.castShadow = true;
+      g.add(bar);
+
+      [-0.32, 0.32].forEach((px) => {
+        const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.22, 6), blueMat);
+        bell.rotation.z = Math.PI / 2;
+        bell.position.set(px, 0.32, 0);
+        bell.castShadow = true;
+        g.add(bell);
+      });
+      return g;
+    }
+
+    function createSingleBurger() {
+      const b = new THREE.Group();
+      const bunMat = new THREE.MeshStandardMaterial({ color: 0xf4ae35, roughness: 0.5 });
+      const pattyMat = new THREE.MeshStandardMaterial({ color: 0x733a1a, roughness: 0.72 });
+      const cheeseMat = new THREE.MeshStandardMaterial({ color: 0xffdb2c, roughness: 0.45 });
+      const lettuceMat = new THREE.MeshStandardMaterial({ color: 0x52c43a, roughness: 0.55 });
+      const tomatoMat = new THREE.MeshStandardMaterial({ color: 0xe63522, roughness: 0.35 });
+
+      const bottomBun = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.42, 0.16, 18), bunMat);
+      bottomBun.position.y = 0.08;
+      bottomBun.castShadow = true;
+      b.add(bottomBun);
+
+      const cheese = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.055, 0.76), cheeseMat);
+      cheese.position.y = 0.19;
+      cheese.rotation.y = Math.PI / 4;
+      b.add(cheese);
+
+      const patty = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.13, 18), pattyMat);
+      patty.position.y = 0.26;
+      patty.castShadow = true;
+      b.add(patty);
+
+      const lettuce = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.49, 0.055, 16), lettuceMat);
+      lettuce.position.y = 0.34;
+      b.add(lettuce);
+
+      const tomato = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 14), tomatoMat);
+      tomato.position.y = 0.39;
+      b.add(tomato);
+
+      const topBun = new THREE.Mesh(
+        new THREE.SphereGeometry(0.47, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        bunMat
+      );
+      topBun.scale.set(1.0, 0.72, 1.0);
+      topBun.position.y = 0.38;
+      topBun.castShadow = true;
+      b.add(topBun);
+
+      // Tiny golden sesame seeds
+      const seedMat = new THREE.MeshStandardMaterial({ color: 0xfff0c2, roughness: 0.5 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const seed = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), seedMat);
+        seed.position.set(Math.cos(a) * 0.24, 0.62, Math.sin(a) * 0.24);
+        seed.scale.set(1.5, 0.6, 0.8);
+        b.add(seed);
+      }
+      return b;
+    }
+
+    function createBurgerStack(count = 1) {
+      const g = new THREE.Group();
+      for (let i = 0; i < count; i++) {
+        const burger = createSingleBurger();
+        burger.position.y = i * 0.62;
+        burger.rotation.y = i * 0.35;
+        g.add(burger);
+      }
+      return g;
+    }
+
+    function createHotDog() {
+      const g = new THREE.Group();
+      const bunMat = new THREE.MeshStandardMaterial({ color: 0xeeb249, roughness: 0.52 });
+      const sausageMat = new THREE.MeshStandardMaterial({ color: 0xc94127, roughness: 0.32 });
+      const mustardMat = new THREE.MeshStandardMaterial({ color: 0xffe238, roughness: 0.38 });
+      const lettuceMat = new THREE.MeshStandardMaterial({ color: 0x56c73c, roughness: 0.55 });
+
+      // Split bun sides
+      [-0.14, 0.14].forEach((zOff) => {
+        const side = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.82, 12), bunMat);
+        side.rotation.z = Math.PI / 2;
+        side.position.set(0, 0.19, zOff);
+        side.castShadow = true;
+        g.add(side);
+      });
+
+      const lettuce = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.08, 0.28), lettuceMat);
+      lettuce.position.set(0, 0.26, 0);
+      g.add(lettuce);
+
+      const sausage = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.96, 14), sausageMat);
+      sausage.rotation.z = Math.PI / 2;
+      sausage.position.set(0, 0.33, 0);
+      sausage.castShadow = true;
+      g.add(sausage);
+
+      [-0.48, 0.48].forEach((sx) => {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), sausageMat);
+        cap.position.set(sx, 0.33, 0);
+        g.add(cap);
+      });
+
+      // Squiggly yellow mustard ribbon
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.36, 0.44, -0.04),
+        new THREE.Vector3(-0.20, 0.45, 0.06),
+        new THREE.Vector3(0.0, 0.45, -0.05),
+        new THREE.Vector3(0.20, 0.45, 0.06),
+        new THREE.Vector3(0.36, 0.44, -0.04)
+      ]);
+      const mustard = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.024, 6, false), mustardMat);
+      g.add(mustard);
+
+      g.rotation.y = 0.25;
+      return g;
+    }
+
+    function createColaBottle() {
+      const g = new THREE.Group();
+      const colaMat = new THREE.MeshStandardMaterial({ color: 0x5c2614, roughness: 0.18, metalness: 0.12 });
+      const labelMat = new THREE.MeshStandardMaterial({ color: 0xe62921, roughness: 0.35 });
+      const capMat = new THREE.MeshStandardMaterial({ color: 0xef2b24, roughness: 0.35 });
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.19, 0.44, 14), colaMat);
+      base.position.y = 0.22;
+      base.castShadow = true;
+      g.add(base);
+
+      const label = new THREE.Mesh(new THREE.CylinderGeometry(0.216, 0.216, 0.26, 14), labelMat);
+      label.position.y = 0.48;
+      g.add(label);
+
+      const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.21, 0.28, 14), colaMat);
+      waist.position.y = 0.72;
+      waist.castShadow = true;
+      g.add(waist);
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.14, 0.26, 12), colaMat);
+      neck.position.y = 0.96;
+      g.add(neck);
+
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.07, 12), capMat);
+      cap.position.y = 1.12;
+      g.add(cap);
+      return g;
+    }
+
+    function createIceCreamSundae() {
+      const g = new THREE.Group();
+      const cupMat = new THREE.MeshStandardMaterial({ color: 0x4cc3f7, roughness: 0.28, metalness: 0.08 });
+      const creamMat = new THREE.MeshStandardMaterial({ color: 0xfff8fb, roughness: 0.48 });
+      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xff85b3, roughness: 0.48 });
+      const cherryMat = new THREE.MeshStandardMaterial({ color: 0xe62030, roughness: 0.2 });
+
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.22, 0.18, 14), cupMat);
+      foot.position.y = 0.09;
+      g.add(foot);
+
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.16, 0.34, 14), cupMat);
+      cup.position.y = 0.34;
+      cup.castShadow = true;
+      g.add(cup);
+
+      const swirl1 = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), creamMat);
+      swirl1.scale.set(1.05, 0.75, 1.05);
+      swirl1.position.y = 0.56;
+      swirl1.castShadow = true;
+      g.add(swirl1);
+
+      const swirl2 = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), pinkMat);
+      swirl2.scale.set(1.0, 0.8, 1.0);
+      swirl2.position.y = 0.74;
+      swirl2.castShadow = true;
+      g.add(swirl2);
+
+      const swirl3 = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.22, 12), creamMat);
+      swirl3.position.y = 0.92;
+      g.add(swirl3);
+
+      const cherry = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), cherryMat);
+      cherry.position.set(0.05, 1.02, 0.02);
+      g.add(cherry);
+      return g;
+    }
+
+    function createTreadmill(length, beltTex) {
+      const g = new THREE.Group();
+      const width = 2.05;
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b3f4a, roughness: 0.45, metalness: 0.2 });
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x262932, roughness: 0.4, metalness: 0.25 });
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(width, TREADMILL_HEIGHT, length), frameMat);
+      base.position.y = TREADMILL_HEIGHT / 2;
+      base.receiveShadow = true;
+      base.castShadow = true;
+      g.add(base);
+
+      // Animated belt surface
+      const bTex = beltTex.clone();
+      bTex.userData = { sharedTex: false };
+      bTex.needsUpdate = true;
+      bTex.repeat.set(1, Math.max(2, length / 2.2));
+      const beltMat = new THREE.MeshStandardMaterial({ map: bTex, roughness: 0.72, metalness: 0.06 });
+      const belt = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.34, length - 0.24), beltMat);
+      belt.rotation.x = -Math.PI / 2;
+      belt.position.y = TREADMILL_HEIGHT + 0.008;
+      belt.receiveShadow = true;
+      g.add(belt);
+
+      // Side deck trim strips
+      [-width / 2 + 0.09, width / 2 - 0.09].forEach((sx) => {
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(0.16, TREADMILL_HEIGHT + 0.03, length), railMat);
+        trim.position.set(sx, (TREADMILL_HEIGHT + 0.03) / 2, 0);
+        trim.castShadow = true;
+        g.add(trim);
+      });
+
+      // Front upright handrail frame (at far -z end of treadmill, taller than runner's head)
+      const frontZ = -length / 2 + 0.28;
+      const postH = 2.38;
+      [-width / 2 + 0.08, width / 2 - 0.08].forEach((sx) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, postH, 0.11), railMat);
+        post.position.set(sx, postH / 2, frontZ);
+        post.castShadow = true;
+        g.add(post);
+      });
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(width - 0.05, 0.11, 0.14), railMat);
+      bar.position.set(0, postH, frontZ);
+      bar.castShadow = true;
+      g.add(bar);
+
+      return { group: g, width, length, beltTex: bTex };
+    }
+
+    // -------------------------------------------------------------------------
+    // Scene Setup
+    // -------------------------------------------------------------------------
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+
+    const scene = new THREE.Scene();
+    const skyTex = createSkyTexture();
+    skyTex.userData = { sharedTex: true };
+    scene.background = skyTex;
+    scene.fog = new THREE.Fog('#65c6ff', 38, 125);
+
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 220);
+
+    // Bright soft daylight lighting matching video
+    const hemiLight = new THREE.HemisphereLight(0xdff3ff, 0x8299ba, 0.96);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffdf5, 0.92);
+    dirLight.position.set(14, 28, 18);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 90;
+    const d = 18;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+    scene.add(dirLight.target);
+
+    const rimLight = new THREE.DirectionalLight(0xbce8ff, 0.36);
+    rimLight.position.set(-14, 10, -24);
+    scene.add(rimLight);
+
+    // Shared reusable textures
+    const baseTrackTex = createTrackTexture();
+    baseTrackTex.userData = { sharedTex: true };
+    const baseBeltTex = createTreadmillBeltTexture();
+    baseBeltTex.userData = { sharedTex: true };
+
+    // Cloud environment group (persists & drifts gracefully along track!)
+    const cloudGroup = new THREE.Group();
+    scene.add(cloudGroup);
+    const clouds = [];
+
+    function createCloudCluster() {
+      const c = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.94 });
+      const puffs = [
+        [0, 0, 0, 2.2],
+        [-1.9, -0.35, 0.2, 1.5],
+        [1.9, -0.3, -0.1, 1.65],
+        [-0.9, 0.85, -0.2, 1.4],
+        [0.95, 0.72, 0.15, 1.35],
+        [0, -0.65, 0.1, 1.6]
+      ];
+      puffs.forEach(([x, y, z, r]) => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), mat);
+        m.position.set(x, y, z);
+        m.scale.set(1.2, 0.78, 0.78);
+        c.add(m);
+      });
+      return c;
+    }
+
+    function initClouds() {
+      for (let i = 0; i < 16; i++) {
+        const cloud = createCloudCluster();
+        const side = i % 2 === 0 ? -1 : 1;
+        const x = side * (11 + (i % 4) * 5.2 + Math.random() * 6);
+        const y = 1.5 + (i % 3) * 4.5 + Math.random() * 3.5;
+        const z = -i * 14 + 12;
+        const sc = 0.85 + Math.random() * 0.95;
+        cloud.position.set(x, y, z);
+        cloud.scale.setScalar(sc);
+        cloudGroup.add(cloud);
+        clouds.push({
+          mesh: cloud,
+          baseX: x,
+          baseY: y,
+          speed: 0.15 + Math.random() * 0.25,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+    initClouds();
+
+    // -------------------------------------------------------------------------
+    // UI Element References
+    // -------------------------------------------------------------------------
+    const coinCountEl = document.getElementById('coin-count');
+    const levelLabelEl = document.getElementById('level-label');
+    const pauseBtn = document.getElementById('pause-btn');
+    const pauseBars = document.getElementById('pause-icon-bars');
+    const pausePlay = document.getElementById('pause-icon-play');
+    const startOverlay = document.getElementById('start-overlay');
+    const pauseOverlay = document.getElementById('pause-overlay');
+    const resumeBtn = document.getElementById('resume-btn');
+    const winOverlay = document.getElementById('win-overlay');
+    const failOverlay = document.getElementById('fail-overlay');
+    const nextBtn = document.getElementById('next-btn');
+    const retryBtn = document.getElementById('retry-btn');
+    const confettiLayer = document.getElementById('confetti-layer');
+
+    // -------------------------------------------------------------------------
+    // Game State
+    // -------------------------------------------------------------------------
+    const state = {
+      phase: 'start', // 'start' | 'playing' | 'paused' | 'finish_run' | 'scale_anim' | 'glass_anim' | 'won' | 'failed'
+      pausedFrom: null,
+      level: 1,
+      coins: 0,
+      unlockedOutfitIndex: 0,
+      nextUnlockOutfitIndex: 1,
+      trackLength: 92,
+      greenMax: 120,
+      bodyFactor: 0.78, // 0 = slim, 1 = heavy
+      displayBody: 0.78,
+      squashY: 1.0,
+      playerX: 0,
+      targetPlayerX: 0,
+      playerZ: 0,
+      playerY: 0,
+      runPhase: 0,
+      onTreadmill: false,
+      scaleZ: -98,
+      needleWeight: 0,
+      finalWeight: 100,
+      finishTimer: 0,
+      glassLift: 0,
+      celebrateTime: 0,
+      winAwarded: false,
+      camPos: new THREE.Vector3(0, 4.9, 7.6),
+      camLook: new THREE.Vector3(0, 1.4, -8)
+    };
+
+    // Level-specific scene objects
+    let levelGroup = null;
+    let playerRig = null;
+    let items = [];
+    let treadmills = [];
+    let floatingStars = [];
+    let particles = [];
+    let finishRefs = null; // { archGroup, stageGroup, scaleNeedlePivot, glassBox, pedestalTopY, displayMannequin, pedestalPos, matPos, winRunner }
+    let beltTextures = [];
+
+    // -------------------------------------------------------------------------
+    // Responsive Resize Handler
+    // -------------------------------------------------------------------------
+    function updateCameraAspect() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const aspect = w / Math.max(h, 1);
+      renderer.setSize(w, h, false);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      camera.aspect = aspect;
+      // Portrait phone gets wider FOV so runway fills nicely; desktop landscape gets crisp balanced framing
+      if (aspect < 0.75) {
+        camera.fov = 62;
+      } else if (aspect < 1.1) {
+        camera.fov = 56;
+      } else {
+        camera.fov = 50;
+      }
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', updateCameraAspect);
+    updateCameraAspect();
+
+    // -------------------------------------------------------------------------
+    // Particle Burst System (3D spheres/stars & 2D confetti)
+    // -------------------------------------------------------------------------
+    const sharedParticleGeo = new THREE.SphereGeometry(0.11, 8, 8);
+    sharedParticleGeo.userData = { sharedGeo: true };
+    const sharedStarBurstGeo = new THREE.OctahedronGeometry(0.12, 0);
+    sharedStarBurstGeo.userData = { sharedGeo: true };
+
+    function spawnParticles(pos, color, count = 12, speed = 3.2, isHealthy = true) {
+      if (!levelGroup) return;
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: i % 3 === 0 && isHealthy ? 0xa8ff9c : color,
+          transparent: true,
+          opacity: 1
+        });
+        const mesh = new THREE.Mesh(
+          isHealthy ? sharedParticleGeo : sharedStarBurstGeo,
+          mat
+        );
+        mesh.position.set(
+          pos.x + (Math.random() - 0.5) * 0.4,
+          pos.y + 0.65 + (Math.random() - 0.2) * 0.5,
+          pos.z + (Math.random() - 0.5) * 0.3
+        );
+        const angle = Math.random() * Math.PI * 2;
+        const spread = (0.4 + Math.random() * 0.8) * speed;
+        levelGroup.add(mesh);
+        particles.push({
+          mesh,
+          vx: Math.cos(angle) * spread * 0.55,
+          vy: (isHealthy ? 2.6 : 1.9) + Math.random() * 2.4,
+          vz: Math.sin(angle) * spread * 0.45,
+          life: 0,
+          maxLife: 0.55 + Math.random() * 0.35,
+          scale: 0.8 + Math.random() * 0.8
+        });
+      }
+    }
+
+    function clearConfetti() {
+      confettiLayer.innerHTML = '';
+    }
+
+    function spawnConfettiBurst() {
+      clearConfetti();
+      const colors = ['#ff4f79', '#ffd93d', '#4ce07e', '#45b7ff', '#c77dff', '#ff8c42'];
+      for (let i = 0; i < 65; i++) {
+        const el = document.createElement('div');
+        el.className = 'confetti-piece';
+        const size = 8 + Math.random() * 9;
+        const isCircle = Math.random() < 0.25;
+        el.style.width = `${size}px`;
+        el.style.height = `${isCircle ? size : size * 0.62}px`;
+        el.style.background = colors[i % colors.length];
+        el.style.borderRadius = isCircle ? '50%' : '2px';
+        el.style.left = `${Math.random() * 100}vw`;
+        const duration = 2.0 + Math.random() * 1.8;
+        const delay = Math.random() * 0.7;
+        const driftX = (Math.random() - 0.5) * 160;
+        const rot = 360 + Math.random() * 540;
+        el.animate(
+          [
+            { transform: `translate3d(0, -10px, 0) rotate(0deg)`, opacity: 1 },
+            { transform: `translate3d(${driftX}px, 108dvh, 0) rotate(${rot}deg)`, opacity: 0.92 }
+          ],
+          {
+            duration: duration * 1000,
+            delay: delay * 1000,
+            easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+            iterations: Infinity
+          }
+        );
+        confettiLayer.appendChild(el);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Finish Area Builder (Arch + Stage + Dial Scale + Blue Wire + Glass Case)
+    // -------------------------------------------------------------------------
+    function buildFinishArea(trackLen, greenMax, unlockOutfit) {
+      const finishZ = -trackLen;
+      const archGroup = new THREE.Group();
+      archGroup.position.set(0, 0, finishZ);
+
+      // Decorative Pink Archway (matching video!)
+      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf9a3c4, roughness: 0.42, metalness: 0.05 });
+      const pinkDarkMat = new THREE.MeshStandardMaterial({ color: 0xe67da9, roughness: 0.45 });
+
+      const pillarOffsetX = 3.95;
+      [-pillarOffsetX, pillarOffsetX].forEach((px) => {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 5.2, 1.05), pinkMat);
+        pillar.position.set(px, 2.6, 0);
+        pillar.castShadow = true;
+        archGroup.add(pillar);
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.55, 1.32), pinkDarkMat);
+        base.position.set(px, 0.275, 0);
+        archGroup.add(base);
+
+        const step = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 1.18), pinkMat);
+        step.position.set(px, 0.78, 0);
+        archGroup.add(step);
+      });
+
+      const archCurve = new THREE.Mesh(new THREE.TorusGeometry(3.95, 0.54, 14, 32, Math.PI), pinkMat);
+      archCurve.position.set(0, 4.9, 0);
+      archCurve.castShadow = true;
+      archGroup.add(archCurve);
+
+      // Swooping decorative arrows & stars above arch (matching frame 00:08)
+      const whiteArrowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, emissive: 0xffffff, emissiveIntensity: 0.1 });
+      const purpleArrowMat = new THREE.MeshStandardMaterial({ color: 0x9970eb, roughness: 0.4, emissive: 0x774ee0, emissiveIntensity: 0.1 });
+      const arrowR = createStarMesh(1.35, 0.18, 0xffffff);
+      arrowR.position.set(2.3, 6.2, 0.8);
+      arrowR.rotation.z = -0.5;
+      archGroup.add(arrowR);
+
+      const arrowL = createStarMesh(1.25, 0.18, 0x9f7bf2);
+      arrowL.position.set(-2.3, 6.2, 0.75);
+      arrowL.rotation.z = 0.4;
+      archGroup.add(arrowL);
+
+      const starColors = [0xffde3b, 0xff89b8, 0xb68eff, 0xffffff, 0xffcc33];
+      for (let i = 0; i < 9; i++) {
+        const sc = starColors[i % starColors.length];
+        const st = createStarMesh(0.45 + (i % 3) * 0.18, 0.14, sc);
+        const a = Math.PI * (0.12 + (i / 8) * 0.76);
+        st.position.set(Math.cos(a) * 4.5, 4.9 + Math.sin(a) * 3.85, 0.75 + (i % 2) * 0.4);
+        st.rotation.z = (i - 4) * 0.25;
+        archGroup.add(st);
+        floatingStars.push({ mesh: st, baseY: st.position.y, phase: i * 0.9, rotSpeed: 0.6 + (i % 3) * 0.3 });
+      }
+      // Subtle yellow ribbon orbs across top of arch
+      const orbMat = new THREE.MeshStandardMaterial({ color: 0xffd53b, roughness: 0.3, emissive: 0xffbe22, emissiveIntensity: 0.18 });
+      for (let i = 0; i < 7; i++) {
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), orbMat);
+        orb.position.set(-2.7 + i * 0.9, 9.0 - Math.abs(i - 3) * 0.18, 0.6);
+        archGroup.add(orb);
+      }
+
+      levelGroup.add(archGroup);
+
+      // Circular white/purple stage immediately beyond the finish arch!
+      const stageCenterZ = finishZ - 7.8;
+      const stageGroup = new THREE.Group();
+      stageGroup.position.set(0, 0, stageCenterZ);
+
+      const floorGeo = new THREE.CylinderGeometry(8.8, 8.6, 0.9, 48);
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0xfbfdff, roughness: 0.28, metalness: 0.04 });
+      const stageFloor = new THREE.Mesh(floorGeo, floorMat);
+      stageFloor.position.y = -0.45;
+      stageFloor.receiveShadow = true;
+      stageGroup.add(stageFloor);
+
+      // Subtle purple rim edge around the circular stage
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(8.72, 0.16, 10, 48),
+        new THREE.MeshStandardMaterial({ color: 0xb6a3f7, roughness: 0.4 })
+      );
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = -0.04;
+      stageGroup.add(rim);
+
+      // Curved lavender/purple backdrop wall wrapping back half of stage (exact match!)
+      const wallGeo = new THREE.CylinderGeometry(8.55, 8.55, 5.4, 40, 1, true, Math.PI * 0.56, Math.PI * 0.88);
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: 0x9b79dc,
+        roughness: 0.68,
+        side: THREE.DoubleSide
+      });
+      const stageWall = new THREE.Mesh(wallGeo, wallMat);
+      stageWall.position.y = 2.6;
+      stageGroup.add(stageWall);
+
+      // Gold decorative bulbs lining top rim of purple stage wall
+      for (let i = 0; i <= 10; i++) {
+        const ang = Math.PI * (0.58 + (i / 10) * 0.84);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), orbMat);
+        bulb.position.set(Math.sin(ang) * 8.55, 5.38, Math.cos(ang) * 8.55);
+        stageGroup.add(bulb);
+      }
+
+      // Large decorative colorful floating stars on stage backdrop
+      const bgStarDefs = [
+        [-4.9, 3.8, -5.2, 0.95, 0xffffff],
+        [-3.4, 2.7, -5.9, 0.82, 0xffd93d],
+        [-1.8, 3.1, -6.2, 0.72, 0xff8bb7],
+        [1.9, 3.3, -6.3, 0.78, 0xffd93d],
+        [3.6, 2.8, -5.7, 0.95, 0xff8bb7],
+        [5.1, 4.1, -4.8, 1.05, 0xffd93d],
+        [-2.7, 4.6, -6.1, 0.65, 0xff8bb7],
+        [4.2, 1.5, -5.4, 0.62, 0xffe45e]
+      ];
+      bgStarDefs.forEach(([sx, sy, sz, sr, col], idx) => {
+        const st = createStarMesh(sr, 0.16, col);
+        st.position.set(sx, sy, sz);
+        st.rotation.y = -sx * 0.08;
+        st.rotation.z = idx * 0.4;
+        stageGroup.add(st);
+        floatingStars.push({ mesh: st, baseY: sy, phase: idx * 1.1 + 0.5, rotSpeed: 0.25 });
+      });
+
+      // Weighing Scale Pad (purple mat centered at stage front!)
+      const matLocalZ = 1.65;
+      const matMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(3.4, 0.12, 2.55),
+        new THREE.MeshStandardMaterial({ color: 0x9c8bf5, roughness: 0.42 })
+      );
+      matMesh.position.set(-0.35, 0.06, matLocalZ);
+      matMesh.receiveShadow = true;
+      stageGroup.add(matMesh);
+
+      // Vertical white stand pipe & round dial scale
+      const scaleGroup = new THREE.Group();
+      scaleGroup.position.set(-0.35, 0, matLocalZ - 1.55);
+      stageGroup.add(scaleGroup);
+
+      const standBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.52, 0.18, 18),
+        new THREE.MeshStandardMaterial({ color: 0xe6e8f2, roughness: 0.35 })
+      );
+      standBase.position.y = 0.09;
+      scaleGroup.add(standBase);
+
+      const standPole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.13, 2.35, 14),
+        new THREE.MeshStandardMaterial({ color: 0xf4f5fa, roughness: 0.3, metalness: 0.08 })
+      );
+      standPole.position.y = 1.25;
+      standPole.castShadow = true;
+      scaleGroup.add(standPole);
+
+      // Scale dial casing (pink rim!)
+      const dialCenterY = 2.68;
+      const dialCasing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.92, 0.92, 0.28, 36),
+        new THREE.MeshStandardMaterial({ color: 0xf78fb8, roughness: 0.34, metalness: 0.08 })
+      );
+      dialCasing.rotation.x = Math.PI / 2;
+      dialCasing.position.y = dialCenterY;
+      dialCasing.castShadow = true;
+      scaleGroup.add(dialCasing);
+
+      // Crisp procedural canvas dial face
+      const dialTex = createScaleDialTexture(greenMax);
+      const dialFace = new THREE.Mesh(
+        new THREE.CircleGeometry(0.79, 36),
+        new THREE.MeshBasicMaterial({ map: dialTex })
+      );
+      dialFace.position.set(0, dialCenterY, 0.145);
+      scaleGroup.add(dialFace);
+
+      // Blue rotating needle pivot
+      const scaleNeedlePivot = new THREE.Group();
+      scaleNeedlePivot.position.set(0, dialCenterY, 0.165);
+      scaleGroup.add(scaleNeedlePivot);
+
+      const needleMat = new THREE.MeshStandardMaterial({ color: 0x2682f2, roughness: 0.25, metalness: 0.2 });
+      const needleBar = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.62, 0.03), needleMat);
+      needleBar.position.y = 0.24;
+      scaleNeedlePivot.add(needleBar);
+
+      const needleHub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 16), needleMat);
+      needleHub.rotation.x = Math.PI / 2;
+      scaleNeedlePivot.add(needleHub);
+
+      // Blue connecting wire from scale to glass outfit pedestal!
+      const pedestalLocalX = 3.25;
+      const pedestalLocalZ = -0.35;
+      const wireCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.35 + 0.85, dialCenterY - 0.1, matLocalZ - 1.55),
+        new THREE.Vector3(0.95, 1.35, matLocalZ - 1.2),
+        new THREE.Vector3(1.15, 0.12, matLocalZ - 0.4),
+        new THREE.Vector3(1.95, 0.08, pedestalLocalZ + 1.05),
+        new THREE.Vector3(pedestalLocalX - 0.72, 0.35, pedestalLocalZ + 0.52)
+      ]);
+      const wireMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(wireCurve, 28, 0.055, 8, false),
+        new THREE.MeshStandardMaterial({ color: 0x2ea8ff, roughness: 0.28, metalness: 0.15, emissive: 0x1177dd, emissiveIntensity: 0.15 })
+      );
+      wireMesh.castShadow = true;
+      stageGroup.add(wireMesh);
+
+      // Dark slate pedestal box holding the unlockable outfit
+      const pedH = 1.08;
+      const pedestal = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, pedH, 1.5),
+        new THREE.MeshStandardMaterial({ color: 0x4b4a62, roughness: 0.42, metalness: 0.12 })
+      );
+      pedestal.position.set(pedestalLocalX, pedH / 2, pedestalLocalZ);
+      pedestal.castShadow = true;
+      pedestal.receiveShadow = true;
+      stageGroup.add(pedestal);
+
+      // Subtle glossy pedestal top trim
+      const pedTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(1.86, 0.08, 1.62),
+        new THREE.MeshStandardMaterial({ color: 0x676685, roughness: 0.35 })
+      );
+      pedTrim.position.set(pedestalLocalX, pedH, pedestalLocalZ);
+      stageGroup.add(pedTrim);
+
+      // Outfit display mannequin inside the glass box
+      const displayMannequin = buildRunnerCharacter(unlockOutfit, true);
+      displayMannequin.root.position.set(pedestalLocalX, pedH + 0.04, pedestalLocalZ);
+      displayMannequin.root.scale.setScalar(0.86);
+      applyBodyMorph(displayMannequin, 0.15, 1.0);
+      stageGroup.add(displayMannequin.root);
+
+      // Transparent glass cover box (lifts smoothly UP on pass!)
+      const glassBox = new THREE.Group();
+      const glassH = 1.75;
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0xdff5ff,
+        transparent: true,
+        opacity: 0.30,
+        roughness: 0.08,
+        metalness: 0.15,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const glassShell = new THREE.Mesh(new THREE.BoxGeometry(1.48, glassH, 1.24), glassMat);
+      glassShell.position.y = glassH / 2;
+      glassBox.add(glassShell);
+
+      // Crisp white specular edge frame lines on glass box
+      const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.48, glassH, 1.24));
+      const edgeLines = new THREE.LineSegments(
+        edges,
+        new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 })
+      );
+      edgeLines.position.y = glassH / 2;
+      glassBox.add(edgeLines);
+
+      glassBox.position.set(pedestalLocalX, pedH + 0.04, pedestalLocalZ);
+      stageGroup.add(glassBox);
+
+      // Sparkling small white star dots floating around glass display box
+      const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+      for (let i = 0; i < 14; i++) {
+        const sp = createStarMesh(0.085 + (i % 3) * 0.03, 0.03, 0xffffff);
+        sp.material = sparkleMat;
+        sp.position.set(
+          pedestalLocalX + (Math.random() - 0.5) * 2.5,
+          pedH + 0.35 + Math.random() * 1.9,
+          pedestalLocalZ + (Math.random() - 0.5) * 1.8
+        );
+        stageGroup.add(sp);
+        floatingStars.push({ mesh: sp, baseY: sp.position.y, phase: Math.random() * Math.PI * 2, rotSpeed: 1.4 });
+      }
+
+      // Celebratory full runner standing on pedestal in the NEW outfit (hidden until glass lifts!)
+      const winRunner = buildRunnerCharacter(unlockOutfit, false);
+      winRunner.root.position.set(pedestalLocalX, pedH + 0.04, pedestalLocalZ);
+      winRunner.root.scale.setScalar(0.95);
+      applyBodyMorph(winRunner, 0.14, 1.0);
+      winRunner.root.visible = false;
+      stageGroup.add(winRunner.root);
+
+      levelGroup.add(stageGroup);
+
+      return {
+        archGroup,
+        stageGroup,
+        scaleNeedlePivot,
+        dialCasing,
+        glassBox,
+        glassBaseY: pedH + 0.04,
+        displayMannequin,
+        winRunner,
+        pedestalWorldPos: new THREE.Vector3(pedestalLocalX, pedH + 0.04, stageCenterZ + pedestalLocalZ),
+        matWorldPos: new THREE.Vector3(-0.35, 0.12, stageCenterZ + matLocalZ),
+        scaleWorldPos: new THREE.Vector3(-0.35, dialCenterY, stageCenterZ + matLocalZ - 1.55)
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // Procedural Infinite Level Builder
+    // -------------------------------------------------------------------------
+    function spawnItem(type, x, z, extra = {}) {
+      let mesh;
+      let delta = 0; // negative = slim down, positive = fatten up
+      let isHealthy = false;
+      let radius = 0.65;
+
+      switch (type) {
+        case 'broccoli':
+          mesh = createBroccoli();
+          delta = -0.105;
+          isHealthy = true;
+          radius = 0.68;
+          break;
+        case 'tomato':
+          mesh = createTomato();
+          delta = -0.09;
+          isHealthy = true;
+          radius = 0.64;
+          break;
+        case 'cucumber':
+          mesh = createCucumber();
+          delta = -0.115;
+          isHealthy = true;
+          radius = 0.62;
+          break;
+        case 'jumprope':
+          mesh = createJumpRope();
+          delta = -0.125;
+          isHealthy = true;
+          radius = 0.85;
+          break;
+        case 'dumbbell':
+          mesh = createDumbbell();
+          delta = -0.12;
+          isHealthy = true;
+          radius = 0.72;
+          break;
+        case 'burger':
+          const stack = extra.stack || 1;
+          mesh = createBurgerStack(stack);
+          delta = 0.09 + (stack - 1) * 0.055;
+          isHealthy = false;
+          radius = 0.68;
+          break;
+        case 'hotdog':
+          mesh = createHotDog();
+          delta = 0.09;
+          isHealthy = false;
+          radius = 0.68;
+          break;
+        case 'cola':
+          mesh = createColaBottle();
+          delta = 0.085;
+          isHealthy = false;
+          radius = 0.56;
+          break;
+        case 'sundae':
+          mesh = createIceCreamSundae();
+          delta = 0.11;
+          isHealthy = false;
+          radius = 0.62;
+          break;
+      }
+
+      mesh.position.set(x, 0, z);
+      levelGroup.add(mesh);
+      items.push({
+        type,
+        mesh,
+        x,
+        z,
+        radius,
+        delta,
+        isHealthy,
+        collected: false,
+        bobOffset: Math.random() * Math.PI * 2,
+        rotSpeed: (type === 'jumprope' || type === 'hotdog' || type === 'dumbbell') ? 0.0 : 0.7
+      });
+    }
+
+    function spawnTreadmillAt(x, z, length = 10.5) {
+      const tm = createTreadmill(length, baseBeltTex);
+      tm.group.position.set(x, 0, z);
+      levelGroup.add(tm.group);
+      beltTextures.push(tm.beltTex);
+      treadmills.push({
+        x,
+        z,
+        width: tm.width,
+        length: tm.length,
+        minX: x - tm.width * 0.5 + 0.18,
+        maxX: x + tm.width * 0.5 - 0.18,
+        minZ: z - tm.length * 0.5,
+        maxZ: z + tm.length * 0.5
+      });
+    }
+
+    function buildLevel(levelNum) {
+      // Complete memory cleanup of old level
+      if (levelGroup) {
+        scene.remove(levelGroup);
+        disposeGroup(levelGroup);
+      }
+      clearConfetti();
+
+      levelGroup = new THREE.Group();
+      scene.add(levelGroup);
+
+      items = [];
+      treadmills = [];
+      floatingStars = [];
+      particles = [];
+      beltTextures = [];
+
+      const rng = mulberry32(levelNum * 2654435761);
+
+      // Progressive infinite level parameters
+      const trackLen = levelNum === 1 ? 86 : Math.min(240, 88 + levelNum * 12);
+      const greenMax = levelNum === 1 ? 120 : Math.max(84, 120 - (levelNum - 1) * 5);
+      const startBody = levelNum === 1 ? 0.80 : clamp(0.68 + rng() * 0.18, 0.68, 0.86);
+
+      // Outfit progression: L1 wears Orange dress & unlocks Sailor Navy. L2+ wears last unlocked & previews next variant!
+      const wearIndex = levelNum === 1 ? 0 : ((levelNum - 1) % (OUTFITS.length - 1)) + 1;
+      const unlockIndex = (wearIndex % (OUTFITS.length - 1)) + 1;
+
+      state.level = levelNum;
+      state.trackLength = trackLen;
+      state.greenMax = greenMax;
+      state.unlockedOutfitIndex = wearIndex;
+      state.nextUnlockOutfitIndex = unlockIndex;
+      state.bodyFactor = startBody;
+      state.displayBody = startBody;
+      state.squashY = 1.0;
+      state.playerX = 0;
+      state.targetPlayerX = 0;
+      state.playerZ = 0;
+      state.playerY = 0;
+      state.runPhase = 0;
+      state.onTreadmill = false;
+      state.needleWeight = 0;
+      state.finalWeight = MIN_WEIGHT + startBody * (MAX_WEIGHT - MIN_WEIGHT);
+      state.finishTimer = 0;
+      state.glassLift = 0;
+      state.celebrateTime = 0;
+      state.winAwarded = false;
+
+      // Striped glossy floating runway
+      const tTex = baseTrackTex.clone();
+      tTex.userData = { sharedTex: false };
+      tTex.needsUpdate = true;
+      tTex.repeat.set(1, trackLen / 10.4);
+      const trackGeo = new THREE.PlaneGeometry(TRACK_WIDTH, trackLen + 14);
+      const trackMat = new THREE.MeshStandardMaterial({
+        map: tTex,
+        roughness: 0.22,
+        metalness: 0.04
+      });
+      const trackMesh = new THREE.Mesh(trackGeo, trackMat);
+      trackMesh.rotation.x = -Math.PI / 2;
+      trackMesh.position.set(0, 0, -trackLen / 2 + 5);
+      trackMesh.receiveShadow = true;
+      levelGroup.add(trackMesh);
+
+      // Under-deck solid slab so runway looks thick and floating
+      const slabGeo = new THREE.BoxGeometry(TRACK_WIDTH + RAIL_WIDTH * 2, 0.55, trackLen + 14);
+      const slabMat = new THREE.MeshStandardMaterial({ color: 0x627fd9, roughness: 0.5 });
+      const slab = new THREE.Mesh(slabGeo, slabMat);
+      slab.position.set(0, -0.28, -trackLen / 2 + 5);
+      levelGroup.add(slab);
+
+      // Raised thin purple/periwinkle side rails matching video
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x897fe8, roughness: 0.35, metalness: 0.08 });
+      [-TRACK_WIDTH / 2 - RAIL_WIDTH / 2, TRACK_WIDTH / 2 + RAIL_WIDTH / 2].forEach((rx) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(RAIL_WIDTH, RAIL_HEIGHT, trackLen + 14), railMat);
+        rail.position.set(rx, RAIL_HEIGHT / 2, -trackLen / 2 + 5);
+        rail.castShadow = true;
+        rail.receiveShadow = true;
+        levelGroup.add(rail);
+      });
+
+      // Build Level 1 closely mirroring video_1.mp4!
+      if (levelNum === 1) {
+        // Flanking cola bottles right at opening lane + hot dogs + broccoli + jump rope
+        spawnItem('cola', -1.35, -5.5);
+        spawnItem('cola', 1.35, -5.5);
+
+        spawnItem('hotdog', -2.35, -13.5);
+        spawnItem('hotdog', -0.95, -13.5);
+        spawnItem('broccoli', 0.45, -13.5);
+        spawnItem('broccoli', 1.45, -13.5);
+        spawnItem('jumprope', 2.65, -12.5);
+
+        // Iconic central stacked burger pyramid wall (matching frames 00:00-00:02!)
+        spawnItem('burger', -1.2, -23.0, { stack: 1 });
+        spawnItem('burger', 0.0, -23.0, { stack: 3 });
+        spawnItem('burger', 1.2, -23.0, { stack: 1 });
+        spawnItem('burger', -0.65, -24.1, { stack: 2 });
+        spawnItem('burger', 0.65, -24.1, { stack: 2 });
+
+        // Side hot dogs & broccoli around burger pyramid
+        spawnItem('hotdog', 2.35, -26.5);
+        spawnItem('hotdog', -2.35, -26.5);
+
+        // Row of plump glossy red tomatoes across left/center
+        spawnItem('tomato', -2.2, -33.5);
+        spawnItem('tomato', -1.0, -33.5);
+        spawnItem('tomato', 0.2, -33.5);
+
+        // Twin ice cream sundaes + broccoli
+        spawnItem('sundae', -0.65, -40.5);
+        spawnItem('sundae', 0.55, -40.5);
+        spawnItem('broccoli', 2.1, -40.5);
+
+        // Guarded tall burger stack columns flanking left & right lanes
+        spawnItem('burger', -2.4, -48.5, { stack: 3 });
+        spawnItem('burger', -2.4, -50.2, { stack: 2 });
+        spawnItem('burger', 2.4, -48.5, { stack: 3 });
+        spawnItem('burger', 2.4, -50.2, { stack: 2 });
+        spawnItem('broccoli', 0.9, -49.5);
+        spawnItem('broccoli', -0.9, -49.5);
+
+        // Twin black treadmills with handrail frames!
+        spawnTreadmillAt(-2.35, -60.5, 11.5);
+        spawnTreadmillAt(2.35, -60.5, 11.5);
+
+        // Final juicy choice lane leading into the pink arch!
+        spawnItem('burger', -1.7, -71.5, { stack: 1 });
+        spawnItem('burger', -1.7, -74.0, { stack: 1 });
+        spawnItem('burger', -1.7, -76.5, { stack: 1 });
+
+        spawnItem('cucumber', 1.4, -71.5);
+        spawnItem('tomato', 1.4, -74.0);
+        spawnItem('tomato', 1.4, -76.0);
+        spawnItem('broccoli', 1.4, -78.5);
+        spawnItem('broccoli', 2.3, -80.8);
+      } else {
+        // Infinite procedural generator (fair, varied, guaranteed passable!)
+        const healthyPool = ['broccoli', 'tomato', 'cucumber', 'jumprope', 'dumbbell'];
+        const junkPool = ['burger', 'hotdog', 'cola', 'sundae'];
+        const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+
+        let z = -11;
+        let segmentIdx = 0;
+        const maxZ = -(trackLen - 11);
+
+        while (z > maxZ) {
+          const patternRoll = rng();
+          if (patternRoll < 0.22 && z > maxZ + 12) {
+            // Treadmill segment (single centered or twin flanking!)
+            if (rng() < 0.55) {
+              spawnTreadmillAt(-2.3, z - 5.5, 10.5);
+              spawnTreadmillAt(2.3, z - 5.5, 10.5);
+              // Optional center item between treadmills
+              spawnItem(rng() < 0.55 ? pick(healthyPool) : 'sundae', 0, z - 5.0);
+            } else {
+              const side = rng() < 0.5 ? -1 : 1;
+              spawnTreadmillAt(side * 1.9, z - 5.5, 10.5);
+              spawnItem(pick(junkPool), -side * 1.9, z - 3.5, { stack: 2 });
+              spawnItem(pick(junkPool), -side * 1.9, z - 7.5, { stack: 1 });
+            }
+            z -= 16;
+          } else if (patternRoll < 0.44) {
+            // Burger stack pyramid with clean healthy bypass lane!
+            const wallCenter = (rng() - 0.5) * 1.8;
+            spawnItem('burger', clamp(wallCenter, -1.6, 1.6), z, { stack: 2 + Math.floor(rng() * 2) });
+            spawnItem('burger', clamp(wallCenter - 1.1, -2.5, 2.5), z, { stack: 1 + (levelNum > 2 ? 1 : 0) });
+            spawnItem('burger', clamp(wallCenter + 1.1, -2.5, 2.5), z, { stack: 1 });
+            const safeSide = wallCenter >= 0 ? -2.45 : 2.45;
+            spawnItem(pick(healthyPool), safeSide, z - 0.5);
+            z -= 10.5;
+          } else if (patternRoll < 0.68) {
+            // Healthy vs Junk split lane!
+            const healthyLeft = rng() < 0.5;
+            const hItem = pick(healthyPool);
+            const jItem = pick(junkPool);
+            for (let k = 0; k < 3; k++) {
+              const rowZ = z - k * 2.5;
+              spawnItem(hItem, healthyLeft ? -1.85 : 1.85, rowZ);
+              spawnItem(jItem, healthyLeft ? 1.85 : -1.85, rowZ, { stack: jItem === 'burger' ? 1 + (k % 2) : 1 });
+            }
+            z -= 12;
+          } else if (patternRoll < 0.86) {
+            // Alternating healthy horizontal wave (jump ropes, broccoli, tomatoes, dumbbells)
+            const hItem = pick(healthyPool);
+            const startX = -2.0 + rng() * 1.2;
+            spawnItem(hItem, startX, z);
+            spawnItem(pick(healthyPool), startX + 1.4, z - 1.2);
+            spawnItem(pick(junkPool), clamp(startX + 2.8, -2.6, 2.6), z - 0.4, { stack: 1 });
+            z -= 9.5;
+          } else {
+            // Slalom cola bottles / sundaes guarding a cucumber/broccoli reward
+            spawnItem('cola', -1.8, z);
+            spawnItem('cola', -0.9, z);
+            spawnItem(pick(healthyPool), 1.6, z);
+            spawnItem('sundae', 1.4, z - 4.2);
+            spawnItem(pick(healthyPool), -1.6, z - 4.2);
+            z -= 10.5;
+          }
+          segmentIdx++;
+        }
+
+        // Guarantee one last clean healthy boost right before the finish arch
+        spawnItem(pick(healthyPool), -1.5, maxZ - 1.5);
+        spawnItem(pick(healthyPool), 1.5, maxZ - 1.5);
+      }
+
+      // Build finish arch, circular stage, dial scale, blue wire, and glass display case!
+      finishRefs = buildFinishArea(trackLen, greenMax, OUTFITS[unlockIndex]);
+
+      // Build Player Character (rotate Y by PI so back/zipper faces camera & face/toes point down track!)
+      playerRig = buildRunnerCharacter(OUTFITS[wearIndex], false);
+      playerRig.root.rotation.order = 'ZYX';
+      playerRig.root.rotation.y = Math.PI;
+      applyBodyMorph(playerRig, state.displayBody, 1.0);
+      playerRig.root.position.set(0, 0, 0);
+      levelGroup.add(playerRig.root);
+
+      // Reset recycled clouds back around start of track
+      for (let i = 0; i < clouds.length; i++) {
+        clouds[i].mesh.position.z = -i * 14 + 12;
+      }
+
+      // Reset HUD & overlays cleanly
+      levelLabelEl.textContent = `Level:${levelNum}`;
+      coinCountEl.textContent = String(state.coins);
+      pauseOverlay.classList.add('hidden');
+      winOverlay.classList.add('hidden');
+      failOverlay.classList.add('hidden');
+      pauseBars.classList.remove('hidden');
+      pausePlay.classList.add('hidden');
+
+      if (levelNum === 1 && state.phase === 'start') {
+        startOverlay.classList.remove('hidden');
+      } else {
+        startOverlay.classList.add('hidden');
+        state.phase = 'playing';
+      }
+
+      // Position camera cleanly behind runner immediately
+      const initAspect = window.innerWidth / Math.max(window.innerHeight, 1);
+      const camZOff = initAspect < 0.8 ? 8.2 : 7.4;
+      const camYOff = initAspect < 0.8 ? 4.8 : 4.5;
+      state.camPos.set(0, camYOff, camZOff);
+      state.camLook.set(0, 1.55, -8.5);
+      camera.position.copy(state.camPos);
+      camera.lookAt(state.camLook);
+    }
+
+    // -------------------------------------------------------------------------
+    // Input Handling (Touch Drag, Mouse Drag, Arrow Keys / A-D)
+    // -------------------------------------------------------------------------
+    const keys = { left: false, right: false };
+    let dragging = false;
+    let lastPointerX = 0;
+
+    function startGameIfWaiting() {
+      sfx.unlock();
+      if (state.phase === 'start') {
+        state.phase = 'playing';
+        startOverlay.classList.add('hidden');
+      }
+    }
+
+    startOverlay.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      startGameIfWaiting();
+      dragging = true;
+      lastPointerX = e.clientX;
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      sfx.unlock();
+      if (state.phase === 'start') {
+        startGameIfWaiting();
+      }
+      if (state.phase === 'playing') {
+        dragging = true;
+        lastPointerX = e.clientX;
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging || state.phase !== 'playing') return;
+      const dx = e.clientX - lastPointerX;
+      lastPointerX = e.clientX;
+      const sens = (TRACK_WIDTH * 1.42) / Math.max(window.innerWidth, 320);
+      const maxEdge = TRACK_WIDTH * 0.5 - lerp(0.55, 0.88, state.displayBody);
+      state.targetPlayerX = clamp(state.targetPlayerX + dx * sens, -maxEdge, maxEdge);
+    });
+
+    window.addEventListener('pointerup', () => { dragging = false; });
+    window.addEventListener('pointercancel', () => { dragging = false; });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        keys.left = true;
+        if (state.phase === 'start') startGameIfWaiting();
+      } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        keys.right = true;
+        if (state.phase === 'start') startGameIfWaiting();
+      } else if (e.code === 'Space' || e.code === 'Enter') {
+        if (state.phase === 'start') startGameIfWaiting();
+        else if (state.phase === 'won') nextBtn.click();
+        else if (state.phase === 'failed') retryBtn.click();
+      } else if (e.code === 'KeyP' || e.code === 'Escape') {
+        togglePause();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    });
+
+    function togglePause() {
+      if (state.phase === 'paused') {
+        state.phase = state.pausedFrom || 'playing';
+        state.pausedFrom = null;
+        pauseOverlay.classList.add('hidden');
+        pauseBars.classList.remove('hidden');
+        pausePlay.classList.add('hidden');
+      } else if (state.phase === 'playing' || state.phase === 'finish_run' || state.phase === 'scale_anim' || state.phase === 'glass_anim') {
+        state.pausedFrom = state.phase;
+        state.phase = 'paused';
+        dragging = false;
+        pauseOverlay.classList.remove('hidden');
+        pauseBars.classList.add('hidden');
+        pausePlay.classList.remove('hidden');
+      }
+    }
+
+    pauseBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sfx.unlock();
+      togglePause();
+    });
+
+    resumeBtn.addEventListener('click', () => {
+      sfx.unlock();
+      togglePause();
+    });
+
+    nextBtn.addEventListener('click', () => {
+      sfx.unlock();
+      state.phase = 'playing';
+      buildLevel(state.level + 1);
+    });
+
+    retryBtn.addEventListener('click', () => {
+      sfx.unlock();
+      state.phase = 'playing';
+      buildLevel(state.level);
+    });
+
+    // -------------------------------------------------------------------------
+    // Character Animation Helper
+    // -------------------------------------------------------------------------
+    function animateRunner(rig, phase, intensity, time) {
+      const f = state.displayBody;
+      const stride = Math.sin(phase);
+      const strideOpp = Math.sin(phase + Math.PI);
+
+      // Bounce body while running
+      rig.bodyPivot.position.y = 1.02 + Math.abs(Math.cos(phase)) * 0.09 * intensity;
+      rig.bodyPivot.rotation.y = stride * 0.09 * intensity;
+      rig.bodyPivot.rotation.z = Math.cos(phase) * 0.055 * intensity * lerp(0.8, 1.35, f);
+      rig.bodyPivot.rotation.x = 0.08 * intensity;
+
+      // Legs swing naturally (knee bends backward when leg kicks back!)
+      if (rig.leftLeg && rig.rightLeg) {
+        rig.leftLeg.legPivot.rotation.x = stride * 0.85 * intensity;
+        rig.rightLeg.legPivot.rotation.x = strideOpp * 0.85 * intensity;
+        rig.leftLeg.kneePivot.rotation.x = Math.max(0, stride * 1.08) * intensity;
+        rig.rightLeg.kneePivot.rotation.x = Math.max(0, strideOpp * 1.08) * intensity;
+      }
+
+      // Arms swing + flare cleanly outward away from wide hips
+      const lFlare = rig.leftArm.armPivot.userData.baseFlare || -0.18;
+      const rFlare = rig.rightArm.armPivot.userData.baseFlare || 0.18;
+      rig.leftArm.armPivot.rotation.z = lFlare + Math.sin(time * 2.5) * 0.03;
+      rig.rightArm.armPivot.rotation.z = rFlare - Math.sin(time * 2.5) * 0.03;
+      rig.leftArm.armPivot.rotation.x = strideOpp * 0.72 * intensity;
+      rig.rightArm.armPivot.rotation.x = stride * 0.72 * intensity;
+      rig.leftArm.elbowPivot.rotation.x = -0.35 - 0.35 * intensity * (0.5 + 0.5 * strideOpp);
+      rig.rightArm.elbowPivot.rotation.x = -0.35 - 0.35 * intensity * (0.5 + 0.5 * stride);
+    }
+
+    function animateVictoryPose(rig, t) {
+      // Energetic celebratory jump & hip poses matching video_1.mp4!
+      const hop = Math.abs(Math.sin(t * 4.2));
+      rig.root.position.y = finishRefs.pedestalWorldPos.y + hop * 0.24;
+      rig.bodyPivot.position.y = 1.02 + Math.sin(t * 8.4) * 0.03;
+      rig.bodyPivot.rotation.y = Math.sin(t * 2.1) * 0.32;
+      rig.bodyPivot.rotation.z = Math.sin(t * 4.2) * 0.10;
+      rig.bodyPivot.rotation.x = -0.05;
+
+      // Playful raised/posing arms
+      rig.leftArm.armPivot.rotation.z = -0.68 - Math.sin(t * 4.2) * 0.38;
+      rig.rightArm.armPivot.rotation.z = 0.68 + Math.sin(t * 4.2) * 0.38;
+      rig.leftArm.armPivot.rotation.x = -0.35 + Math.cos(t * 4.2) * 0.3;
+      rig.rightArm.armPivot.rotation.x = -0.35 - Math.cos(t * 4.2) * 0.3;
+      rig.leftArm.elbowPivot.rotation.x = -0.75;
+      rig.rightArm.elbowPivot.rotation.x = -0.75;
+
+      if (rig.leftLeg && rig.rightLeg) {
+        const kick = Math.sin(t * 4.2);
+        rig.leftLeg.legPivot.rotation.x = kick * 0.35;
+        rig.rightLeg.legPivot.rotation.x = -kick * 0.35;
+        rig.leftLeg.legPivot.rotation.z = -0.14 - Math.max(0, kick) * 0.18;
+        rig.rightLeg.legPivot.rotation.z = 0.14 + Math.max(0, -kick) * 0.18;
+        rig.leftLeg.kneePivot.rotation.x = Math.max(0, -kick * 0.45);
+        rig.rightLeg.kneePivot.rotation.x = Math.max(0, kick * 0.45);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Main Simulation Loop
+    // -------------------------------------------------------------------------
+    let lastTime = performance.now();
+    let elapsedTotal = 0;
+
+    function tick(now) {
+      requestAnimationFrame(tick);
+      const rawDt = (now - lastTime) / 1000;
+      lastTime = now;
+      const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+
+      if (state.phase === 'paused') {
+        renderer.render(scene, camera);
+        return;
+      }
+
+      elapsedTotal += dt;
+
+      // Gently drift & endlessly recycle sky clouds relative to camera Z
+      for (let i = 0; i < clouds.length; i++) {
+        const c = clouds[i];
+        c.mesh.position.y = c.baseY + Math.sin(elapsedTotal * c.speed + c.phase) * 0.45;
+        if (c.mesh.position.z > camera.position.z + 24) {
+          c.mesh.position.z -= 224;
+        }
+      }
+
+      // Spin & gently bob decorative floating finish stars
+      for (let i = 0; i < floatingStars.length; i++) {
+        const st = floatingStars[i];
+        st.mesh.position.y = st.baseY + Math.sin(elapsedTotal * 2.0 + st.phase) * 0.14;
+        st.mesh.rotation.y += dt * st.rotSpeed * 0.6;
+      }
+
+      // Scroll treadmill belts
+      for (let i = 0; i < beltTextures.length; i++) {
+        beltTextures[i].offset.y += dt * 1.9;
+      }
+
+      // Animate collectible items (subtle bob / spin)
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (it.collected) continue;
+        it.mesh.position.y = Math.sin(elapsedTotal * 3.0 + it.bobOffset) * 0.045;
+        if (it.rotSpeed > 0) it.mesh.rotation.y += dt * it.rotSpeed;
+      }
+
+      // Update floating 3D burst particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          levelGroup.remove(p.mesh);
+          p.mesh.material.dispose();
+          particles.splice(i, 1);
+          continue;
+        }
+        const t = p.life / p.maxLife;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.vy -= 4.2 * dt;
+        p.mesh.scale.setScalar(p.scale * (1 - t * 0.55));
+        p.mesh.material.opacity = 1 - t;
+      }
+
+      // Relax squash & stretch impulse smoothly
+      state.squashY = lerp(state.squashY, 1.0, Math.min(1, dt * 10));
+
+      // Keep displayBody smoothly lerping toward target bodyFactor
+      state.displayBody = lerp(state.displayBody, state.bodyFactor, Math.min(1, dt * 7.5));
+      if (playerRig) applyBodyMorph(playerRig, state.displayBody, state.squashY);
+
+      // Phase-specific updates
+      if (state.phase === 'start') {
+        // Gentle idle breathing / sway on runway
+        animateRunner(playerRig, elapsedTotal * 2.2, 0.14, elapsedTotal);
+        playerRig.root.position.set(0, 0, 0);
+        const aspect = camera.aspect;
+        const targetPos = new THREE.Vector3(0, aspect < 0.8 ? 4.65 : 4.25, aspect < 0.8 ? 8.1 : 7.0);
+        const targetLook = new THREE.Vector3(0, 1.45, -7.0);
+        state.camPos.lerp(targetPos, Math.min(1, dt * 6));
+        state.camLook.lerp(targetLook, Math.min(1, dt * 6));
+        camera.position.copy(state.camPos);
+        camera.lookAt(state.camLook);
+      } else if (state.phase === 'playing') {
+        // Keyboard steering
+        const keySpeed = 9.2;
+        const maxEdge = TRACK_WIDTH * 0.5 - lerp(0.55, 0.88, state.displayBody);
+        if (keys.left) state.targetPlayerX -= keySpeed * dt;
+        if (keys.right) state.targetPlayerX += keySpeed * dt;
+        state.targetPlayerX = clamp(state.targetPlayerX, -maxEdge, maxEdge);
+
+        // Smooth horizontal follow
+        state.playerX = lerp(state.playerX, state.targetPlayerX, Math.min(1, dt * 13));
+
+        // Forward running speed (slightly faster on level progression up to a comfortable cap)
+        const runSpeed = BASE_RUN_SPEED + Math.min((state.level - 1) * 0.35, 3.5);
+        state.playerZ -= runSpeed * dt;
+
+        // Check treadmill overlap
+        let onTM = false;
+        for (let i = 0; i < treadmills.length; i++) {
+          const tm = treadmills[i];
+          if (
+            state.playerX >= tm.minX &&
+            state.playerX <= tm.maxX &&
+            state.playerZ <= tm.maxZ &&
+            state.playerZ >= tm.minZ
+          ) {
+            onTM = true;
+            break;
+          }
+        }
+        state.onTreadmill = onTM;
+        const targetY = onTM ? TREADMILL_HEIGHT : 0;
+        state.playerY = lerp(state.playerY, targetY, Math.min(1, dt * 14));
+
+        if (onTM) {
+          // Rapid smooth slimming on treadmill!
+          state.bodyFactor = clamp(state.bodyFactor - 0.22 * dt, 0.0, 1.0);
+          sfx.treadTick(elapsedTotal);
+          if (Math.random() < dt * 10) {
+            spawnParticles(
+              { x: state.playerX, y: state.playerY + 0.35, z: state.playerZ },
+              0x2fd956,
+              1,
+              2.2,
+              true
+            );
+          }
+        }
+
+        // Update player mesh & energetic running animation
+        playerRig.root.position.set(state.playerX, state.playerY, state.playerZ);
+        // Subtle bank lean while steering left/right
+        playerRig.root.rotation.z = clamp(-(state.targetPlayerX - state.playerX) * 0.12, -0.18, 0.18);
+        state.runPhase += dt * (onTM ? 15.5 : 12.2);
+        animateRunner(playerRig, state.runPhase, 1.0, elapsedTotal);
+
+        // Collision checks with food & fitness items
+        const playerRad = lerp(0.42, 0.72, state.displayBody);
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          if (it.collected) continue;
+          const dz = Math.abs(state.playerZ - it.z);
+          if (dz > 1.35) continue;
+          const dx = Math.abs(state.playerX - it.x);
+          if (dx < it.radius + playerRad * 0.65 && dz < 0.85) {
+            it.collected = true;
+            it.mesh.visible = false;
+            state.bodyFactor = clamp(state.bodyFactor + it.delta, 0.0, 1.0);
+            state.squashY = it.isHealthy ? 1.14 : 0.86;
+            spawnParticles(
+              { x: it.x, y: state.playerY, z: it.z },
+              it.isHealthy ? 0x35d455 : 0xff9d33,
+              12,
+              3.4,
+              it.isHealthy
+            );
+            if (it.isHealthy) sfx.healthy();
+            else sfx.junk();
+          }
+        }
+
+        // Keep directional shadow camera centered around the player
+        dirLight.position.set(state.playerX + 12, 26, state.playerZ + 16);
+        dirLight.target.position.set(state.playerX, 0, state.playerZ - 6);
+
+        // Check finish line threshold (passing under pink arch)
+        if (state.playerZ <= -state.trackLength) {
+          state.phase = 'finish_run';
+          state.finishTimer = 0;
+          state.finalWeight = MIN_WEIGHT + state.bodyFactor * (MAX_WEIGHT - MIN_WEIGHT);
+          playerRig.root.rotation.z = 0;
+        }
+
+        // Smooth chase camera
+        const aspect = camera.aspect;
+        const camBack = aspect < 0.8 ? 8.3 : 7.3;
+        const camHigh = aspect < 0.8 ? 4.85 : 4.4;
+        const targetCamPos = new THREE.Vector3(state.playerX * 0.52, camHigh, state.playerZ + camBack);
+        const targetCamLook = new THREE.Vector3(state.playerX * 0.35, 1.45, state.playerZ - 10.5);
+        state.camPos.lerp(targetCamPos, Math.min(1, dt * 7.5));
+        state.camLook.lerp(targetCamLook, Math.min(1, dt * 9.0));
+        camera.position.copy(state.camPos);
+        camera.lookAt(state.camLook);
+      } else if (state.phase === 'finish_run') {
+        // Runner jogs straight onto the purple weighing mat facing the dial scale!
+        state.finishTimer += dt;
+        const matPos = finishRefs.matWorldPos;
+        state.playerX = lerp(state.playerX, matPos.x, Math.min(1, dt * 5.2));
+        state.playerZ = lerp(state.playerZ, matPos.z, Math.min(1, dt * 3.8));
+        state.playerY = lerp(state.playerY, matPos.y, Math.min(1, dt * 8));
+        playerRig.root.position.set(state.playerX, state.playerY, state.playerZ);
+        state.runPhase += dt * 11.5;
+        animateRunner(playerRig, state.runPhase, 0.85, elapsedTotal);
+
+        const targetPos = new THREE.Vector3(matPos.x - 0.15, 3.65, matPos.z + 5.8);
+        const targetLook = new THREE.Vector3(matPos.x + 0.1, 2.05, matPos.z - 2.2);
+        state.camPos.lerp(targetPos, Math.min(1, dt * 4.2));
+        state.camLook.lerp(targetLook, Math.min(1, dt * 4.5));
+        camera.position.copy(state.camPos);
+        camera.lookAt(state.camLook);
+
+        if (Math.abs(state.playerZ - matPos.z) < 0.18 || state.finishTimer > 1.75) {
+          state.phase = 'scale_anim';
+          state.finishTimer = 0;
+          state.needleWeight = 0;
+          sfx.scaleStop();
+        }
+      } else if (state.phase === 'scale_anim') {
+        // Stand on mat while scale needle rotates smoothly to final weight!
+        state.finishTimer += dt;
+        const t = clamp(state.finishTimer / 1.15, 0, 1);
+        const eased = easeOutBack(Math.min(t, 1));
+        state.needleWeight = clamp(state.finalWeight * eased, 0, 200);
+        // Clockwise rotation around Z facing camera (+Z): negative Z rotation = clockwise!
+        finishRefs.scaleNeedlePivot.rotation.z = -weightToDialAngle(state.needleWeight);
+
+        // Relax into standing pose
+        animateRunner(playerRig, elapsedTotal * 2.0, 0.08, elapsedTotal);
+
+        // Keep scale & character nicely framed
+        const matPos = finishRefs.matWorldPos;
+        const targetPos = new THREE.Vector3(matPos.x + 0.55, 3.15, matPos.z + 4.4);
+        const targetLook = new THREE.Vector3(matPos.x + 0.1, 2.38, matPos.z - 1.6);
+        state.camPos.lerp(targetPos, Math.min(1, dt * 5));
+        state.camLook.lerp(targetLook, Math.min(1, dt * 5));
+        camera.position.copy(state.camPos);
+        camera.lookAt(state.camLook);
+
+        // Subtle dial casing pulse when reaching final reading
+        if (t > 0.85 && finishRefs.dialCasing) {
+          const passedPreview = state.finalWeight <= state.greenMax + 0.5;
+          finishRefs.dialCasing.material.emissive.setHex(passedPreview ? 0x25b84b : 0xe63946);
+          finishRefs.dialCasing.material.emissiveIntensity = 0.25 + Math.sin(state.finishTimer * 16) * 0.14;
+        }
+
+        if (state.finishTimer >= 1.55) {
+          const passed = state.finalWeight <= state.greenMax + 0.5;
+          if (finishRefs.dialCasing) {
+            finishRefs.dialCasing.material.emissiveIntensity = 0;
+          }
+          if (passed) {
+            state.phase = 'glass_anim';
+            state.finishTimer = 0;
+            sfx.glassLift();
+          } else {
+            state.phase = 'failed';
+            state.finishTimer = 0;
+            sfx.fail();
+            failOverlay.classList.remove('hidden');
+          }
+        }
+      } else if (state.phase === 'glass_anim') {
+        // Camera pans smoothly along the blue wire to the glass outfit display case & lifts glass cover!
+        state.finishTimer += dt;
+        const ped = finishRefs.pedestalWorldPos;
+        const panPos = new THREE.Vector3(ped.x + 0.2, 2.55, ped.z + 4.85);
+        const panLook = new THREE.Vector3(ped.x, 1.85, ped.z);
+        state.camPos.lerp(panPos, Math.min(1, dt * 4.5));
+        state.camLook.lerp(panLook, Math.min(1, dt * 4.8));
+        camera.position.copy(state.camPos);
+        camera.lookAt(state.camLook);
+
+        // Smooth glass cover lift after brief beat so user clearly watches it rise!
+        if (state.finishTimer > 0.35) {
+          const liftT = clamp((state.finishTimer - 0.35) / 0.85, 0, 1);
+          finishRefs.glassBox.position.y = finishRefs.glassBaseY + easeInOutQuad(liftT) * 3.1;
+          finishRefs.displayMannequin.root.rotation.y = Math.sin(liftT * Math.PI) * 0.45;
+        }
+
+        if (state.finishTimer > 1.35) {
+          // Reveal character posing triumphantly in the NEW unlocked outfit!
+          finishRefs.displayMannequin.root.visible = false;
+          finishRefs.glassBox.visible = false;
+          finishRefs.winRunner.root.visible = true;
+          state.phase = 'won';
+          state.celebrateTime = 0;
+          if (!state.winAwarded) {
+            state.winAwarded = true;
+            state.coins += COIN_REWARD;
+            coinCountEl.textContent = String(state.coins);
+          }
+          sfx.win();
+          spawnConfettiBurst();
+          spawnParticles(
+            { x: ped.x, y: ped.y + 0.6, z: ped.z },
+            0xffde3b,
+            24,
+            4.6,
+            true
+          );
+          winOverlay.classList.remove('hidden');
+        }
+      } else if (state.phase === 'won') {
+        state.celebrateTime += dt;
+        const ped = finishRefs.pedestalWorldPos;
+        animateVictoryPose(finishRefs.winRunner, state.celebrateTime);
+
+        const targetPos = new THREE.Vector3(ped.x, 2.55, ped.z + 4.9);
+        const targetLook = new THREE.Vector3(ped.x, 1.9, ped.z);
+        state.camPos.lerp(targetPos, Math.min(1, dt * 4));
+        state.camLook.lerp(targetLook, Math.min(1, dt * 4));
+        camera.position.copy(state.camPos);
+        camera.lookAt(state.camLook);
+      } else if (state.phase === 'failed') {
+        // Gentle disappointed droop on purple mat
+        state.finishTimer += dt;
+        playerRig.bodyPivot.rotation.x = 0.24 + Math.sin(elapsedTotal * 3.0) * 0.03;
+        playerRig.bodyPivot.position.y = 0.99;
+        playerRig.leftArm.armPivot.rotation.x = 0.2;
+        playerRig.rightArm.armPivot.rotation.x = 0.2;
+        const matPos = finishRefs.matWorldPos;
+        const targetPos = new THREE.Vector3(matPos.x + 0.6, 3.05, matPos.z + 4.65);
+        const targetLook = new THREE.Vector3(matPos.x, 2.25, matPos.z - 1.5);
+        state.camPos.lerp(targetPos, Math.min(1, dt * 4));
+        state.camLook.lerp(targetLook, Math.min(1, dt * 4));
+        camera.position.copy(state.camPos);
+        camera.lookAt(state.camLook);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Boot Level 1 & start render loop!
+    buildLevel(1);
+    requestAnimationFrame(tick);
+  })();
+  </script>
+</body>
+</html>

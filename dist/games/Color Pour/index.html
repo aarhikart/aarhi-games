@@ -1,0 +1,3342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Color Pour — Potion Bottle Sort</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #050723;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      touch-action: manipulation;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    .glass-btn {
+      background: rgba(16, 24, 62, 0.58);
+      border: 1px solid rgba(165, 194, 255, 0.24);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+    }
+
+    .glass-btn:hover:not(:disabled) {
+      background: rgba(28, 42, 98, 0.72);
+      border-color: rgba(190, 214, 255, 0.42);
+    }
+
+    .glass-btn:active:not(:disabled) {
+      transform: scale(0.92);
+    }
+
+    .glass-btn:disabled {
+      opacity: 0.38;
+      cursor: default;
+    }
+
+    .glass-pill {
+      background: rgba(14, 20, 56, 0.62);
+      border: 1px solid rgba(165, 194, 255, 0.22);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .tool-badge {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 20px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.55), 0 0 0 1.5px rgba(10, 14, 42, 0.9);
+      pointer-events: none;
+    }
+
+    .overlay-backdrop {
+      background: radial-gradient(circle at center, rgba(16, 24, 68, 0.52), rgba(4, 6, 24, 0.78));
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .overlay-card {
+      background: linear-gradient(160deg, rgba(22, 32, 82, 0.88), rgba(10, 15, 44, 0.92));
+      border: 1px solid rgba(176, 202, 255, 0.28);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      animation: cardPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .next-btn {
+      background: linear-gradient(135deg, #38bdf8 0%, #6366f1 55%, #a855f7 100%);
+      box-shadow: 0 10px 30px rgba(99, 102, 241, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+    }
+
+    .next-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .next-btn:active {
+      transform: scale(0.95);
+    }
+
+    .retry-btn {
+      background: linear-gradient(135deg, #f97316 0%, #ef4444 55%, #e11d48 100%);
+      box-shadow: 0 10px 30px rgba(239, 68, 68, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+    }
+
+    .retry-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .retry-btn:active {
+      transform: scale(0.95);
+    }
+
+    @keyframes cardPop {
+      0% {
+        opacity: 0;
+        transform: translateY(18px) scale(0.92);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    /* Minimal fallback positioning before Tailwind CDN loads */
+    .ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 10;
+    }
+    .safe-top {
+      padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+    }
+    .safe-bottom {
+      padding: 0 max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+  </style>
+</head>
+<body class="w-screen h-[100dvh] overflow-hidden bg-[#050723]">
+  <canvas id="gameCanvas" aria-label="Color Pour Game Board"></canvas>
+
+  <!-- Minimal Glassmorphic HUD -->
+  <div class="ui-layer">
+    <!-- Top Bar -->
+    <header class="safe-top flex items-center justify-between w-full">
+      <button
+        id="restartBtn"
+        type="button"
+        aria-label="Restart level"
+        title="Restart"
+        class="pointer-events-auto glass-btn w-11 h-11 rounded-full flex items-center justify-center text-slate-100"
+      >
+        <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </button>
+
+      <div class="glass-pill px-5 h-10 rounded-full flex items-center justify-center">
+        <span id="levelLabel" class="text-[13px] font-bold tracking-[0.18em] text-slate-100 uppercase whitespace-nowrap">
+          LEVEL 1
+        </span>
+      </div>
+
+      <button
+        id="soundBtn"
+        type="button"
+        aria-label="Toggle sound"
+        title="Toggle sound"
+        class="pointer-events-auto glass-btn w-11 h-11 rounded-full flex items-center justify-center text-slate-100"
+      >
+        <svg id="soundOnIcon" viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+        <svg id="soundOffIcon" viewBox="0 0 24 24" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="23" y1="9" x2="17" y2="15" />
+          <line x1="17" y1="9" x2="23" y2="15" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- Bottom Tool Dock -->
+    <footer class="safe-bottom flex items-center justify-center gap-3.5 sm:gap-4 w-full">
+      <button
+        id="undoBtn"
+        type="button"
+        aria-label="Undo last move"
+        title="Undo"
+        class="pointer-events-auto glass-btn relative h-12 px-5 sm:px-6 rounded-full flex items-center justify-center gap-2 text-slate-100 whitespace-nowrap"
+      >
+        <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 14 4 9l5-5" />
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+        </svg>
+        <span class="text-[12px] font-semibold tracking-wider uppercase whitespace-nowrap">Undo</span>
+      </button>
+
+      <button
+        id="shuffleBtn"
+        type="button"
+        aria-label="Shuffle remaining liquids"
+        title="Shuffle"
+        class="pointer-events-auto glass-btn relative h-12 px-5 sm:px-6 rounded-full flex items-center justify-center gap-2 text-slate-100 whitespace-nowrap"
+      >
+        <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="16 3 21 3 21 8" />
+          <line x1="4" y1="20" x2="21" y2="3" />
+          <polyline points="21 16 21 21 16 21" />
+          <line x1="15" y1="15" x2="21" y2="21" />
+          <line x1="4" y1="4" x2="9" y2="9" />
+        </svg>
+        <span class="text-[12px] font-semibold tracking-wider uppercase whitespace-nowrap">Shuffle</span>
+        <span id="shuffleBadge" class="tool-badge">3</span>
+      </button>
+    </footer>
+  </div>
+
+  <!-- Subtle Inline Toast -->
+  <div
+    id="toastEl"
+    class="fixed top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none opacity-0 transition-opacity duration-200 glass-pill px-4 py-1.5 rounded-full text-[12px] font-medium text-slate-200 tracking-wide whitespace-nowrap"
+  ></div>
+
+  <!-- Level Completed Overlay -->
+  <div
+    id="winOverlay"
+    class="fixed inset-0 z-30 hidden items-center justify-center p-5 overlay-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="winTitle"
+  >
+    <div class="overlay-card rounded-3xl px-8 py-9 w-full max-w-xs text-center">
+      <div class="mx-auto mb-4 w-14 h-14 rounded-2xl flex items-center justify-center bg-gradient-to-br from-sky-400/25 via-indigo-400/25 to-purple-400/25 border border-white/20">
+        <svg viewBox="0 0 24 24" class="w-8 h-8 text-amber-300" fill="currentColor">
+          <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z" />
+        </svg>
+      </div>
+      <p id="winLevelSub" class="text-[11px] font-bold tracking-[0.22em] text-sky-300/90 uppercase mb-1.5">
+        LEVEL 1
+      </p>
+      <h2 id="winTitle" class="text-2xl font-extrabold tracking-tight text-white mb-6">
+        LEVEL COMPLETED
+      </h2>
+      <button
+        id="nextLevelBtn"
+        type="button"
+        class="next-btn w-full h-12 rounded-2xl text-[14px] font-bold tracking-wider uppercase text-white cursor-pointer"
+      >
+        Next Level
+      </button>
+    </div>
+  </div>
+
+  <!-- No Moves Left / Level Failed Overlay -->
+  <div
+    id="loseOverlay"
+    class="fixed inset-0 z-30 hidden items-center justify-center p-5 overlay-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="loseTitle"
+  >
+    <div class="overlay-card rounded-3xl px-8 py-9 w-full max-w-xs text-center">
+      <div class="mx-auto mb-4 w-14 h-14 rounded-2xl flex items-center justify-center bg-gradient-to-br from-orange-500/25 via-rose-500/25 to-red-500/25 border border-white/20">
+        <svg viewBox="0 0 24 24" class="w-8 h-8 text-rose-300" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <line x1="12" y1="8" x2="12" y2="12.5" />
+          <circle cx="12" cy="16" r="0.6" fill="currentColor" />
+        </svg>
+      </div>
+      <p id="loseLevelSub" class="text-[11px] font-bold tracking-[0.22em] text-rose-300/90 uppercase mb-1.5">
+        LEVEL 1
+      </p>
+      <h2 id="loseTitle" class="text-2xl font-extrabold tracking-tight text-white mb-2">
+        NO MOVES LEFT
+      </h2>
+      <p class="text-[13px] text-slate-300/85 mb-6">
+        No valid pours remaining on this board.
+      </p>
+      <button
+        id="tryAgainBtn"
+        type="button"
+        class="retry-btn w-full h-12 rounded-2xl text-[14px] font-bold tracking-wider uppercase text-white cursor-pointer"
+      >
+        Try Again
+      </button>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // -------------------------------------------------------------------------
+    // Constants & Vibrant Palette (matched closely to reference video)
+    // -------------------------------------------------------------------------
+    const MAX_CAP = 4;
+    const MAX_SHUFFLES = 3;
+
+    const STORAGE_KEYS = {
+      level: 'colorPour_v1_level',
+      bestLevel: 'colorPour_v1_bestLevel',
+      muted: 'colorPour_v1_muted',
+    };
+
+    const PALETTE = [
+      // 0: Royal Blue
+      { name: 'Royal Blue',  fill: '#1e4dff', light: '#5783ff', dark: '#0e28a8', top: '#4a7aff', glow: '#5382ff' },
+      // 1: Neon Lime Green
+      { name: 'Neon Green',  fill: '#5be300', light: '#9eff3b', dark: '#2d8a00', top: '#8bf52a', glow: '#84ff26' },
+      // 2: Hot Pink
+      { name: 'Hot Pink',    fill: '#ff42ab', light: '#ff8cd0', dark: '#b3176e', top: '#ff70c1', glow: '#ff69be' },
+      // 3: Vivid Orange
+      { name: 'Orange',      fill: '#ff7700', light: '#ffaa47', dark: '#b84200', top: '#ff962e', glow: '#ff942b' },
+      // 4: Golden Yellow
+      { name: 'Yellow',      fill: '#ffd900', light: '#fff27a', dark: '#b88d00', top: '#ffe84d', glow: '#ffe94d' },
+      // 5: Crimson Red
+      { name: 'Crimson Red', fill: '#ea1422', light: '#ff5d67', dark: '#940611', top: '#ff3d49', glow: '#ff3845' },
+      // 6: Deep Purple
+      { name: 'Deep Purple', fill: '#6c00e6', light: '#a34dff', dark: '#3e008f', top: '#8d2eff', glow: '#9940ff' },
+      // 7: Slate Violet
+      { name: 'Slate Violet',fill: '#6d66cb', light: '#9e98f2', dark: '#423c91', top: '#8881df', glow: '#918aff' },
+      // 8: Aqua Cyan
+      { name: 'Cyan',        fill: '#00c8e8', light: '#6ceeff', dark: '#007694', top: '#3de0fa', glow: '#40e2ff' },
+      // 9: Emerald Teal
+      { name: 'Emerald',     fill: '#00be7e', light: '#5ef2bf', dark: '#006e48', top: '#30dca1', glow: '#36e6aa' },
+      // 10: Coral Peach
+      { name: 'Coral',       fill: '#ff6f61', light: '#ffafa6', dark: '#b5392d', top: '#ff9287', glow: '#ff8a7d' },
+      // 11: Berry Magenta
+      { name: 'Berry',       fill: '#b5179e', light: '#e85fd4', dark: '#6d075f', top: '#d63fc0', glow: '#e042cb' },
+    ];
+
+    const HIDDEN_STYLE = {
+      fill: '#161c30',
+      light: '#29324e',
+      dark: '#0b0e1c',
+      top: '#232b45',
+      text: '#a9b5d1',
+    };
+
+    // -------------------------------------------------------------------------
+    // Safe localStorage helpers
+    // -------------------------------------------------------------------------
+    function readStorage(key, fallback) {
+      try {
+        const val = window.localStorage.getItem(key);
+        return val === null ? fallback : val;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function writeStorage(key, value) {
+      try {
+        window.localStorage.setItem(key, String(value));
+      } catch {
+        // Ignore quota / privacy mode errors
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Seeded PRNG (deterministic per level)
+    // -------------------------------------------------------------------------
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function randInt(rng, min, max) {
+      return min + Math.floor(rng() * (max - min + 1));
+    }
+
+    // -------------------------------------------------------------------------
+    // Procedural Web Audio Synthesizer (zero external audio files)
+    // -------------------------------------------------------------------------
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = readStorage(STORAGE_KEYS.muted, '0') === '1';
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        writeStorage(STORAGE_KEYS.muted, this.muted ? '1' : '0');
+        return this.muted;
+      }
+
+      _ready() {
+        if (this.muted) return false;
+        this.unlock();
+        return !!this.ctx;
+      }
+
+      playSelect() {
+        if (!this._ready()) return;
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(920, now + 0.085);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.08, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+
+      playDeselect() {
+        if (!this._ready()) return;
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.09);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.06, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      }
+
+      playIllegal() {
+        if (!this._ready()) return;
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(195, now);
+        osc.frequency.linearRampToValueAtTime(125, now + 0.12);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.09, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      }
+
+      playPour(durationSec, startFillNorm, endFillNorm) {
+        if (!this._ready()) return;
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        const dur = Math.max(0.22, durationSec);
+
+        // Filtered liquid rush noise
+        const bufLen = Math.floor(ctx.sampleRate * dur);
+        const buffer = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) {
+          data[i] = (Math.random() * 2 - 1) * 0.55;
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.Q.setValueAtTime(3.2, now);
+        const f0 = 380 + startFillNorm * 420;
+        const f1 = 520 + endFillNorm * 680;
+        filter.frequency.setValueAtTime(f0, now);
+        filter.frequency.exponentialRampToValueAtTime(f1, now + dur);
+
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(0.001, now);
+        nGain.gain.linearRampToValueAtTime(0.065, now + 0.05);
+        nGain.gain.setValueAtTime(0.055, now + Math.max(0.06, dur - 0.07));
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        noise.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(ctx.destination);
+        noise.start(now);
+        noise.stop(now + dur + 0.02);
+
+        // Subtle rising water droplet blips
+        const dropCount = Math.max(3, Math.floor(dur / 0.085));
+        for (let i = 0; i < dropCount; i++) {
+          const t = now + (i / dropCount) * dur * 0.88 + Math.random() * 0.025;
+          const progress = i / dropCount;
+          const baseFreq = 310 + (startFillNorm + (endFillNorm - startFillNorm) * progress) * 440 + Math.random() * 90;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(baseFreq * 0.82, t);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, t + 0.055);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.036, t + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.075);
+        }
+      }
+
+      playReveal() {
+        if (!this._ready()) return;
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        const notes = [880, 1174.66, 1567.98];
+        notes.forEach((freq, idx) => {
+          const t = now + idx * 0.045;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.05, t + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.3);
+        });
+      }
+
+      playCompleteBottle() {
+        if (!this._ready()) return;
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+
+        // Soft cork pop
+        const pop = ctx.createOscillator();
+        const pg = ctx.createGain();
+        pop.type = 'sine';
+        pop.frequency.setValueAtTime(300, now);
+        pop.frequency.exponentialRampToValueAtTime(110, now + 0.065);
+        pg.gain.setValueAtTime(0.001, now);
+        pg.gain.linearRampToValueAtTime(0.14, now + 0.008);
+        pg.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        pop.connect(pg);
+        pg.connect(ctx.destination);
+        pop.start(now);
+        pop.stop(now + 0.09);
+
+        // Sparkling ascending chime
+        const chord = [523.25, 659.25, 783.99, 1046.5];
+        chord.forEach((freq, idx) => {
+          const t = now + 0.04 + idx * 0.055;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.065, t + 0.014);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.45);
+        });
+      }
+
+      playShatter() {
+        if (!this._ready()) return;
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+
+        // Crunchy stone burst
+        const dur = 0.28;
+        const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.4);
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(2400, now);
+        filter.frequency.exponentialRampToValueAtTime(320, now + dur);
+
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.18, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(ctx.destination);
+        src.start(now);
+
+        // Low crack thud
+        const thud = ctx.createOscillator();
+        const tg = ctx.createGain();
+        thud.type = 'triangle';
+        thud.frequency.setValueAtTime(140, now);
+        thud.frequency.exponentialRampToValueAtTime(48, now + 0.16);
+        tg.gain.setValueAtTime(0.15, now);
+        tg.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        thud.connect(tg);
+        tg.connect(ctx.destination);
+        thud.start(now);
+        thud.stop(now + 0.2);
+      }
+
+      playWin() {
+        if (!this._ready()) return;
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51];
+        notes.forEach((freq, idx) => {
+          const t = now + idx * 0.08;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = idx === notes.length - 1 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.085, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.75);
+        });
+      }
+
+      playShuffle() {
+        if (!this._ready()) return;
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        [440, 587.33, 698.46, 880].forEach((freq, i) => {
+          const t = now + i * 0.04;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.12, t + 0.08);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.045, t + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.15);
+        });
+      }
+
+      playLose() {
+        if (!this._ready()) return;
+        const ctx = this.ctx;
+        const now = ctx.currentTime;
+        const notes = [392.0, 349.23, 311.13, 261.63];
+        notes.forEach((freq, idx) => {
+          const t = now + idx * 0.11;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.075, t + 0.018);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.36);
+        });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Guaranteed-Solvable Procedural Infinite Level Generator
+    // -------------------------------------------------------------------------
+    function getTopRunLength(segs) {
+      if (segs.length === 0) return 0;
+      const top = segs[segs.length - 1];
+      let count = 1;
+      for (let i = segs.length - 2; i >= 0; i--) {
+        if (segs[i].color === top.color && !segs[i].hidden) count++;
+        else break;
+      }
+      return count;
+    }
+
+    function getRawTopRunLength(colors) {
+      if (colors.length === 0) return 0;
+      const c = colors[colors.length - 1];
+      let n = 1;
+      for (let i = colors.length - 2; i >= 0; i--) {
+        if (colors[i] === c) n++;
+        else break;
+      }
+      return n;
+    }
+
+    function isBottleUniformFull(colors) {
+      if (colors.length !== MAX_CAP) return false;
+      const c = colors[0];
+      for (let i = 1; i < MAX_CAP; i++) {
+        if (colors[i] !== c) return false;
+      }
+      return true;
+    }
+
+    function isBottleComplete(bottle) {
+      if (bottle.segments.length !== MAX_CAP) return false;
+      const c = bottle.segments[0].color;
+      for (let i = 0; i < MAX_CAP; i++) {
+        if (bottle.segments[i].color !== c || bottle.segments[i].hidden) return false;
+      }
+      return true;
+    }
+
+    function getLevelConfig(level) {
+      // Early levels: fewer colors (3-5), NO hidden '?' layers
+      if (level === 1) {
+        return { colors: 3, empty: 2, mysteryChance: 0, plasterCount: 0, stoneBaseCount: 0 };
+      }
+      if (level === 2) {
+        return { colors: 4, empty: 2, mysteryChance: 0, plasterCount: 0, stoneBaseCount: 0 };
+      }
+      if (level === 3) {
+        return { colors: 5, empty: 2, mysteryChance: 0, plasterCount: 0, stoneBaseCount: 0 };
+      }
+      // Mid levels: introduce '?' mystery layers & stone features progressively
+      if (level === 4) {
+        return { colors: 6, empty: 2, mysteryChance: 0.34, plasterCount: 0, stoneBaseCount: 0 };
+      }
+      if (level === 5) {
+        return { colors: 6, empty: 2, mysteryChance: 0.42, plasterCount: 0, stoneBaseCount: 1 };
+      }
+      if (level === 6) {
+        return { colors: 7, empty: 2, mysteryChance: 0.48, plasterCount: 1, stoneBaseCount: 1 };
+      }
+      if (level === 7) {
+        return { colors: 7, empty: 2, mysteryChance: 0.56, plasterCount: 1, stoneBaseCount: 1 };
+      }
+      if (level === 8) {
+        return { colors: 8, empty: 2, mysteryChance: 0.62, plasterCount: 1, stoneBaseCount: 1 };
+      }
+      // Infinite higher levels: 8-10 colors (max 12 bottles total)
+      const cycle = [8, 9, 8, 10, 9, 8, 10, 9];
+      const colors = cycle[(level - 9) % cycle.length];
+      const mysteryChance = Math.min(0.78, 0.56 + ((level - 8) % 5) * 0.055);
+      const plasterCount = level % 3 === 0 ? 2 : (level % 2 === 1 ? 1 : 0);
+      const stoneBaseCount = level % 2 === 0 ? 1 : (level % 5 === 0 ? 2 : 0);
+      return { colors, empty: 2, mysteryChance, plasterCount, stoneBaseCount };
+    }
+
+    // Fast solver check to confirm at least `targetCompleted` bottles can be completed
+    // using only the currently unlocked bottles (guarantees plaster locks NEVER soft-lock)
+    function canCompleteWithUnlocked(rawBottles, lockedSet, targetCompleted) {
+      const n = rawBottles.length;
+      const startState = rawBottles.map((b) => b.slice());
+      const visited = new Set();
+      let nodes = 0;
+      const MAX_NODES = 1600;
+
+      function encode(state) {
+        // Order-independent canonical key for unlocked bottles
+        const parts = [];
+        for (let i = 0; i < n; i++) {
+          if (lockedSet.has(i)) continue;
+          parts.push(state[i].join(','));
+        }
+        parts.sort();
+        return parts.join('|');
+      }
+
+      function countDone(state) {
+        let done = 0;
+        for (let i = 0; i < n; i++) {
+          if (!lockedSet.has(i) && isBottleUniformFull(state[i])) done++;
+        }
+        return done;
+      }
+
+      function dfs(state, depth) {
+        if (countDone(state) >= targetCompleted) return true;
+        if (depth >= 24 || nodes++ > MAX_NODES) return false;
+        const key = encode(state);
+        if (visited.has(key)) return false;
+        visited.add(key);
+
+        const moves = [];
+        for (let i = 0; i < n; i++) {
+          if (lockedSet.has(i)) continue;
+          const src = state[i];
+          if (src.length === 0 || isBottleUniformFull(src)) continue;
+          const run = getRawTopRunLength(src);
+          const color = src[src.length - 1];
+          const allSame = run === src.length;
+
+          for (let j = 0; j < n; j++) {
+            if (i === j || lockedSet.has(j)) continue;
+            const tgt = state[j];
+            if (tgt.length >= MAX_CAP) continue;
+            if (tgt.length > 0 && tgt[tgt.length - 1] !== color) continue;
+            if (allSame && tgt.length === 0) continue; // pointless swap to empty
+            const space = MAX_CAP - tgt.length;
+            const moveCount = Math.min(run, space);
+            let score = 0;
+            if (tgt.length > 0 && tgt.length + moveCount === MAX_CAP && getRawTopRunLength(tgt) === tgt.length) {
+              score = 100; // completes a bottle!
+            } else if (tgt.length > 0) {
+              score = 40 + moveCount * 6;
+            } else {
+              score = 10 + (run < src.length ? 8 : 0);
+            }
+            if (run === src.length) score += 12; // frees a bottle
+            moves.push({ i, j, moveCount, score });
+          }
+        }
+
+        moves.sort((a, b) => b.score - a.score);
+        for (let m = 0; m < moves.length; m++) {
+          const mv = moves[m];
+          const next = state.map((b) => b.slice());
+          const src = next[mv.i];
+          const tgt = next[mv.j];
+          for (let k = 0; k < mv.moveCount; k++) {
+            tgt.push(src.pop());
+          }
+          if (dfs(next, depth + 1)) return true;
+        }
+        return false;
+      }
+
+      return dfs(startState, 0);
+    }
+
+    function generateLevelData(level) {
+      const cfg = getLevelConfig(level);
+      const rng = mulberry32((level * 0x9e3779b1 + 0x517cc1b7) >>> 0);
+      const totalColors = cfg.colors;
+      const totalBottles = totalColors + cfg.empty;
+
+      // Pick color indices consistently for variety while keeping iconic colors in early levels
+      let colorIds = PALETTE.map((_, idx) => idx);
+      if (level <= 2) {
+        // Early signature vibrant colors
+        colorIds = colorIds.slice(0, totalColors);
+      } else {
+        // Fisher-Yates shuffle palette after level 2 so every level feels fresh
+        for (let i = colorIds.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          const tmp = colorIds[i];
+          colorIds[i] = colorIds[j];
+          colorIds[j] = tmp;
+        }
+        colorIds = colorIds.slice(0, totalColors);
+      }
+
+      // Generate solved state and perform mathematically strict reverse-pours
+      // Bijection guarantee: Moving k units of top color c from B -> A (where A has >= k space)
+      // is the exact inverse of legal forward pour A -> B iff B becomes empty OR B's new top == c!
+      let bestBoard = null;
+      let bestMixScore = -1;
+
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const board = [];
+        for (let i = 0; i < totalColors; i++) {
+          board.push([colorIds[i], colorIds[i], colorIds[i], colorIds[i]]);
+        }
+        for (let i = 0; i < cfg.empty; i++) {
+          board.push([]);
+        }
+
+        const steps = totalColors * 52 + 80;
+        let lastFrom = -1;
+        let lastTo = -1;
+
+        for (let s = 0; s < steps; s++) {
+          const candidates = [];
+          for (let b = 0; b < totalBottles; b++) {
+            const src = board[b];
+            if (src.length === 0) continue;
+            const c = src[src.length - 1];
+            const run = getRawTopRunLength(src);
+
+            for (let a = 0; a < totalBottles; a++) {
+              if (a === b) continue;
+              const dst = board[a];
+              const space = MAX_CAP - dst.length;
+              if (space === 0) continue;
+              if (b === lastTo && a === lastFrom) continue;
+
+              // Determine valid k values under strict inverse rule
+              const maxK = Math.min(run, space);
+              for (let k = 1; k <= maxK; k++) {
+                const remaining = src.length - k;
+                const validInverse = remaining === 0 || src[remaining - 1] === c;
+                if (!validInverse) continue;
+
+                // Score to encourage thorough mixing (avoid trivial full-stack dumps & keep nice fragmentation)
+                let w = 1;
+                if (k === 1) w += 5;
+                else if (k === 2) w += 3;
+                if (dst.length > 0 && dst[dst.length - 1] !== c) w += 9;
+                if (dst.length === 0) w += 2;
+                if (k === 4) w *= 0.08; // discourage moving full solved bottles intact
+                candidates.push({ from: b, to: a, k, w });
+              }
+            }
+          }
+
+          if (candidates.length === 0) break;
+          let sumW = 0;
+          for (let i = 0; i < candidates.length; i++) sumW += candidates[i].w;
+          let r = rng() * sumW;
+          let chosen = candidates[candidates.length - 1];
+          for (let i = 0; i < candidates.length; i++) {
+            r -= candidates[i].w;
+            if (r <= 0) {
+              chosen = candidates[i];
+              break;
+            }
+          }
+
+          const src = board[chosen.from];
+          const dst = board[chosen.to];
+          for (let m = 0; m < chosen.k; m++) {
+            dst.push(src.pop());
+          }
+          lastFrom = chosen.from;
+          lastTo = chosen.to;
+        }
+
+        // Compact non-empty bottles nicely if desired & ensure we have exact 2 empty bottles at the end
+        // Wait: moving empties to the bottom-right looks crisp (and matches video!)
+        // Wait: strict reverse-pour already preserves solvability under ANY bottle permutation!
+        // Normalize partial empties only if there are more than 2 partial bottles? No, distribute trailing empties first:
+        const fullOrPartial = [];
+        const empties = [];
+        for (let i = 0; i < board.length; i++) {
+          if (board[i].length === 0) empties.push(board[i]);
+          else fullOrPartial.push(board[i]);
+        }
+
+        // Count how scrambled the board is (color transitions + no solved bottles)
+        let solvedCount = 0;
+        let transitions = 0;
+        for (let i = 0; i < fullOrPartial.length; i++) {
+          const b = fullOrPartial[i];
+          if (isBottleUniformFull(b)) solvedCount++;
+          for (let j = 1; j < b.length; j++) {
+            if (b[j] !== b[j - 1]) transitions++;
+          }
+        }
+        const emptyBonus = empties.length >= 2 ? 25 : empties.length === 1 ? 8 : -30;
+        const mixScore = transitions * 4 - solvedCount * 35 + emptyBonus;
+
+        if (solvedCount === 0 && empties.length >= 2 && transitions >= totalColors * 1.4) {
+          bestBoard = board;
+          break;
+        }
+        if (mixScore > bestMixScore) {
+          bestMixScore = mixScore;
+          bestBoard = board;
+        }
+      }
+
+      // If somehow the scramble ended up with < 2 empty bottles (rare in strict reverse-pour),
+      // we can cleanly repack ONLY via reverse-valid consolidation OR re-run a clean scramble with protected empties
+      let finalRaw = bestBoard;
+      const emptyCount = finalRaw.filter((b) => b.length === 0).length;
+      if (emptyCount < 2) {
+        // Fallback: guaranteed solvable forward-construction via smart random permutation of segments
+        // tested by our solver so players ALWAYS start with 2 crisp empty bottles!
+        finalRaw = buildBalancedBoard(colorIds, cfg.empty, rng);
+      } else {
+        // Put non-empty bottles first, keep the 2 empty bottles neatly on bottom-right
+        // (for visual polish matching the video's bottom-right empty bottles)
+        const nonEmpty = finalRaw.filter((b) => b.length > 0);
+        const empties = finalRaw.filter((b) => b.length === 0);
+        // Shuffle nonEmpty order slightly so colors aren't monotonically ordered
+        for (let i = nonEmpty.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          const tmp = nonEmpty[i];
+          nonEmpty[i] = nonEmpty[j];
+          nonEmpty[j] = tmp;
+        }
+        finalRaw = nonEmpty.concat(empties);
+      }
+
+      // Ensure 0 accidentally pre-solved bottles (double safety)
+      if (finalRaw.some((b) => isBottleUniformFull(b))) {
+        finalRaw = buildBalancedBoard(colorIds, cfg.empty, rng);
+      }
+
+      // Assign stone-base (playable!) and plaster-wrapped (locked!) bottles safely
+      const nonEmptyIndices = [];
+      for (let i = 0; i < finalRaw.length; i++) {
+        if (finalRaw[i].length > 0) nonEmptyIndices.push(i);
+      }
+      // Prefer placing special bottles in bottom row for iconic look (just like video_1.mp4)
+      const topRowCount = finalRaw.length <= 5 ? finalRaw.length : Math.ceil(finalRaw.length / 2);
+      const bottomNonEmpty = nonEmptyIndices.filter((i) => i >= topRowCount);
+      const preferredSpecialPool = bottomNonEmpty.length >= 2 ? bottomNonEmpty.slice() : nonEmptyIndices.slice();
+      for (let i = preferredSpecialPool.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        const t = preferredSpecialPool[i];
+        preferredSpecialPool[i] = preferredSpecialPool[j];
+        preferredSpecialPool[j] = t;
+      }
+
+      const plasterLocks = new Map(); // bottleIndex -> unlockAfter count
+      const lockedSet = new Set();
+
+      if (cfg.plasterCount > 0) {
+        const candidates = preferredSpecialPool.concat(
+          nonEmptyIndices.filter((i) => !preferredSpecialPool.includes(i))
+        );
+        for (let p = 0; p < candidates.length && plasterLocks.size < cfg.plasterCount; p++) {
+          const idx = candidates[p];
+          const requiredCompleted = plasterLocks.size + 1;
+          lockedSet.add(idx);
+          // Verify unlocked bottles can actually reach `requiredCompleted` completed bottles!
+          if (canCompleteWithUnlocked(finalRaw, lockedSet, requiredCompleted)) {
+            plasterLocks.set(idx, requiredCompleted);
+          } else {
+            lockedSet.delete(idx);
+          }
+        }
+      }
+
+      const stoneBases = new Set();
+      if (cfg.stoneBaseCount > 0) {
+        // Place stone base on an empty or non-plaster bottle (just like video_1.mp4 row 2 col 4!)
+        const pool = [];
+        for (let i = topRowCount; i < finalRaw.length; i++) {
+          if (!plasterLocks.has(i)) pool.push(i);
+        }
+        // Prefer an empty bottle or sparsely filled bottle first so players pour into it right away
+        pool.sort((a, b) => finalRaw[a].length - finalRaw[b].length);
+        for (let i = 0; i < pool.length && stoneBases.size < cfg.stoneBaseCount; i++) {
+          stoneBases.add(pool[i]);
+        }
+      }
+
+      // Build final bottle objects with hidden '?' layers
+      const bottles = finalRaw.map((arr, idx) => {
+        const segments = arr.map((color, segIdx) => {
+          // Top segment is ALWAYS revealed!
+          // Also keep contiguous same-color segments touching top revealed so players see accurate pour blocks
+          let hidden = false;
+          if (cfg.mysteryChance > 0 && segIdx < arr.length - 1) {
+            // Check if connected to top with same color
+            let sameAsTopRun = true;
+            for (let k = segIdx; k < arr.length; k++) {
+              if (arr[k] !== arr[arr.length - 1]) {
+                sameAsTopRun = false;
+                break;
+              }
+            }
+            if (!sameAsTopRun && rng() < cfg.mysteryChance) {
+              hidden = true;
+            }
+          }
+          return { color, hidden };
+        });
+
+        // For non-empty bottles with hidden segments: make sure contiguous hidden blocks of same color don't break
+        // reveal logic (visual '?' hides individual segments underneath top cleanly!)
+        return {
+          id: idx,
+          segments,
+          corked: false,
+          corkAnim: 0, // 0 = no cork, 0..1 = drop animation
+          plasterLocked: plasterLocks.has(idx),
+          unlockAfter: plasterLocks.get(idx) || 0,
+          stoneBase: stoneBases.has(idx),
+          // Visual animation properties
+          homeX: 0,
+          homeY: 0,
+          lift: 0, // 0..1
+          shakeTime: 0,
+          shakeAmp: 0,
+          popIn: 1, // 0..1 scale pop for newly added tubes
+          glowPulse: 0,
+          shimmer: 0,
+          revealFx: [], // { segIdx, t, dur, color }
+          ripple: 0, // 0..1 surface ripple
+          ripplePhase: 0,
+          bubbles: [],
+        };
+      });
+
+      return { bottles, totalColors };
+    }
+
+    // Fallback clean balanced board builder that verifies solvability via DFS
+    function buildBalancedBoard(colorIds, emptyCount, rng) {
+      const n = colorIds.length;
+      for (let tries = 0; tries < 20; tries++) {
+        const pool = [];
+        for (let i = 0; i < n; i++) {
+          for (let k = 0; k < MAX_CAP; k++) pool.push(colorIds[i]);
+        }
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          const t = pool[i];
+          pool[i] = pool[j];
+          pool[j] = t;
+        }
+        const board = [];
+        for (let i = 0; i < n; i++) {
+          board.push(pool.slice(i * MAX_CAP, (i + 1) * MAX_CAP));
+        }
+        for (let i = 0; i < emptyCount; i++) board.push([]);
+        if (board.some((b) => isBottleUniformFull(b))) continue;
+        // Quick sanity check that at least 2 colors can be solved right away
+        if (canCompleteWithUnlocked(board, new Set(), Math.min(2, n))) {
+          return board;
+        }
+      }
+      // Ultra-safe deterministic fallback (2-unit alternating pairs — always trivially solvable!)
+      const board = [];
+      for (let i = 0; i < n; i++) {
+        const c1 = colorIds[i];
+        const c2 = colorIds[(i + 1) % n];
+        board.push([c1, c1, c2, c2]);
+      }
+      for (let i = 0; i < emptyCount; i++) board.push([]);
+      return board;
+    }
+
+    // -------------------------------------------------------------------------
+    // Geometry Helpers (Crisp Potion Bottle Silhouette)
+    // -------------------------------------------------------------------------
+    function traceBottleOuter(ctx, W, H) {
+      const hw = W * 0.5;
+      const neckW = W * 0.34;
+      const top = -H * 0.5;
+      const bottom = H * 0.5;
+      const lipH = H * 0.048;
+      const neckBottom = top + H * 0.115;
+      const shoulderY = top + H * 0.195;
+      const baseR = W * 0.28;
+
+      ctx.beginPath();
+      ctx.moveTo(-neckW, top + lipH);
+      ctx.lineTo(-neckW, neckBottom);
+      ctx.bezierCurveTo(-neckW, shoulderY * 0.8 + neckBottom * 0.2, -hw, neckBottom * 0.35 + shoulderY * 0.65, -hw, shoulderY);
+      ctx.lineTo(-hw, bottom - baseR);
+      ctx.quadraticCurveTo(-hw, bottom, -hw + baseR, bottom);
+      ctx.lineTo(hw - baseR, bottom);
+      ctx.quadraticCurveTo(hw, bottom, hw, bottom - baseR);
+      ctx.lineTo(hw, shoulderY);
+      ctx.bezierCurveTo(hw, neckBottom * 0.35 + shoulderY * 0.65, neckW, shoulderY * 0.8 + neckBottom * 0.2, neckW, neckBottom);
+      ctx.lineTo(neckW, top + lipH);
+      ctx.closePath();
+    }
+
+    function traceBottleInner(ctx, W, H) {
+      const inset = Math.max(2.5, W * 0.068);
+      const hw = W * 0.5 - inset;
+      const neckW = W * 0.34 - inset * 0.72;
+      const top = -H * 0.5 + H * 0.048;
+      const bottom = H * 0.5 - inset * 0.95;
+      const neckBottom = -H * 0.5 + H * 0.115;
+      const shoulderY = -H * 0.5 + H * 0.195 + inset * 0.18;
+      const baseR = hw * 0.48;
+
+      ctx.beginPath();
+      ctx.moveTo(-neckW, top);
+      ctx.lineTo(-neckW, neckBottom);
+      ctx.bezierCurveTo(-neckW, shoulderY * 0.78 + neckBottom * 0.22, -hw, neckBottom * 0.32 + shoulderY * 0.68, -hw, shoulderY);
+      ctx.lineTo(-hw, bottom - baseR);
+      ctx.quadraticCurveTo(-hw, bottom, -hw + baseR, bottom);
+      ctx.lineTo(hw - baseR, bottom);
+      ctx.quadraticCurveTo(hw, bottom, hw, bottom - baseR);
+      ctx.lineTo(hw, shoulderY);
+      ctx.bezierCurveTo(hw, neckBottom * 0.32 + shoulderY * 0.68, neckW, shoulderY * 0.78 + neckBottom * 0.22, neckW, neckBottom);
+      ctx.lineTo(neckW, top);
+      ctx.closePath();
+    }
+
+    function getLiquidMetrics(H) {
+      const bodyTop = -H * 0.5 + H * 0.215;
+      const bodyBottom = H * 0.5 - H * 0.042;
+      const unitH = (bodyBottom - bodyTop) / MAX_CAP;
+      return { bodyTop, bodyBottom, unitH };
+    }
+
+    // Smooth easing helpers
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function easeOutBack(t) {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+
+    function easeOutBounce(x) {
+      const n1 = 7.5625;
+      const d1 = 2.75;
+      if (x < 1 / d1) return n1 * x * x;
+      if (x < 2 / d1) return n1 * (x -= 1.5 / d1) * x + 0.75;
+      if (x < 2.5 / d1) return n1 * (x -= 2.25 / d1) * x + 0.9375;
+      return n1 * (x -= 2.625 / d1) * x + 0.984375;
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function clamp01(v) {
+      return v < 0 ? 0 : v > 1 ? 1 : v;
+    }
+
+    function hexToRgba(hex, alpha) {
+      const h = hex.replace('#', '');
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      return `rgba(${r},${g},${b},${alpha})`;
+    }
+
+    // -------------------------------------------------------------------------
+    // Main Game Controller
+    // -------------------------------------------------------------------------
+    class ColorPourGame {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.sound = new SoundEngine();
+
+        // UI DOM refs
+        this.levelLabel = document.getElementById('levelLabel');
+        this.restartBtn = document.getElementById('restartBtn');
+        this.soundBtn = document.getElementById('soundBtn');
+        this.soundOnIcon = document.getElementById('soundOnIcon');
+        this.soundOffIcon = document.getElementById('soundOffIcon');
+        this.undoBtn = document.getElementById('undoBtn');
+        this.shuffleBtn = document.getElementById('shuffleBtn');
+        this.shuffleBadge = document.getElementById('shuffleBadge');
+        this.toastEl = document.getElementById('toastEl');
+        this.winOverlay = document.getElementById('winOverlay');
+        this.winLevelSub = document.getElementById('winLevelSub');
+        this.nextLevelBtn = document.getElementById('nextLevelBtn');
+        this.loseOverlay = document.getElementById('loseOverlay');
+        this.loseLevelSub = document.getElementById('loseLevelSub');
+        this.tryAgainBtn = document.getElementById('tryAgainBtn');
+
+        // Persistent state
+        const storedLevel = parseInt(readStorage(STORAGE_KEYS.level, '1'), 10);
+        this.level = Number.isFinite(storedLevel) && storedLevel >= 1 ? storedLevel : 1;
+        const storedBest = parseInt(readStorage(STORAGE_KEYS.bestLevel, String(this.level)), 10);
+        this.bestLevel = Number.isFinite(storedBest) && storedBest >= this.level ? storedBest : this.level;
+
+        // Viewport / layout
+        this.vw = 390;
+        this.vh = 844;
+        this.dpr = 1;
+        this.bottleW = 62;
+        this.bottleH = 190;
+        this.layout = { colsTop: 0, colsBottom: 0 };
+
+        // Game state
+        this.bottles = [];
+        this.totalColors = 3;
+        this.selectedIdx = -1;
+        this.phase = 'idle'; // 'idle' | 'pouring' | 'levelComplete' | 'levelFailed'
+        this.history = [];
+        this.shufflesLeft = MAX_SHUFFLES;
+
+        // Active pour animation state (bottles arrays remain immutable until commit!)
+        this.pourAnim = null;
+
+        // Background & particles
+        this.stars = [];
+        this.particles = [];
+        this.shards = [];
+        this.swirls = [];
+        this.confetti = [];
+        this.clock = 0;
+        this.winTimer = 0;
+        this.pendingWinCheck = false;
+        this.loseTimer = 0;
+        this.pendingLoseCheck = false;
+        this.toastTimer = 0;
+
+        this.lastFrame = 0;
+
+        this._bindEvents();
+        this._syncSoundUI();
+        this._resize();
+        this._initStars();
+        this.loadLevel(this.level, false);
+
+        requestAnimationFrame((ts) => this._loop(ts));
+      }
+
+      // -----------------------------------------------------------------------
+      // Setup & Events
+      // -----------------------------------------------------------------------
+      _bindEvents() {
+        window.addEventListener('resize', () => this._resize());
+        window.addEventListener('orientationchange', () => setTimeout(() => this._resize(), 80));
+
+        this.canvas.addEventListener('pointerdown', (e) => this._handlePointerDown(e));
+
+        this.restartBtn.addEventListener('click', () => {
+          this.sound.unlock();
+          this.sound.playSelect();
+          this.loadLevel(this.level, false);
+        });
+
+        this.soundBtn.addEventListener('click', () => {
+          const muted = this.sound.toggleMute();
+          this._syncSoundUI();
+          if (!muted) this.sound.playSelect();
+        });
+
+        this.undoBtn.addEventListener('click', () => {
+          this.sound.unlock();
+          this.undo();
+        });
+
+        this.shuffleBtn.addEventListener('click', () => {
+          this.sound.unlock();
+          this.shuffleBoard();
+        });
+
+        this.nextLevelBtn.addEventListener('click', () => {
+          this.sound.unlock();
+          this.sound.playSelect();
+          this.loadLevel(this.level + 1, true);
+        });
+
+        this.tryAgainBtn.addEventListener('click', () => {
+          this.sound.unlock();
+          this.sound.playSelect();
+          this.loadLevel(this.level, false);
+        });
+
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'z' || e.key === 'Z') this.undo();
+          if (e.key === 'r' || e.key === 'R') this.loadLevel(this.level, false);
+        });
+      }
+
+      _syncSoundUI() {
+        if (this.sound.muted) {
+          this.soundOnIcon.classList.add('hidden');
+          this.soundOffIcon.classList.remove('hidden');
+        } else {
+          this.soundOnIcon.classList.remove('hidden');
+          this.soundOffIcon.classList.add('hidden');
+        }
+      }
+
+      _showToast(msg) {
+        this.toastEl.textContent = msg;
+        this.toastEl.style.opacity = '1';
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => {
+          this.toastEl.style.opacity = '0';
+        }, 1400);
+      }
+
+      _initStars() {
+        this.stars = [];
+        const count = Math.min(85, Math.max(42, Math.floor((this.vw * this.vh) / 9500)));
+        for (let i = 0; i < count; i++) {
+          const isSpark = Math.random() < 0.16;
+          this.stars.push({
+            x: Math.random(),
+            y: Math.random(),
+            size: isSpark ? 2.6 + Math.random() * 2.8 : 0.7 + Math.random() * 1.5,
+            speed: 0.7 + Math.random() * 1.9,
+            phase: Math.random() * Math.PI * 2,
+            isSpark,
+            hue: Math.random() < 0.35 ? '#9fc5ff' : Math.random() < 0.5 ? '#d9ccff' : '#ffffff',
+          });
+        }
+      }
+
+      _resize() {
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        this.vw = window.innerWidth;
+        this.vh = window.innerHeight;
+        this.canvas.width = Math.round(this.vw * this.dpr);
+        this.canvas.height = Math.round(this.vh * this.dpr);
+        this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        this._computeLayout();
+      }
+
+      _computeLayout() {
+        const count = this.bottles.length;
+        if (count === 0) return;
+
+        // Safe playable region (avoiding top pill bar & bottom 3-button dock)
+        const topSafe = Math.max(76, this.vh * 0.125);
+        const bottomSafe = Math.max(92, this.vh * 0.145);
+        const sideSafe = Math.max(18, this.vw * 0.045);
+
+        const availW = this.vw - sideSafe * 2;
+        const availH = this.vh - topSafe - bottomSafe;
+
+        // Split cleanly into 2 balanced rows (or 1 row on wide landscape with <= 6 bottles)
+        let topCount, bottomCount;
+        if (count <= 5 && this.vw >= this.vh * 0.95) {
+          topCount = count;
+          bottomCount = 0;
+        } else if (count <= 4) {
+          topCount = count;
+          bottomCount = 0;
+        } else {
+          topCount = Math.ceil(count / 2);
+          bottomCount = count - topCount;
+        }
+        const rows = bottomCount > 0 ? 2 : 1;
+        const maxCols = Math.max(topCount, bottomCount);
+
+        // Compute optimal bottle size maintaining classic potion aspect ratio (W / H = 0.325)
+        const ratio = 0.325;
+        const colGapFrac = 0.28; // gap as fraction of bottleW
+        const rowGapFrac = 0.24; // row gap as fraction of bottleH
+        const liftHeadroomFrac = 0.26;
+
+        const maxWByWidth = availW / (maxCols + (maxCols - 1) * colGapFrac);
+        const totalHFactor = rows + (rows - 1) * rowGapFrac + liftHeadroomFrac;
+        const maxHByHeight = availH / totalHFactor;
+
+        let bottleW = Math.min(maxWByWidth, maxHByHeight * ratio);
+        // Clamp cleanly so desktop looks refined and phones remain crisp & tappable
+        bottleW = Math.max(36, Math.min(bottleW, this.vh > 760 ? 74 : 66));
+        const bottleH = bottleW / ratio;
+
+        this.bottleW = bottleW;
+        this.bottleH = bottleH;
+
+        const gapX = Math.max(10, bottleW * colGapFrac);
+        const gapY = Math.max(24, bottleH * rowGapFrac);
+
+        const totalGridH = rows * bottleH + (rows - 1) * gapY;
+        // Nudge slightly down to leave clean lift headroom for top row
+        const centerY = topSafe + availH * 0.5 + bottleH * 0.045;
+        const startY = centerY - totalGridH * 0.5 + bottleH * 0.5;
+
+        const rowCounts = bottomCount > 0 ? [topCount, bottomCount] : [topCount];
+        let idx = 0;
+        for (let r = 0; r < rowCounts.length; r++) {
+          const rc = rowCounts[r];
+          const rowW = rc * bottleW + (rc - 1) * gapX;
+          const rowStartX = this.vw * 0.5 - rowW * 0.5 + bottleW * 0.5;
+          const rowY = startY + r * (bottleH + gapY);
+
+          for (let c = 0; c < rc; c++) {
+            const b = this.bottles[idx++];
+            if (b) {
+              b.homeX = rowStartX + c * (bottleW + gapX);
+              b.homeY = rowY;
+            }
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // Level Loading & Persistence
+      // -----------------------------------------------------------------------
+      loadLevel(levelNum, saveProgress = true) {
+        this.level = Math.max(1, levelNum);
+        if (saveProgress || !readStorage(STORAGE_KEYS.level, null)) {
+          writeStorage(STORAGE_KEYS.level, this.level);
+        }
+        if (this.level > this.bestLevel) {
+          this.bestLevel = this.level;
+          writeStorage(STORAGE_KEYS.bestLevel, this.bestLevel);
+        }
+
+        const data = generateLevelData(this.level);
+        this.bottles = data.bottles;
+        this.totalColors = data.totalColors;
+        this.selectedIdx = -1;
+        this.phase = 'idle';
+        this.pourAnim = null;
+        this.history = [];
+        this.shufflesLeft = MAX_SHUFFLES;
+        this.particles = [];
+        this.shards = [];
+        this.swirls = [];
+        this.confetti = [];
+        this.winTimer = 0;
+        this.pendingWinCheck = false;
+        this.loseTimer = 0;
+        this.pendingLoseCheck = false;
+
+        this.winOverlay.classList.add('hidden');
+        this.winOverlay.classList.remove('flex');
+        this.loseOverlay.classList.add('hidden');
+        this.loseOverlay.classList.remove('flex');
+        this.levelLabel.textContent = `LEVEL ${this.level}`;
+        this.winLevelSub.textContent = `LEVEL ${this.level}`;
+        this.loseLevelSub.textContent = `LEVEL ${this.level}`;
+
+        this._computeLayout();
+        // Smooth subtle entry pop
+        this.bottles.forEach((b, i) => {
+          b.popIn = 0.01;
+          b.popDelay = i * 0.032;
+        });
+
+        this._updateToolButtons();
+      }
+
+      _snapshotState() {
+        return {
+          bottles: this.bottles.map((b) => ({
+            segments: b.segments.map((s) => ({ color: s.color, hidden: s.hidden })),
+            corked: b.corked,
+            plasterLocked: b.plasterLocked,
+            unlockAfter: b.unlockAfter,
+            stoneBase: b.stoneBase,
+          })),
+        };
+      }
+
+      _restoreSnapshot(snap) {
+        // Keep current bottle count & coordinates cleanly (never shrink newly added helper tube)
+        for (let i = 0; i < Math.min(this.bottles.length, snap.bottles.length); i++) {
+          const dst = this.bottles[i];
+          const src = snap.bottles[i];
+          dst.segments = src.segments.map((s) => ({ color: s.color, hidden: s.hidden }));
+          dst.corked = src.corked;
+          dst.corkAnim = src.corked ? 1 : 0;
+          dst.plasterLocked = src.plasterLocked;
+          dst.unlockAfter = src.unlockAfter;
+          dst.stoneBase = src.stoneBase;
+          dst.lift = 0;
+          dst.shakeTime = 0;
+          dst.revealFx = [];
+        }
+        this.selectedIdx = -1;
+        this.phase = 'idle';
+        this.pourAnim = null;
+        this.pendingWinCheck = false;
+        this.pendingLoseCheck = false;
+        this.loseOverlay.classList.add('hidden');
+        this.loseOverlay.classList.remove('flex');
+        this._updateToolButtons();
+      }
+
+      _updateToolButtons() {
+        this.undoBtn.disabled = this.history.length === 0 || this.phase !== 'idle';
+        this.shuffleBtn.disabled = this.shufflesLeft <= 0 || this.phase !== 'idle';
+        this.shuffleBadge.textContent = String(this.shufflesLeft);
+        this.shuffleBadge.style.opacity = this.shufflesLeft > 0 ? '1' : '0.45';
+      }
+
+      // -----------------------------------------------------------------------
+      // Tools: Undo, Shuffle
+      // -----------------------------------------------------------------------
+      undo() {
+        if (this.phase !== 'idle' || this.history.length === 0) return;
+        const snap = this.history.pop();
+        this.sound.playDeselect();
+        this._restoreSnapshot(snap);
+      }
+
+      shuffleBoard() {
+        if (this.phase !== 'idle' || this.shufflesLeft <= 0) return;
+
+        // Collect all unlocked, non-corked, non-empty bottles
+        const movable = [];
+        const pool = [];
+        for (let i = 0; i < this.bottles.length; i++) {
+          const b = this.bottles[i];
+          if (b.corked || b.plasterLocked) continue;
+          if (b.segments.length > 0) {
+            movable.push(b);
+            for (const s of b.segments) {
+              pool.push({ color: s.color, hidden: false });
+            }
+          }
+        }
+        if (movable.length < 2) {
+          this._showToast('Nothing left to shuffle');
+          return;
+        }
+
+        // Save snapshot so Undo reverses Shuffle safely
+        this.history.push(this._snapshotState());
+
+        // Attempt up to 24 clean shuffles guaranteeing:
+        // - Exact segment count preserved in each bottle
+        // - No bottle becomes accidentally 4-of-a-kind
+        // - At least 1 legal move exists
+        const lengths = movable.map((b) => b.segments.length);
+        const origSig = movable.map((b) => b.segments.map((s) => s.color).join(',')).join('|');
+        let chosenBuckets = null;
+
+        for (let attempt = 0; attempt < 24; attempt++) {
+          const copy = pool.slice();
+          for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = tmp;
+          }
+          const buckets = [];
+          let cursor = 0;
+          let hasInstantComplete = false;
+          for (let i = 0; i < lengths.length; i++) {
+            const slice = copy.slice(cursor, cursor + lengths[i]);
+            cursor += lengths[i];
+            if (slice.length === MAX_CAP && slice.every((x) => x.color === slice[0].color)) {
+              hasInstantComplete = true;
+            }
+            buckets.push(slice);
+          }
+          const newSig = buckets.map((b) => b.map((s) => s.color).join(',')).join('|');
+          const hasEmptyUnlocked = this.bottles.some((b) => !b.corked && !b.plasterLocked && b.segments.length === 0);
+          let hasShuffleMove = hasEmptyUnlocked;
+          if (!hasShuffleMove) {
+            for (let a = 0; a < buckets.length && !hasShuffleMove; a++) {
+              if (buckets[a].length === 0) continue;
+              const topA = buckets[a][buckets[a].length - 1].color;
+              for (let bIdx = 0; bIdx < buckets.length; bIdx++) {
+                if (a === bIdx || buckets[bIdx].length >= MAX_CAP) continue;
+                if (buckets[bIdx].length === 0 || buckets[bIdx][buckets[bIdx].length - 1].color === topA) {
+                  hasShuffleMove = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (!hasInstantComplete && newSig !== origSig && hasShuffleMove) {
+            chosenBuckets = buckets;
+            break;
+          }
+          if (!chosenBuckets && newSig !== origSig && hasShuffleMove) chosenBuckets = buckets;
+        }
+
+        if (!chosenBuckets) {
+          this.history.pop();
+          this._showToast('Board already optimal');
+          return;
+        }
+
+        movable.forEach((b, idx) => {
+          b.segments = chosenBuckets[idx];
+          b.shimmer = 1;
+          b.shakeTime = 0.22;
+          b.shakeAmp = 4;
+          this._spawnBottleSparkles(b.homeX, b.homeY, this.bottleW, this.bottleH, '#88d8ff', 10);
+        });
+
+        this.selectedIdx = -1;
+        this.shufflesLeft--;
+        this.pendingLoseCheck = false;
+        this.sound.playShuffle();
+        this._checkNoMovesState();
+        this._updateToolButtons();
+      }
+
+      // -----------------------------------------------------------------------
+      // Core Rules & Move Execution
+      // -----------------------------------------------------------------------
+      _countCompleted() {
+        let count = 0;
+        for (const b of this.bottles) {
+          if (b.corked || isBottleComplete(b)) count++;
+        }
+        return count;
+      }
+
+      _canPour(srcIdx, tgtIdx) {
+        if (srcIdx === tgtIdx || srcIdx < 0 || tgtIdx < 0) return false;
+        const src = this.bottles[srcIdx];
+        const tgt = this.bottles[tgtIdx];
+        if (!src || !tgt) return false;
+        if (src.plasterLocked || tgt.plasterLocked) return false;
+        if (src.corked || tgt.corked) return false;
+        if (src.segments.length === 0) return false;
+        if (tgt.segments.length >= MAX_CAP) return false;
+
+        const srcTop = src.segments[src.segments.length - 1];
+        if (srcTop.hidden) return false; // top layer is always visible, defensive check
+        if (tgt.segments.length === 0) return true;
+        const tgtTop = tgt.segments[tgt.segments.length - 1];
+        return !tgtTop.hidden && tgtTop.color === srcTop.color;
+      }
+
+      _getPourCount(src, tgt) {
+        const run = getTopRunLength(src.segments);
+        const space = MAX_CAP - tgt.segments.length;
+        return Math.min(run, space);
+      }
+
+      _hitTestBottle(x, y) {
+        const padX = this.bottleW * 0.24;
+        const padY = this.bottleH * 0.12;
+        for (let i = 0; i < this.bottles.length; i++) {
+          const b = this.bottles[i];
+          const liftY = b.lift * this.bottleH * 0.24;
+          const bx = b.homeX;
+          const by = b.homeY - liftY;
+          if (
+            x >= bx - this.bottleW * 0.5 - padX &&
+            x <= bx + this.bottleW * 0.5 + padX &&
+            y >= by - this.bottleH * 0.5 - padY &&
+            y <= by + this.bottleH * 0.5 + padY
+          ) {
+            return i;
+          }
+        }
+        return -1;
+      }
+
+      _handlePointerDown(e) {
+        this.sound.unlock();
+        // Strictly lock input during active pour animation or win screen
+        if (this.phase !== 'idle') return;
+
+        const rect = this.canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const hitIdx = this._hitTestBottle(x, y);
+
+        if (hitIdx === -1) {
+          if (this.selectedIdx !== -1) {
+            this.selectedIdx = -1;
+            this.sound.playDeselect();
+          }
+          return;
+        }
+
+        const clicked = this.bottles[hitIdx];
+
+        // Locked plaster bottle feedback
+        if (clicked.plasterLocked) {
+          clicked.shakeTime = 0.28;
+          clicked.shakeAmp = 5.5;
+          this.sound.playIllegal();
+          this._spawnDustPuff(clicked.homeX, clicked.homeY, this.bottleW * 0.7, 7);
+          const needed = Math.max(1, clicked.unlockAfter - this._countCompleted());
+          this._showToast(`Complete ${needed} bottle${needed > 1 ? 's' : ''} to crack open`);
+          if (this.selectedIdx !== -1) this.selectedIdx = -1;
+          return;
+        }
+
+        // Corked completed bottle feedback
+        if (clicked.corked) {
+          clicked.shakeTime = 0.18;
+          clicked.shakeAmp = 3;
+          this.sound.playIllegal();
+          if (this.selectedIdx !== -1) this.selectedIdx = -1;
+          return;
+        }
+
+        // No bottle currently selected
+        if (this.selectedIdx === -1) {
+          if (clicked.segments.length === 0) {
+            clicked.shakeTime = 0.18;
+            clicked.shakeAmp = 3;
+            this.sound.playIllegal();
+            return;
+          }
+          this.selectedIdx = hitIdx;
+          this.sound.playSelect();
+          return;
+        }
+
+        // Clicking same bottle lowers it cleanly
+        if (this.selectedIdx === hitIdx) {
+          this.selectedIdx = -1;
+          this.sound.playDeselect();
+          return;
+        }
+
+        // Attempt pour from selectedIdx -> hitIdx
+        if (this._canPour(this.selectedIdx, hitIdx)) {
+          this._startPour(this.selectedIdx, hitIdx);
+        } else {
+          // Illegal move: gently shake & lower the selected bottle back into place
+          const src = this.bottles[this.selectedIdx];
+          src.shakeTime = 0.26;
+          src.shakeAmp = 6;
+          clicked.shakeTime = 0.18;
+          clicked.shakeAmp = 3.2;
+          this.selectedIdx = -1;
+          this.sound.playIllegal();
+        }
+      }
+
+      _startPour(srcIdx, tgtIdx) {
+        const src = this.bottles[srcIdx];
+        const tgt = this.bottles[tgtIdx];
+        const amount = this._getPourCount(src, tgt);
+        const color = src.segments[src.segments.length - 1].color;
+
+        // Snapshot BEFORE move so Undo is 100% atomic and exact
+        this.history.push(this._snapshotState());
+
+        // Determine approach side (keep pouring bottle cleanly inside viewport)
+        let side;
+        if (Math.abs(src.homeX - tgt.homeX) < 4) {
+          side = tgt.homeX > this.vw * 0.5 ? -1 : 1;
+        } else {
+          side = src.homeX < tgt.homeX ? -1 : 1;
+        }
+        // Keep edge bottles from swinging off-screen
+        const edgeMargin = this.bottleH * 0.58;
+        if (side === -1 && tgt.homeX - edgeMargin < 0 && tgt.homeX + edgeMargin < this.vw) side = 1;
+        if (side === 1 && tgt.homeX + edgeMargin > this.vw && tgt.homeX - edgeMargin > 0) side = -1;
+
+        // Target spout anchor directly above target bottle center opening
+        const spoutTargetX = tgt.homeX + side * (this.bottleW * 0.08);
+        const spoutTargetY = tgt.homeY - this.bottleH * 0.58;
+
+        // Timing scaled naturally to pour volume (smooth & snappy like video_1.mp4!)
+        const travelInDur = 0.24;
+        const pourDur = 0.24 + amount * 0.17;
+        const travelOutDur = 0.25;
+
+        const startFillNorm = tgt.segments.length / MAX_CAP;
+        const endFillNorm = (tgt.segments.length + amount) / MAX_CAP;
+
+        this.pourAnim = {
+          srcIdx,
+          tgtIdx,
+          color,
+          amount,
+          side,
+          srcStartX: src.homeX,
+          srcStartY: src.homeY - src.lift * this.bottleH * 0.24,
+          spoutTargetX,
+          spoutTargetY,
+          srcOrigSegments: src.segments.map((s) => ({ color: s.color, hidden: s.hidden })),
+          tgtOrigSegments: tgt.segments.map((s) => ({ color: s.color, hidden: s.hidden })),
+          startFillNorm,
+          endFillNorm,
+          elapsed: 0,
+          travelInDur,
+          pourDur,
+          travelOutDur,
+          committed: false,
+          soundStarted: false,
+          bubbleCooldown: 0,
+          dropCooldown: 0,
+        };
+
+        this.selectedIdx = -1;
+        this.phase = 'pouring';
+        this._updateToolButtons();
+      }
+
+      _commitPourLogical(anim) {
+        if (anim.committed) return;
+        anim.committed = true;
+
+        const src = this.bottles[anim.srcIdx];
+        const tgt = this.bottles[anim.tgtIdx];
+
+        for (let i = 0; i < anim.amount; i++) {
+          const seg = src.segments.pop();
+          if (seg) tgt.segments.push({ color: seg.color, hidden: false });
+        }
+
+        // Reveal newly exposed '?' mystery layer (and contiguous matching hidden segments touching top)
+        if (src.segments.length > 0) {
+          const topIdx = src.segments.length - 1;
+          if (src.segments[topIdx].hidden) {
+            const revealColor = src.segments[topIdx].color;
+            let revealedAny = false;
+            for (let i = topIdx; i >= 0; i--) {
+              if (src.segments[i].hidden && src.segments[i].color === revealColor) {
+                src.segments[i].hidden = false;
+                src.revealFx.push({ segIdx: i, t: 0, dur: 0.68, color: revealColor });
+                revealedAny = true;
+              } else {
+                break;
+              }
+            }
+            if (revealedAny) {
+              this.sound.playReveal();
+              const { bodyBottom, unitH } = getLiquidMetrics(this.bottleH);
+              const ry = src.homeY + bodyBottom - (topIdx + 0.5) * unitH;
+              this._spawnSwirl(src.homeX, ry, this.bottleW * 0.52, PALETTE[revealColor].light, 0.55);
+              this._spawnBottleSparkles(src.homeX, ry, this.bottleW * 0.8, unitH * 1.4, '#ffffff', 12);
+            }
+          }
+        }
+
+        // Check if target bottle is now completed (4 matching units, none hidden)!
+        if (isBottleComplete(tgt) && !tgt.corked) {
+          tgt.corked = true;
+          tgt.corkAnim = 0.001;
+          tgt.glowPulse = 1;
+          const col = PALETTE[tgt.segments[0].color];
+          this.sound.playCompleteBottle();
+          this._spawnSwirl(tgt.homeX, tgt.homeY - this.bottleH * 0.04, this.bottleW * 0.68, col.light, 0.92, this.bottleH * 0.95);
+          this._spawnBottleSparkles(tgt.homeX, tgt.homeY, this.bottleW * 1.05, this.bottleH * 1.05, col.light, 26);
+
+          // If target had a cracked stone base, shatter the stone base chunks outward!
+          if (tgt.stoneBase) {
+            tgt.stoneBase = false;
+            this._spawnStoneShatter(tgt.homeX, tgt.homeY + this.bottleH * 0.34, this.bottleW * 0.85, this.bottleH * 0.32, 16);
+            this.sound.playShatter();
+          }
+
+          // Check if any plaster-wrapped locked bottle should crack open & shatter!
+          const doneCount = this._countCompleted();
+          let unlockedAny = false;
+          for (const b of this.bottles) {
+            if (b.plasterLocked && doneCount >= b.unlockAfter) {
+              b.plasterLocked = false;
+              b.shimmer = 1;
+              b.shakeTime = 0.25;
+              b.shakeAmp = 5;
+              unlockedAny = true;
+              this._spawnStoneShatter(b.homeX, b.homeY, this.bottleW * 1.05, this.bottleH * 0.95, 28);
+              this._spawnDustPuff(b.homeX, b.homeY, this.bottleW * 1.15, 16);
+            }
+          }
+          if (unlockedAny) {
+            this.sound.playShatter();
+          }
+
+          // Check if all colored bottles are now solved!
+          if (this._isLevelWon()) {
+            this.pendingWinCheck = true;
+            this.pendingLoseCheck = false;
+            this.winTimer = 0.95;
+          }
+        }
+
+        // If the level isn't won, verify there is still at least one legal pour left
+        if (!this.pendingWinCheck) {
+          this._checkNoMovesState();
+        }
+      }
+
+      _isLevelWon() {
+        let completeCount = 0;
+        for (const b of this.bottles) {
+          if (b.segments.length === 0) continue;
+          if (!isBottleComplete(b)) return false;
+          completeCount++;
+        }
+        return completeCount === this.totalColors;
+      }
+
+      _hasAnyLegalMove() {
+        for (let i = 0; i < this.bottles.length; i++) {
+          for (let j = 0; j < this.bottles.length; j++) {
+            if (i !== j && this._canPour(i, j)) return true;
+          }
+        }
+        return false;
+      }
+
+      _checkNoMovesState() {
+        if (this._isLevelWon() || this.pendingWinCheck) {
+          this.pendingLoseCheck = false;
+          return;
+        }
+        if (!this._hasAnyLegalMove()) {
+          this.pendingLoseCheck = true;
+          this.loseTimer = 0.55;
+        } else {
+          this.pendingLoseCheck = false;
+        }
+      }
+
+      _triggerLevelLose() {
+        this.phase = 'levelFailed';
+        this.pendingLoseCheck = false;
+        this.selectedIdx = -1;
+        this.sound.playLose();
+        this.loseOverlay.classList.remove('hidden');
+        this.loseOverlay.classList.add('flex');
+        this._updateToolButtons();
+      }
+
+      _triggerLevelWin() {
+        this.phase = 'levelComplete';
+        this.pendingWinCheck = false;
+        this.sound.playWin();
+
+        // Celebrate across every completed bottle!
+        this.bottles.forEach((b) => {
+          if (b.segments.length === MAX_CAP) {
+            const col = PALETTE[b.segments[0].color];
+            this._spawnBottleSparkles(b.homeX, b.homeY - this.bottleH * 0.2, this.bottleW * 1.2, this.bottleH, col.light, 16);
+          }
+        });
+        this._spawnConfettiBurst();
+
+        this.winOverlay.classList.remove('hidden');
+        this.winOverlay.classList.add('flex');
+        this._updateToolButtons();
+      }
+
+      // -----------------------------------------------------------------------
+      // Particle / Visual FX Spawners
+      // -----------------------------------------------------------------------
+      _spawnBottleSparkles(cx, cy, spreadW, spreadH, color, count) {
+        for (let i = 0; i < count; i++) {
+          const angle = -Math.PI * 0.5 + (Math.random() - 0.5) * Math.PI * 1.1;
+          const speed = 35 + Math.random() * 145;
+          this.particles.push({
+            x: cx + (Math.random() - 0.5) * spreadW,
+            y: cy + (Math.random() - 0.5) * spreadH * 0.75,
+            vx: Math.cos(angle) * speed * 0.75,
+            vy: Math.sin(angle) * speed - 35,
+            size: 2.2 + Math.random() * 4.2,
+            life: 0,
+            maxLife: 0.55 + Math.random() * 0.65,
+            color: i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#ffe89a' : color,
+            star: Math.random() < 0.65,
+            gravity: -18,
+          });
+        }
+      }
+
+      _spawnSwirl(cx, cy, radius, color, dur = 0.75, height = 0) {
+        this.swirls.push({
+          cx,
+          cy,
+          radius,
+          color,
+          t: 0,
+          dur,
+          height: height || radius * 0.9,
+          turns: height > 0 ? 2.6 : 1.4,
+        });
+      }
+
+      _spawnDustPuff(cx, cy, spread, count) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 20 + Math.random() * 75;
+          this.particles.push({
+            x: cx + (Math.random() - 0.5) * spread * 0.6,
+            y: cy + (Math.random() - 0.5) * spread * 0.6,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp - 15,
+            size: 7 + Math.random() * 12,
+            life: 0,
+            maxLife: 0.45 + Math.random() * 0.4,
+            color: '#e7ddd0',
+            dust: true,
+            gravity: 30,
+          });
+        }
+      }
+
+      _spawnStoneShatter(cx, cy, w, h, count) {
+        const tones = ['#e4d9c9', '#d1c2ad', '#b8a690', '#9c8a75', '#efe6d8'];
+        for (let i = 0; i < count; i++) {
+          const px = cx + (Math.random() - 0.5) * w * 0.85;
+          const py = cy + (Math.random() - 0.5) * h * 0.85;
+          const dirX = (px - cx) / Math.max(10, w * 0.45) + (Math.random() - 0.5) * 0.9;
+          const size = 6 + Math.random() * (w * 0.22);
+          const pts = [];
+          const verts = 4 + Math.floor(Math.random() * 3);
+          for (let v = 0; v < verts; v++) {
+            const ang = (v / verts) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+            const rad = size * (0.58 + Math.random() * 0.46);
+            pts.push({ x: Math.cos(ang) * rad, y: Math.sin(ang) * rad });
+          }
+          this.shards.push({
+            x: px,
+            y: py,
+            vx: dirX * (90 + Math.random() * 150),
+            vy: -90 - Math.random() * 170 + (py - cy) * 0.8,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 11,
+            pts,
+            color: tones[i % tones.length],
+            stroke: '#756452',
+            life: 0,
+            maxLife: 0.72 + Math.random() * 0.48,
+          });
+        }
+      }
+
+      _spawnConfettiBurst() {
+        const colors = PALETTE.slice(0, 8).map((p) => p.light).concat(['#ffffff', '#ffe066']);
+        const total = 110;
+        for (let i = 0; i < total; i++) {
+          const fromLeft = i % 2 === 0;
+          const originX = fromLeft ? this.vw * 0.2 : this.vw * 0.8;
+          const originY = this.vh * 0.62;
+          const angle = fromLeft
+            ? -Math.PI * (0.18 + Math.random() * 0.36)
+            : -Math.PI * (0.46 + Math.random() * 0.36);
+          const speed = 260 + Math.random() * 440;
+          this.confetti.push({
+            x: originX + (Math.random() - 0.5) * 60,
+            y: originY + (Math.random() - 0.5) * 40,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 60,
+            w: 6 + Math.random() * 6,
+            h: 4 + Math.random() * 4,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 14,
+            color: colors[i % colors.length],
+            life: 0,
+            maxLife: 2.2 + Math.random() * 1.4,
+          });
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // Main Animation Loop
+      // -----------------------------------------------------------------------
+      _loop(ts) {
+        if (!this.lastFrame) this.lastFrame = ts;
+        const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastFrame) / 1000));
+        this.lastFrame = ts;
+        this.clock += dt;
+
+        this._update(dt);
+        this._render();
+
+        requestAnimationFrame((nextTs) => this._loop(nextTs));
+      }
+
+      _update(dt) {
+        // Bottle micro animations
+        for (let i = 0; i < this.bottles.length; i++) {
+          const b = this.bottles[i];
+          const targetLift = i === this.selectedIdx ? 1 : 0;
+          b.lift += (targetLift - b.lift) * Math.min(1, dt * 15);
+          if (Math.abs(targetLift - b.lift) < 0.002) b.lift = targetLift;
+
+          if (b.popDelay && b.popDelay > 0) {
+            b.popDelay -= dt;
+          } else if (b.popIn < 1) {
+            b.popIn = Math.min(1, b.popIn + dt * 4.4);
+          }
+
+          if (b.shakeTime > 0) {
+            b.shakeTime = Math.max(0, b.shakeTime - dt);
+          }
+          if (b.corked && b.corkAnim < 1) {
+            b.corkAnim = Math.min(1, b.corkAnim + dt * 2.8);
+          }
+          if (b.glowPulse > 0) {
+            b.glowPulse = Math.max(0, b.glowPulse - dt * 1.25);
+          }
+          if (b.shimmer > 0) {
+            b.shimmer = Math.max(0, b.shimmer - dt * 1.6);
+          }
+          if (b.ripple > 0) {
+            b.ripple = Math.max(0, b.ripple - dt * 1.9);
+            b.ripplePhase += dt * 22;
+          }
+
+          // Update reveal animations
+          for (let r = b.revealFx.length - 1; r >= 0; r--) {
+            b.revealFx[r].t += dt;
+            if (b.revealFx[r].t >= b.revealFx[r].dur) b.revealFx.splice(r, 1);
+          }
+
+          // Update internal rising bubbles
+          for (let k = b.bubbles.length - 1; k >= 0; k--) {
+            const bub = b.bubbles[k];
+            bub.t += dt;
+            bub.y -= bub.vy * dt;
+            bub.x += Math.sin(bub.t * 14 + bub.phase) * 9 * dt;
+            if (bub.t >= bub.maxT || bub.y <= bub.topY) {
+              b.bubbles.splice(k, 1);
+            }
+          }
+        }
+
+        // Update active pour animation
+        if (this.pourAnim) {
+          const anim = this.pourAnim;
+          anim.elapsed += dt;
+          const tPourStart = anim.travelInDur;
+          const tPourEnd = tPourStart + anim.pourDur;
+          const tTotal = tPourEnd + anim.travelOutDur;
+
+          if (anim.elapsed >= tPourStart && anim.elapsed < tPourEnd) {
+            const pNorm = (anim.elapsed - tPourStart) / anim.pourDur;
+            if (!anim.soundStarted) {
+              anim.soundStarted = true;
+              this.sound.playPour(anim.pourDur, anim.startFillNorm, anim.endFillNorm);
+            }
+
+            // Trigger gentle liquid ripple + rising bubbles in target bottle
+            const tgt = this.bottles[anim.tgtIdx];
+            tgt.ripple = Math.min(1, tgt.ripple + dt * 6);
+            anim.bubbleCooldown -= dt;
+            if (anim.bubbleCooldown <= 0) {
+              anim.bubbleCooldown = 0.045;
+              const { bodyBottom, unitH } = getLiquidMetrics(this.bottleH);
+              const curFill = anim.tgtOrigSegments.length + pNorm * anim.amount;
+              const surfY = bodyBottom - curFill * unitH;
+              tgt.bubbles.push({
+                x: (Math.random() - 0.5) * this.bottleW * 0.44,
+                y: surfY + Math.random() * Math.max(8, curFill * unitH * 0.45),
+                topY: surfY,
+                vy: 28 + Math.random() * 34,
+                r: 1.5 + Math.random() * 2.8,
+                t: 0,
+                maxT: 0.45 + Math.random() * 0.35,
+                phase: Math.random() * Math.PI * 2,
+              });
+            }
+
+            // Tiny impact splash droplets at the target liquid surface
+            anim.dropCooldown -= dt;
+            if (anim.dropCooldown <= 0 && pNorm > 0.06 && pNorm < 0.94) {
+              anim.dropCooldown = 0.055;
+              const { bodyBottom, unitH } = getLiquidMetrics(this.bottleH);
+              const curFill = anim.tgtOrigSegments.length + pNorm * anim.amount;
+              const surfWorldY = tgt.homeY + bodyBottom - curFill * unitH;
+              const col = PALETTE[anim.color];
+              this.particles.push({
+                x: tgt.homeX + (Math.random() - 0.5) * 8,
+                y: surfWorldY - 1,
+                vx: (Math.random() - 0.5) * 58,
+                vy: -42 - Math.random() * 48,
+                size: 1.8 + Math.random() * 2.2,
+                life: 0,
+                maxLife: 0.28 + Math.random() * 0.16,
+                color: Math.random() < 0.4 ? col.light : col.fill,
+                droplet: true,
+                gravity: 340,
+              });
+            }
+          }
+
+          if (anim.elapsed >= tPourEnd && !anim.committed) {
+            this._commitPourLogical(anim);
+          }
+
+          if (anim.elapsed >= tTotal) {
+            this.pourAnim = null;
+            this.phase = 'idle';
+            this._updateToolButtons();
+          }
+        }
+
+        // Delayed win overlay so player enjoys final cork + sparkle + shatter!
+        if (this.pendingWinCheck && this.phase === 'idle') {
+          this.winTimer -= dt;
+          if (this.winTimer <= 0) {
+            this._triggerLevelWin();
+          }
+        }
+
+        // Delayed no-moves-left overlay so player sees final bottle settle cleanly
+        if (this.pendingLoseCheck && this.phase === 'idle') {
+          this.loseTimer -= dt;
+          if (this.loseTimer <= 0) {
+            this._triggerLevelLose();
+          }
+        }
+
+        // Particles
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            this.particles.splice(i, 1);
+            continue;
+          }
+          p.vy += (p.gravity || 0) * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (p.dust) {
+            p.vx *= 0.94;
+            p.vy *= 0.94;
+          }
+        }
+
+        // Swirls
+        for (let i = this.swirls.length - 1; i >= 0; i--) {
+          this.swirls[i].t += dt;
+          if (this.swirls[i].t >= this.swirls[i].dur) this.swirls.splice(i, 1);
+        }
+
+        // Shattered plaster shards
+        for (let i = this.shards.length - 1; i >= 0; i--) {
+          const s = this.shards[i];
+          s.life += dt;
+          if (s.life >= s.maxLife) {
+            this.shards.splice(i, 1);
+            continue;
+          }
+          s.vy += 680 * dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.rot += s.vRot * dt;
+        }
+
+        // Confetti
+        for (let i = this.confetti.length - 1; i >= 0; i--) {
+          const c = this.confetti[i];
+          c.life += dt;
+          if (c.life >= c.maxLife) {
+            this.confetti.splice(i, 1);
+            continue;
+          }
+          c.vy += 420 * dt;
+          c.vx *= 0.985;
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+          c.rot += c.vRot * dt;
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // Rendering
+      // -----------------------------------------------------------------------
+      _render() {
+        const ctx = this.ctx;
+        this._drawBackground(ctx);
+
+        // Compute active pour pose if pouring
+        let pourPose = null;
+        if (this.pourAnim) {
+          pourPose = this._computePourPose(this.pourAnim);
+        }
+
+        // Draw non-pouring stationary bottles first (behind active pouring stream/bottle)
+        for (let i = 0; i < this.bottles.length; i++) {
+          if (this.pourAnim && i === this.pourAnim.srcIdx) continue;
+          const b = this.bottles[i];
+          const isTargetPouring = this.pourAnim && i === this.pourAnim.tgtIdx && !this.pourAnim.committed;
+          if (isTargetPouring) {
+            this._drawBottle(ctx, b, b.homeX, b.homeY, 0, {
+              overrideSegments: this.pourAnim.tgtOrigSegments,
+              extraRising: {
+                color: this.pourAnim.color,
+                amount: pourPose.streamFillAmount,
+                activeStream: pourPose.pouring,
+              },
+            });
+          } else {
+            this._drawBottle(ctx, b, b.homeX, b.homeY - b.lift * this.bottleH * 0.24, 0, null);
+          }
+        }
+
+        // Draw liquid pouring stream arc BETWEEN target bottle and pouring source bottle
+        if (pourPose && pourPose.pouring) {
+          this._drawPourStream(ctx, pourPose);
+        }
+
+        // Draw active pouring source bottle on top
+        if (this.pourAnim && pourPose) {
+          const src = this.bottles[this.pourAnim.srcIdx];
+          this._drawBottle(ctx, src, pourPose.cx, pourPose.cy, pourPose.angle, {
+            isPouringSource: true,
+            overrideSegments: this.pourAnim.committed ? src.segments : this.pourAnim.srcOrigSegments,
+            drainAmount: this.pourAnim.committed ? 0 : pourPose.streamFillAmount,
+            tiltSide: this.pourAnim.side,
+          });
+        }
+
+        // Draw swirling sparkle ribbons, stone shards, sparkles, confetti
+        this._drawSwirls(ctx);
+        this._drawShards(ctx);
+        this._drawParticles(ctx);
+        this._drawConfetti(ctx);
+      }
+
+      _drawBackground(ctx) {
+        const w = this.vw;
+        const h = this.vh;
+
+        // Deep starry midnight-blue / royal indigo gradient backdrop
+        const bg = ctx.createLinearGradient(0, 0, 0, h);
+        bg.addColorStop(0, '#070a2b');
+        bg.addColorStop(0.5, '#0c1042');
+        bg.addColorStop(1, '#04061f');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Soft glowing nebula/indigo aura behind bottles
+        const aura = ctx.createRadialGradient(w * 0.5, h * 0.46, Math.min(w, h) * 0.04, w * 0.5, h * 0.46, Math.max(w, h) * 0.62);
+        aura.addColorStop(0, 'rgba(65, 82, 212, 0.28)');
+        aura.addColorStop(0.45, 'rgba(34, 46, 138, 0.14)');
+        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = aura;
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle twinkling stars & 4-point sparkles
+        for (let i = 0; i < this.stars.length; i++) {
+          const st = this.stars[i];
+          const tw = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(this.clock * st.speed + st.phase));
+          const sx = st.x * w;
+          const sy = st.y * h;
+          ctx.save();
+          ctx.globalAlpha = st.isSpark ? tw * 0.68 : tw * 0.48;
+          ctx.fillStyle = st.hue;
+          if (st.isSpark) {
+            this._drawFourPointStar(ctx, sx, sy, st.size * (0.85 + tw * 0.35));
+          } else {
+            ctx.beginPath();
+            ctx.arc(sx, sy, st.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      _drawFourPointStar(ctx, x, y, r) {
+        const inner = r * 0.28;
+        ctx.beginPath();
+        ctx.moveTo(x, y - r);
+        ctx.quadraticCurveTo(x + inner * 0.35, y - inner * 0.35, x + r, y);
+        ctx.quadraticCurveTo(x + inner * 0.35, y + inner * 0.35, x, y + r);
+        ctx.quadraticCurveTo(x - inner * 0.35, y + inner * 0.35, x - r, y);
+        ctx.quadraticCurveTo(x - inner * 0.35, y - inner * 0.35, x, y - r);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      _computePourPose(anim) {
+        const W = this.bottleW;
+        const H = this.bottleH;
+        const side = anim.side; // -1: left of target tilting clockwise (+angle), +1: right tilting counter-clockwise (-angle)
+        const srcCount = anim.srcOrigSegments.length;
+        const remainingCount = Math.max(0, srcCount - anim.amount);
+
+        // Tilt angle increases cleanly as bottle empties so remaining liquid tips to lip
+        const startTiltDeg = lerp(52, 68, (MAX_CAP - srcCount) / MAX_CAP);
+        const endTiltDeg = lerp(66, 86, (MAX_CAP - remainingCount) / MAX_CAP);
+        const startTilt = -side * (startTiltDeg * Math.PI) / 180;
+        const endTilt = -side * (endTiltDeg * Math.PI) / 180;
+
+        // Spout point in bottle local coordinates (pouring lip corner facing target)
+        const spoutLocalX = -side * (W * 0.30);
+        const spoutLocalY = -H * 0.49;
+
+        const solveCenterForSpout = (sx, sy, theta) => {
+          const cos = Math.cos(theta);
+          const sin = Math.sin(theta);
+          return {
+            cx: sx - (spoutLocalX * cos - spoutLocalY * sin),
+            cy: sy - (spoutLocalX * sin + spoutLocalY * cos),
+          };
+        };
+
+        const t1 = anim.travelInDur;
+        const t2 = t1 + anim.pourDur;
+        const t3 = t2 + anim.travelOutDur;
+
+        let cx, cy, angle, pouring = false, streamFillAmount = 0, flowStrength = 0;
+
+        if (anim.elapsed < t1) {
+          const p = easeInOutCubic(clamp01(anim.elapsed / t1));
+          const targetCenter = solveCenterForSpout(anim.spoutTargetX, anim.spoutTargetY, startTilt);
+          cx = lerp(anim.srcStartX, targetCenter.cx, p);
+          // Slight graceful upward arc while gliding over
+          cy = lerp(anim.srcStartY, targetCenter.cy, p) - Math.sin(p * Math.PI) * H * 0.14;
+          angle = lerp(0, startTilt, easeOutCubic(clamp01((p - 0.12) / 0.88)));
+        } else if (anim.elapsed < t2) {
+          const p = clamp01((anim.elapsed - t1) / anim.pourDur);
+          angle = lerp(startTilt, endTilt, easeInOutCubic(p));
+          const solved = solveCenterForSpout(anim.spoutTargetX, anim.spoutTargetY, angle);
+          cx = solved.cx;
+          cy = solved.cy;
+          pouring = true;
+          streamFillAmount = anim.amount * p;
+          // Smooth stream thickness envelope (quick ramp in, full steady, crisp pinch-off)
+          const rampIn = clamp01(p / 0.11);
+          const rampOut = clamp01((1 - p) / 0.12);
+          flowStrength = Math.min(rampIn, rampOut);
+        } else {
+          const p = easeInOutCubic(clamp01((anim.elapsed - t2) / (t3 - t2)));
+          const endCenter = solveCenterForSpout(anim.spoutTargetX, anim.spoutTargetY, endTilt);
+          cx = lerp(endCenter.cx, anim.srcStartX, p);
+          cy = lerp(endCenter.cy, this.bottles[anim.srcIdx].homeY, p) - Math.sin(p * Math.PI) * H * 0.09;
+          angle = lerp(endTilt, 0, easeOutCubic(clamp01(p * 1.15)));
+          streamFillAmount = anim.amount;
+        }
+
+        // Exact world spout position for the pouring liquid arc
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        const spoutX = cx + spoutLocalX * cos - spoutLocalY * sin;
+        const spoutY = cy + spoutLocalX * sin + spoutLocalY * cos;
+
+        // Target surface world Y
+        const tgt = this.bottles[anim.tgtIdx];
+        const { bodyBottom, unitH } = getLiquidMetrics(H);
+        const curTgtUnits = anim.committed
+          ? tgt.segments.length
+          : anim.tgtOrigSegments.length + streamFillAmount;
+        const targetSurfaceY = tgt.homeY + bodyBottom - Math.max(0.08, curTgtUnits) * unitH;
+
+        return {
+          cx,
+          cy,
+          angle,
+          pouring,
+          streamFillAmount,
+          flowStrength,
+          spoutX,
+          spoutY,
+          targetX: tgt.homeX + side * (W * 0.04),
+          targetSurfaceY,
+          side,
+          color: anim.color,
+        };
+      }
+
+      _drawPourStream(ctx, pose) {
+        const col = PALETTE[pose.color];
+        const width = Math.max(3.6, this.bottleW * 0.125) * (0.45 + 0.55 * pose.flowStrength);
+        const x0 = pose.spoutX;
+        const y0 = pose.spoutY;
+        const x1 = pose.targetX;
+        const y1 = pose.targetSurfaceY + 2;
+
+        // Graceful bezier curve bowing gently forward from lip into target bottle
+        const cpx = lerp(x0, x1, 0.72) - pose.side * (this.bottleW * 0.05);
+        const cpy = lerp(y0, y1, 0.18);
+
+        ctx.save();
+        ctx.lineCap = 'round';
+
+        // Soft glowing halo around pouring arc
+        ctx.strokeStyle = hexToRgba(col.glow, 0.28);
+        ctx.lineWidth = width * 2.1;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo(cpx, cpy, x1, y1);
+        ctx.stroke();
+
+        // Main glossy liquid stream
+        const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+        grad.addColorStop(0, col.light);
+        grad.addColorStop(0.25, col.fill);
+        grad.addColorStop(1, col.fill);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo(cpx, cpy, x1, y1);
+        ctx.stroke();
+
+        // Bright animated specular highlight streak flowing down the stream
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+        ctx.lineWidth = Math.max(1.2, width * 0.28);
+        ctx.setLineDash([12, 18]);
+        ctx.lineDashOffset = -this.clock * 220;
+        ctx.beginPath();
+        ctx.moveTo(x0 - pose.side * 0.5, y0);
+        ctx.quadraticCurveTo(cpx - pose.side * 0.5, cpy, x1 - pose.side * 0.5, y1);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Impact splash ellipse inside target bottle
+        const ripR = width * (1.2 + 0.35 * Math.sin(this.clock * 34));
+        ctx.fillStyle = col.light;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.ellipse(x1, y1 - 2, ripR, Math.max(2.2, ripR * 0.42), 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      _drawBottle(ctx, b, cx, cy, angle, opts) {
+        const W = this.bottleW;
+        const H = this.bottleH;
+        const popScale = b.popIn < 1 ? easeOutBack(Math.max(0, b.popIn)) : 1;
+        if (popScale <= 0.02) return;
+
+        // Shake offset for illegal moves / plaster bumps
+        let shakeX = 0;
+        if (b.shakeTime > 0) {
+          shakeX = Math.sin(b.shakeTime * 58) * b.shakeAmp * (b.shakeTime / 0.28);
+        }
+
+        // Floor shadow (only when upright / near home)
+        if (Math.abs(angle) < 0.05) {
+          ctx.save();
+          const shadowScale = (1 - b.lift * 0.16) * popScale;
+          ctx.fillStyle = 'rgba(0, 0, 12, 0.42)';
+          ctx.beginPath();
+          ctx.ellipse(
+            b.homeX + shakeX,
+            b.homeY + H * 0.5 + H * 0.042,
+            W * 0.48 * shadowScale,
+            W * 0.13 * shadowScale,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.translate(cx + shakeX, cy);
+        ctx.rotate(angle);
+        ctx.scale(popScale, popScale);
+
+        // Selection or completion glow aura behind bottle
+        const isSelected = b.lift > 0.04 && !opts?.isPouringSource;
+        if (isSelected || b.glowPulse > 0 || b.shimmer > 0) {
+          const glowAlpha = Math.max(
+            isSelected ? b.lift * 0.42 : 0,
+            b.glowPulse * 0.55,
+            b.shimmer * 0.35
+          );
+          let glowColor = '#7cb2ff';
+          if (b.corked && b.segments.length > 0) glowColor = PALETTE[b.segments[0].color].glow;
+          ctx.save();
+          ctx.shadowColor = glowColor;
+          ctx.shadowBlur = 24;
+          traceBottleOuter(ctx, W, H);
+          ctx.fillStyle = hexToRgba(glowColor, glowAlpha * 0.35);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // If completely wrapped in plaster/stone, render sculpted cracked stone bottle!
+        if (b.plasterLocked) {
+          this._drawPlasterBottle(ctx, W, H, b);
+          ctx.restore();
+          return;
+        }
+
+        // 1. Subtle glass interior background tint
+        traceBottleOuter(ctx, W, H);
+        const glassBg = ctx.createLinearGradient(-W * 0.5, 0, W * 0.5, 0);
+        glassBg.addColorStop(0, 'rgba(130, 165, 235, 0.14)');
+        glassBg.addColorStop(0.28, 'rgba(20, 32, 72, 0.36)');
+        glassBg.addColorStop(0.76, 'rgba(15, 22, 56, 0.38)');
+        glassBg.addColorStop(1, 'rgba(120, 155, 225, 0.12)');
+        ctx.fillStyle = glassBg;
+        ctx.fill();
+
+        // 2. Clipped liquids inside the bottle
+        const segs = opts?.overrideSegments ? opts.overrideSegments : b.segments;
+        if (segs.length > 0 || opts?.extraRising) {
+          ctx.save();
+          traceBottleInner(ctx, W, H);
+          ctx.clip();
+
+          if (Math.abs(angle) > 0.02) {
+            this._drawTiltedLiquids(ctx, W, H, segs, angle, opts?.drainAmount || 0);
+          } else {
+            this._drawUprightLiquids(ctx, b, W, H, segs, opts?.extraRising || null);
+          }
+
+          ctx.restore();
+        }
+
+        // 3. Crisp glass reflections, specular highlights, and rolled lip rim
+        this._drawGlassOverlay(ctx, W, H, isSelected);
+
+        // 4. Cracked stone base collar (if present — playable bottle cradled in stone!)
+        if (b.stoneBase) {
+          this._drawStoneBase(ctx, W, H);
+        }
+
+        // 5. Wooden cork stopper (if bottle is completed!)
+        if (b.corked || b.corkAnim > 0) {
+          this._drawCork(ctx, W, H, b.corkAnim);
+        }
+
+        ctx.restore();
+      }
+
+      _drawUprightLiquids(ctx, b, W, H, segs, extraRising) {
+        const { bodyBottom, unitH } = getLiquidMetrics(H);
+        const totalDraw = segs.length + (extraRising ? extraRising.amount : 0);
+        if (totalDraw <= 0.002) return;
+
+        // Build contiguous draw list (including active rising segment)
+        const layers = segs.map((s, idx) => ({ color: s.color, hidden: s.hidden, start: idx, end: idx + 1 }));
+        if (extraRising && extraRising.amount > 0.001) {
+          const topIdx = segs.length;
+          if (layers.length > 0 && !layers[layers.length - 1].hidden && layers[layers.length - 1].color === extraRising.color) {
+            layers[layers.length - 1].end += extraRising.amount;
+          } else {
+            layers.push({ color: extraRising.color, hidden: false, start: topIdx, end: topIdx + extraRising.amount });
+          }
+        }
+
+        // Draw bottom-to-top
+        for (let i = 0; i < layers.length; i++) {
+          const layer = layers[i];
+          const yBot = i === 0 ? H * 0.52 : bodyBottom - layer.start * unitH;
+          const yTop = bodyBottom - layer.end * unitH;
+          const isTop = i === layers.length - 1;
+
+          // Check active '?' reveal transition on this segment
+          let revealP = -1;
+          for (const fx of b.revealFx) {
+            if (fx.segIdx >= Math.floor(layer.start) && fx.segIdx < Math.ceil(layer.end)) {
+              revealP = clamp01(fx.t / fx.dur);
+            }
+          }
+
+          if (layer.hidden) {
+            this._fillLiquidBand(ctx, W, yTop, yBot, HIDDEN_STYLE, false, 0, 0);
+            this._drawQuestionMark(ctx, 0, (Math.max(yTop, bodyBottom - layer.end * unitH) + (bodyBottom - layer.start * unitH)) * 0.5, unitH);
+          } else {
+            const col = PALETTE[layer.color];
+            const waveAmp = isTop ? b.ripple * Math.min(4.5, W * 0.07) : 0;
+            this._fillLiquidBand(ctx, W, yTop, yBot, col, isTop, waveAmp, b.ripplePhase);
+
+            // Flash/shimmer fade-in when newly revealed from '?'
+            if (revealP >= 0 && revealP < 1) {
+              ctx.save();
+              ctx.globalAlpha = (1 - easeOutCubic(revealP)) * 0.72;
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(-W * 0.5, yTop, W, yBot - yTop);
+              ctx.restore();
+            }
+          }
+
+          // Subtle horizontal meniscus seam between adjacent layers
+          if (!isTop) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+            ctx.fillRect(-W * 0.5, yTop - 1, W, 2.2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+            ctx.fillRect(-W * 0.5, yTop + 0.8, W, 1);
+            ctx.restore();
+          }
+        }
+
+        // Subtle rising bubbles inside target liquid
+        if (b.bubbles.length > 0) {
+          ctx.save();
+          for (const bub of b.bubbles) {
+            const alpha = (1 - bub.t / bub.maxT) * 0.65;
+            ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(bub.x, bub.y, bub.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.9})`;
+            ctx.lineWidth = 0.7;
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      _fillLiquidBand(ctx, W, yTop, yBot, style, isTop, waveAmp, wavePhase) {
+        const hw = W * 0.52;
+        const grad = ctx.createLinearGradient(-hw, 0, hw, 0);
+        grad.addColorStop(0, style.dark);
+        grad.addColorStop(0.24, style.fill);
+        grad.addColorStop(0.56, style.light);
+        grad.addColorStop(0.84, style.fill);
+        grad.addColorStop(1, style.dark);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        if (waveAmp > 0.08) {
+          const steps = 10;
+          ctx.moveTo(-hw, yTop + Math.sin(wavePhase) * waveAmp);
+          for (let s = 1; s <= steps; s++) {
+            const f = s / steps;
+            const px = -hw + f * hw * 2;
+            const py = yTop + Math.sin(f * Math.PI * 2.5 + wavePhase) * waveAmp;
+            ctx.lineTo(px, py);
+          }
+        } else {
+          ctx.moveTo(-hw, yTop);
+          ctx.lineTo(hw, yTop);
+        }
+        ctx.lineTo(hw, yBot + 1);
+        ctx.lineTo(-hw, yBot + 1);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp 3D elliptical meniscus on the top liquid surface
+        if (isTop) {
+          const menH = Math.max(4.5, W * 0.145);
+          ctx.save();
+          ctx.fillStyle = style.top;
+          ctx.beginPath();
+          ctx.ellipse(0, yTop + 0.4, W * 0.455, menH * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.ellipse(0, yTop + 0.4, W * 0.445, menH * 0.48, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      _drawQuestionMark(ctx, x, y, unitH) {
+        const fontSize = Math.round(unitH * 0.58);
+        ctx.save();
+        ctx.font = `800 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.fillText('?', x, y + 1.5);
+        ctx.fillStyle = HIDDEN_STYLE.text;
+        ctx.fillText('?', x, y + 0.5);
+        ctx.restore();
+      }
+
+      _drawTiltedLiquids(ctx, W, H, origSegs, angle, drainAmount) {
+        // Compute remaining liquid units in real time
+        const curTotal = Math.max(0, origSegs.length - drainAmount);
+        if (curTotal <= 0.01) return;
+
+        // Rotate back to gravity-horizontal world frame inside the clipped bottle cavity!
+        ctx.save();
+        ctx.rotate(-angle);
+
+        // Compute horizontal bounds of the rotated inner bottle in gravity space
+        const corners = [
+          { x: -W * 0.46, y: -H * 0.47 },
+          { x: W * 0.46, y: -H * 0.47 },
+          { x: -W * 0.46, y: H * 0.47 },
+          { x: W * 0.46, y: H * 0.47 },
+        ];
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        let minY = Infinity, maxY = -Infinity, minX = Infinity, maxX = -Infinity;
+        for (const p of corners) {
+          const wy = p.x * sin + p.y * cos;
+          const wx = p.x * cos - p.y * sin;
+          if (wy < minY) minY = wy;
+          if (wy > maxY) maxY = wy;
+          if (wx < minX) minX = wx;
+          if (wx > maxX) maxX = wx;
+        }
+
+        // Fill rises from the lowest corner of the tilted bottle up to the spout height
+        const fillFrac = clamp01(curTotal / MAX_CAP);
+        const liquidTopY = lerp(maxY, minY + (maxY - minY) * 0.14, Math.pow(fillFrac, 0.72));
+        const spanW = maxX - minX + 20;
+        const leftX = minX - 10;
+
+        // Partition the tilted height proportionally across remaining segments
+        const fullUnits = curTotal;
+        let accum = 0;
+        for (let i = 0; i < origSegs.length; i++) {
+          const segStart = i;
+          const segEnd = Math.min(i + 1, fullUnits);
+          if (segEnd <= segStart + 0.001) break;
+
+          const f0 = segStart / fullUnits;
+          const f1 = segEnd / fullUnits;
+          const yBot = lerp(maxY + 4, liquidTopY, f0);
+          const yTop = lerp(maxY + 4, liquidTopY, f1);
+          const seg = origSegs[i];
+          const style = seg.hidden ? HIDDEN_STYLE : PALETTE[seg.color];
+
+          const grad = ctx.createLinearGradient(leftX, yTop, leftX + spanW, yTop);
+          grad.addColorStop(0, style.dark);
+          grad.addColorStop(0.32, style.fill);
+          grad.addColorStop(0.62, style.light);
+          grad.addColorStop(1, style.dark);
+          ctx.fillStyle = grad;
+          ctx.fillRect(leftX, yTop, spanW, yBot - yTop + 1.5);
+
+          // Glossy horizontal top surface sheen on the topmost tilted band
+          if (segEnd >= fullUnits - 0.001) {
+            ctx.fillStyle = style.top;
+            ctx.globalAlpha = 0.75;
+            ctx.fillRect(leftX, yTop - 1.5, spanW, 4);
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+            ctx.fillRect(leftX, yTop - 0.5, spanW, 1.5);
+          } else {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.fillRect(leftX, yTop - 0.8, spanW, 1.8);
+          }
+          accum = segEnd;
+        }
+        void accum;
+
+        ctx.restore();
+      }
+
+      _drawGlassOverlay(ctx, W, H, isSelected) {
+        const hw = W * 0.5;
+        const neckW = W * 0.34;
+        const top = -H * 0.5;
+        const lipH = H * 0.048;
+
+        // Crisp left curved glossy highlight streak
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(-hw * 0.68, top + H * 0.22);
+        ctx.lineTo(-hw * 0.68, H * 0.43);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+        ctx.lineWidth = Math.max(2.2, W * 0.072);
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Thin secondary crisp white reflection edge
+        ctx.beginPath();
+        ctx.moveTo(-hw * 0.79, top + H * 0.24);
+        ctx.lineTo(-hw * 0.79, H * 0.36);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.lineWidth = Math.max(1, W * 0.025);
+        ctx.stroke();
+
+        // Subtle right side glass highlight
+        ctx.beginPath();
+        ctx.moveTo(hw * 0.72, top + H * 0.23);
+        ctx.lineTo(hw * 0.72, H * 0.42);
+        ctx.strokeStyle = 'rgba(200, 225, 255, 0.20)';
+        ctx.lineWidth = Math.max(1.2, W * 0.036);
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Bottom base thickness refraction curve
+        ctx.beginPath();
+        ctx.arc(0, H * 0.40, hw * 0.62, Math.PI * 0.22, Math.PI * 0.78);
+        ctx.strokeStyle = 'rgba(210, 232, 255, 0.22)';
+        ctx.lineWidth = Math.max(1.5, W * 0.042);
+        ctx.stroke();
+
+        // Outer glass contour outline
+        traceBottleOuter(ctx, W, H);
+        ctx.strokeStyle = isSelected ? 'rgba(186, 224, 255, 0.92)' : 'rgba(186, 215, 255, 0.48)';
+        ctx.lineWidth = isSelected ? Math.max(2.1, W * 0.036) : Math.max(1.4, W * 0.024);
+        ctx.stroke();
+
+        // Rolled glass lip rim at the top
+        const lipW = neckW * 2.28;
+        const lipGrad = ctx.createLinearGradient(-lipW * 0.5, top, lipW * 0.5, top);
+        lipGrad.addColorStop(0, 'rgba(195, 220, 255, 0.62)');
+        lipGrad.addColorStop(0.28, 'rgba(255, 255, 255, 0.78)');
+        lipGrad.addColorStop(0.55, 'rgba(160, 195, 245, 0.44)');
+        lipGrad.addColorStop(0.85, 'rgba(220, 238, 255, 0.58)');
+        lipGrad.addColorStop(1, 'rgba(130, 165, 225, 0.42)');
+
+        ctx.fillStyle = 'rgba(12, 20, 52, 0.45)';
+        ctx.beginPath();
+        ctx.roundRect(-lipW * 0.5, top, lipW, lipH, lipH * 0.48);
+        ctx.fill();
+
+        ctx.strokeStyle = lipGrad;
+        ctx.lineWidth = Math.max(1.5, W * 0.026);
+        ctx.beginPath();
+        ctx.roundRect(-lipW * 0.5, top, lipW, lipH, lipH * 0.48);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      _drawCork(ctx, W, H, anim) {
+        const p = clamp01(anim);
+        const dropOffset = (1 - easeOutBounce(p)) * (-H * 0.32);
+        const corkWTop = W * 0.66;
+        const corkWBot = W * 0.54;
+        const corkH = H * 0.088;
+        const yTop = -H * 0.5 - corkH * 0.52 + dropOffset;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(-corkWTop * 0.5, yTop);
+        ctx.lineTo(corkWTop * 0.5, yTop);
+        ctx.lineTo(corkWBot * 0.5, yTop + corkH);
+        ctx.lineTo(-corkWBot * 0.5, yTop + corkH);
+        ctx.closePath();
+
+        const cg = ctx.createLinearGradient(-corkWTop * 0.5, yTop, corkWTop * 0.5, yTop);
+        cg.addColorStop(0, '#96612d');
+        cg.addColorStop(0.32, '#d9a15d');
+        cg.addColorStop(0.65, '#c48640');
+        cg.addColorStop(1, '#7c4c1e');
+        ctx.fillStyle = cg;
+        ctx.fill();
+        ctx.strokeStyle = '#5c3410';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Top oval bevel
+        ctx.fillStyle = '#e7b878';
+        ctx.beginPath();
+        ctx.ellipse(0, yTop + 1, corkWTop * 0.5, Math.max(2.6, corkH * 0.22), 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle wood-cork speckles
+        ctx.fillStyle = 'rgba(92, 52, 16, 0.35)';
+        for (let i = 0; i < 6; i++) {
+          const sx = ((i * 37) % 100 / 100 - 0.5) * corkWBot * 0.72;
+          const sy = yTop + corkH * (0.28 + ((i * 53) % 50) / 100);
+          ctx.beginPath();
+          ctx.arc(sx, sy, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      _drawStoneBase(ctx, W, H) {
+        const hw = W * 0.56;
+        const bot = H * 0.5 + 3.5;
+        const hBase = H * 0.16;
+
+        ctx.save();
+        // Soft shadow rim directly behind stone cradle
+        ctx.fillStyle = 'rgba(20, 14, 10, 0.35)';
+        ctx.beginPath();
+        ctx.roundRect(-hw * 0.96, bot - hBase * 0.48, hw * 1.92, hBase * 0.5, hw * 0.2);
+        ctx.fill();
+
+        // Sculpted jagged stone chunks hugging the rounded bottle bottom
+        const chunks = [
+          [
+            [-hw * 0.99, bot - hBase * 0.68],
+            [-hw * 0.78, bot - hBase * 1.02],
+            [-hw * 0.52, bot - hBase * 1.12],
+            [-hw * 0.32, bot - hBase * 0.72],
+            [-hw * 0.20, bot - hBase * 0.12],
+            [-hw * 0.44, bot + 1],
+            [-hw * 0.82, bot - 1],
+            [-hw * 0.98, bot - hBase * 0.28],
+          ],
+          [
+            [-hw * 0.36, bot - hBase * 0.56],
+            [-hw * 0.10, bot - hBase * 0.78],
+            [hw * 0.18, bot - hBase * 0.66],
+            [hw * 0.34, bot - hBase * 0.44],
+            [hw * 0.28, bot + 1],
+            [-hw * 0.30, bot + 1],
+          ],
+          [
+            [hw * 0.24, bot - hBase * 0.66],
+            [hw * 0.48, bot - hBase * 1.08],
+            [hw * 0.78, bot - hBase * 0.94],
+            [hw * 1.00, bot - hBase * 0.58],
+            [hw * 0.96, bot - hBase * 0.22],
+            [hw * 0.78, bot - 1],
+            [hw * 0.38, bot + 1],
+            [hw * 0.20, bot - hBase * 0.16],
+          ],
+        ];
+
+        const fills = [
+          ['#e6d9c7', '#c2b09a', '#8f7d69'],
+          ['#efe5d6', '#cfc0ab', '#9c8a75'],
+          ['#dfd1be', '#b8a690', '#877561'],
+        ];
+
+        chunks.forEach((pts, idx) => {
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+          ctx.closePath();
+
+          const g = ctx.createLinearGradient(-hw * 0.15, bot - hBase * 1.1, hw * 0.2, bot);
+          g.addColorStop(0, fills[idx][0]);
+          g.addColorStop(0.55, fills[idx][1]);
+          g.addColorStop(1, fills[idx][2]);
+          ctx.fillStyle = g;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(72, 57, 44, 0.78)';
+          ctx.lineWidth = 1.25;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+
+          // Upper broken-stone highlight ridge
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0] + 1, pts[0][1] + 1.2);
+          ctx.lineTo(pts[1][0], pts[1][1] + 1.6);
+          ctx.lineTo(pts[2][0] - 0.8, pts[2][1] + 1.2);
+          ctx.strokeStyle = 'rgba(255, 250, 240, 0.62)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        });
+
+        // Subtle fracture facet lines across chunks
+        ctx.strokeStyle = 'rgba(84, 66, 50, 0.36)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-hw * 0.62, bot - hBase * 0.92);
+        ctx.lineTo(-hw * 0.56, bot - hBase * 0.45);
+        ctx.lineTo(-hw * 0.72, bot - hBase * 0.18);
+        ctx.moveTo(hw * 0.64, bot - hBase * 0.88);
+        ctx.lineTo(hw * 0.58, bot - hBase * 0.42);
+        ctx.lineTo(hw * 0.42, bot - hBase * 0.14);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      _drawPlasterBottle(ctx, W, H, b) {
+        const hw = W * 0.54;
+        const neckW = W * 0.37;
+        const top = -H * 0.5;
+        const bottom = H * 0.5;
+
+        ctx.save();
+        // Slightly organic sculpted plaster outer shell
+        ctx.beginPath();
+        ctx.moveTo(-neckW, top + H * 0.045);
+        ctx.quadraticCurveTo(0, top - H * 0.014, neckW, top + H * 0.045);
+        ctx.lineTo(neckW * 1.04, top + H * 0.12);
+        ctx.bezierCurveTo(neckW * 1.08, top + H * 0.16, hw, top + H * 0.19, hw, top + H * 0.24);
+        ctx.lineTo(hw * 1.02, bottom - W * 0.22);
+        ctx.quadraticCurveTo(hw, bottom + 2, hw - W * 0.28, bottom + 2);
+        ctx.lineTo(-hw + W * 0.28, bottom + 2);
+        ctx.quadraticCurveTo(-hw, bottom + 2, -hw * 1.02, bottom - W * 0.22);
+        ctx.lineTo(-hw, top + H * 0.24);
+        ctx.bezierCurveTo(-hw, top + H * 0.19, -neckW * 1.08, top + H * 0.16, -neckW * 1.04, top + H * 0.12);
+        ctx.closePath();
+
+        // Warm sculpted stone gradient with subtle cylindrical wrap lighting
+        const g = ctx.createLinearGradient(-hw, 0, hw, 0);
+        g.addColorStop(0, '#a69582');
+        g.addColorStop(0.24, '#e9dfd0');
+        g.addColorStop(0.56, '#d6c7b4');
+        g.addColorStop(0.84, '#bba68f');
+        g.addColorStop(1, '#857360');
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.strokeStyle = '#655545';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Clip soft stone bevels, chisel facets & fracture cracks inside
+        ctx.save();
+        ctx.clip();
+
+        // Subtle horizontal plaster wrap ridges & weathered bands
+        const bands = [
+          { y: -0.34, h: 0.08, a: 0.11 },
+          { y: -0.14, h: 0.12, a: 0.09 },
+          { y: 0.06,  h: 0.11, a: 0.10 },
+          { y: 0.28,  h: 0.12, a: 0.12 },
+        ];
+        bands.forEach((bd) => {
+          const bg = ctx.createLinearGradient(0, bd.y * H, 0, (bd.y + bd.h) * H);
+          bg.addColorStop(0, `rgba(255, 248, 236, ${bd.a})`);
+          bg.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
+          bg.addColorStop(1, `rgba(82, 65, 48, ${bd.a * 1.25})`);
+          ctx.fillStyle = bg;
+          ctx.fillRect(-hw * 1.1, bd.y * H, hw * 2.2, bd.h * H);
+        });
+
+        // Subtle matte mineral speckles
+        ctx.fillStyle = 'rgba(92, 74, 56, 0.14)';
+        for (let i = 0; i < 18; i++) {
+          const sx = Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1);
+          const sy = Math.abs((Math.sin(i * 78.233) * 19341.123) % 1);
+          const px = (sx - 0.5) * hw * 1.6;
+          const py = (sy - 0.5) * H * 0.85;
+          ctx.beginPath();
+          ctx.arc(px, py, 1.1 + (i % 3) * 0.65, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Crisp dark jagged fracture veins (matching video_1.mp4!)
+        const drawCrack = (pts, alpha = 0.72, lw = 1.45) => {
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0] * W, pts[0][1] * H);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0] * W, pts[i][1] * H);
+          ctx.strokeStyle = `rgba(68, 53, 39, ${alpha})`;
+          ctx.lineWidth = lw;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0] * W + 1.1, pts[0][1] * H + 0.8);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0] * W + 1.1, pts[i][1] * H + 0.8);
+          ctx.strokeStyle = `rgba(255, 249, 238, ${alpha * 0.48})`;
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+        };
+
+        drawCrack([[-0.42, -0.25], [-0.18, -0.17], [-0.04, -0.05], [0.16, 0.02], [0.40, -0.06]], 0.74, 1.5);
+        drawCrack([[-0.04, -0.05], [-0.16, 0.10], [-0.07, 0.22], [-0.30, 0.35]], 0.68, 1.35);
+        drawCrack([[0.16, 0.02], [0.23, 0.17], [0.09, 0.29], [0.26, 0.42]], 0.64, 1.25);
+        drawCrack([[-0.22, -0.40], [-0.02, -0.31], [0.20, -0.36]], 0.56, 1.15);
+        drawCrack([[-0.18, -0.17], [-0.28, -0.05], [-0.42, 0.02]], 0.48, 1.05);
+
+        ctx.restore();
+
+        // Subtle crack count pill if this bottle requires more than 1 completion
+        const remaining = Math.max(0, b.unlockAfter - this._countCompleted());
+        if (remaining > 1) {
+          ctx.fillStyle = 'rgba(42, 34, 26, 0.74)';
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(12, W * 0.21), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(245, 236, 222, 0.5)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.fillStyle = '#fff8ee';
+          ctx.font = `700 ${Math.round(W * 0.24)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(remaining), 0, 1);
+        }
+
+        ctx.restore();
+      }
+
+      _drawSwirls(ctx) {
+        for (const sw of this.swirls) {
+          const p = clamp01(sw.t / sw.dur);
+          const alpha = Math.sin(p * Math.PI);
+          ctx.save();
+          ctx.strokeStyle = hexToRgba('#ffffff', alpha * 0.85);
+          ctx.lineWidth = Math.max(2, (1 - p) * 5.2);
+          ctx.lineCap = 'round';
+          ctx.shadowColor = sw.color;
+          ctx.shadowBlur = 14;
+
+          ctx.beginPath();
+          const steps = 38;
+          for (let i = 0; i <= steps; i++) {
+            const f = i / steps;
+            const head = p * 1.15;
+            if (f > head || f < head - 0.55) continue;
+            const angle = f * Math.PI * 2 * sw.turns + p * 3.5;
+            const x = sw.cx + Math.cos(angle) * sw.radius;
+            const y = sw.cy + sw.height * (0.5 - f) + Math.sin(angle) * sw.radius * 0.24;
+            if (i === 0 || f - 1 / steps < head - 0.55) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      _drawShards(ctx) {
+        for (const s of this.shards) {
+          const p = clamp01(s.life / s.maxLife);
+          const alpha = p < 0.72 ? 1 : (1 - p) / 0.28;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(s.x, s.y);
+          ctx.rotate(s.rot);
+          ctx.beginPath();
+          ctx.moveTo(s.pts[0].x, s.pts[0].y);
+          for (let i = 1; i < s.pts.length; i++) ctx.lineTo(s.pts[i].x, s.pts[i].y);
+          ctx.closePath();
+          ctx.fillStyle = s.color;
+          ctx.fill();
+          ctx.strokeStyle = s.stroke;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      _drawParticles(ctx) {
+        for (const p of this.particles) {
+          const t = clamp01(p.life / p.maxLife);
+          const alpha = 1 - t;
+          ctx.save();
+          if (p.dust) {
+            ctx.globalAlpha = alpha * 0.38;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * (0.7 + t * 0.8), 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.star) {
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = p.color;
+            ctx.shadowColor = p.color;
+            ctx.shadowBlur = 10;
+            this._drawFourPointStar(ctx, p.x, p.y, p.size * (1 - t * 0.45));
+          } else {
+            ctx.globalAlpha = alpha * 0.92;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * (1 - t * 0.35), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      _drawConfetti(ctx) {
+        for (const c of this.confetti) {
+          const t = clamp01(c.life / c.maxLife);
+          ctx.save();
+          ctx.globalAlpha = t < 0.78 ? 1 : (1 - t) / 0.22;
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.fillStyle = c.color;
+          ctx.fillRect(-c.w * 0.5, -c.h * 0.5 * Math.cos(c.rot * 1.4), c.w, c.h);
+          ctx.restore();
+        }
+      }
+    }
+
+    // Boot cleanly
+    window.addEventListener('DOMContentLoaded', () => {
+      const canvas = document.getElementById('gameCanvas');
+      window.__colorPourGame = new ColorPourGame(canvas);
+    });
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,3098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Wood Screw Puzzle</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #8a4a18;
+      font-family: 'Fredoka', ui-rounded, system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    /* Wood-matched tactile HUD pills */
+    .hud-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2.5px solid #4e2307;
+      box-shadow:
+        0 4px 0 #4e2307,
+        0 6px 12px rgba(32, 12, 0, 0.35),
+        inset 0 2px 0 rgba(255, 255, 255, 0.42);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.12s ease;
+      cursor: pointer;
+    }
+    .hud-btn:hover {
+      filter: brightness(1.06);
+    }
+    .hud-btn:active {
+      transform: translateY(2px);
+      box-shadow:
+        0 2px 0 #4e2307,
+        0 3px 6px rgba(32, 12, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .hud-btn-pause {
+      background: linear-gradient(180deg, #ffda57 0%, #f59e0b 100%);
+      color: #4a2104;
+    }
+
+    .hud-btn-restart {
+      background: linear-gradient(180deg, #87db43 0%, #4ea81e 100%);
+      color: #ffffff;
+    }
+
+    .hud-pill {
+      border: 2.5px solid #4e2307;
+      box-shadow:
+        0 4px 0 #4e2307,
+        0 6px 12px rgba(32, 12, 0, 0.32),
+        inset 0 2px 0 rgba(255, 255, 255, 0.36);
+      background: linear-gradient(180deg, #fde2a4 0%, #f2b454 100%);
+      color: #4a2104;
+    }
+
+    .timer-pill {
+      border: 2.5px solid #4e2307;
+      box-shadow:
+        0 4px 0 #4e2307,
+        0 6px 12px rgba(32, 12, 0, 0.32),
+        inset 0 2px 0 rgba(255, 255, 255, 0.36);
+      background: linear-gradient(180deg, #3ac3eb 0%, #158ec4 100%);
+      color: #ffffff;
+      text-shadow: 0 2px 0 rgba(12, 54, 80, 0.6);
+      transition: transform 0.1s ease, filter 0.15s ease, background 0.25s ease;
+      cursor: pointer;
+    }
+    .timer-pill:active {
+      transform: translateY(2px);
+      box-shadow:
+        0 2px 0 #4e2307,
+        0 3px 6px rgba(32, 12, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+    .timer-pill.urgent {
+      background: linear-gradient(180deg, #ff705c 0%, #dc3528 100%);
+      animation: urgentPulse 0.85s ease-in-out infinite;
+    }
+    .timer-pill.off {
+      background: linear-gradient(180deg, #d8b482 0%, #b0824c 100%);
+      color: #4a2104;
+      text-shadow: none;
+    }
+
+    @keyframes urgentPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(38, 16, 4, 0.56);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease;
+    }
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      border-radius: 28px;
+      border: 4px solid #4e2307;
+      background: linear-gradient(180deg, #fff1cf 0%, #f5cb78 100%);
+      box-shadow:
+        0 10px 0 #4e2307,
+        0 20px 44px rgba(24, 9, 0, 0.5),
+        inset 0 3px 0 rgba(255, 255, 255, 0.7);
+      padding: 28px 24px 24px;
+      text-align: center;
+      transform: scale(0.86) translateY(16px);
+      transition: transform 0.28s cubic-bezier(0.22, 1.25, 0.36, 1);
+    }
+    .modal-backdrop.open .modal-card {
+      transform: scale(1) translateY(0);
+    }
+
+    .action-btn {
+      width: 100%;
+      border-radius: 18px;
+      border: 3px solid #3f1d07;
+      padding: 13px 20px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.12s ease;
+    }
+    .action-btn:hover {
+      filter: brightness(1.06);
+    }
+    .action-btn:active {
+      transform: translateY(3px);
+    }
+
+    .btn-green {
+      background: linear-gradient(180deg, #86e03f 0%, #44a518 100%);
+      color: #ffffff;
+      text-shadow: 0 2px 0 rgba(22, 70, 5, 0.65);
+      box-shadow:
+        0 5px 0 #26590d,
+        0 8px 16px rgba(32, 12, 0, 0.28),
+        inset 0 2px 0 rgba(255, 255, 255, 0.45);
+    }
+    .btn-green:active {
+      box-shadow: 0 2px 0 #26590d, inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .btn-amber {
+      background: linear-gradient(180deg, #ffda60 0%, #f19a14 100%);
+      color: #4a2104;
+      box-shadow:
+        0 5px 0 #7b4204,
+        0 8px 14px rgba(32, 12, 0, 0.22),
+        inset 0 2px 0 rgba(255, 255, 255, 0.5);
+    }
+    .btn-amber:active {
+      box-shadow: 0 2px 0 #7b4204, inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+
+    .btn-coral {
+      background: linear-gradient(180deg, #ff7961 0%, #d93b29 100%);
+      color: #ffffff;
+      text-shadow: 0 2px 0 rgba(92, 16, 10, 0.65);
+      box-shadow:
+        0 5px 0 #741a10,
+        0 8px 16px rgba(32, 12, 0, 0.28),
+        inset 0 2px 0 rgba(255, 255, 255, 0.4);
+    }
+    .btn-coral:active {
+      box-shadow: 0 2px 0 #741a10, inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+
+    .toggle-chip {
+      border: 2.5px solid #5a2b0b;
+      background: #fae0a5;
+      color: #4a2104;
+      border-radius: 14px;
+      padding: 8px 14px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .toggle-chip:active {
+      transform: scale(0.98);
+    }
+
+    .title-stroke {
+      color: #4a2104;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .hud-safe-top {
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(14px, env(safe-area-inset-right));
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" aria-label="Wood Screw Puzzle Board"></canvas>
+
+  <!-- Minimal Wood-Matched HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 pointer-events-none hud-safe-top">
+    <div class="mx-auto flex items-center justify-between gap-2" style="max-width: 680px;">
+      <!-- Top-left: Pause & Restart -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btnPause" class="hud-btn hud-btn-pause" aria-label="Pause" title="Pause">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="4" width="4.8" height="16" rx="2.2" />
+            <rect x="13.2" y="4" width="4.8" height="16" rx="2.2" />
+          </svg>
+        </button>
+        <button id="btnRestart" class="hud-btn hud-btn-restart" aria-label="Restart Level" title="Restart">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5" />
+            <polyline points="20 3.5 20 8.5 15 8.5" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Top-center: Level Pill -->
+      <div class="hud-pill px-5 py-1.5 rounded-full pointer-events-none select-none">
+        <span id="levelLabel" class="font-bold tracking-wider text-base sm:text-lg leading-none whitespace-nowrap">LEVEL 1</span>
+      </div>
+
+      <!-- Top-right: Countdown Timer Pill (click to toggle ON/OFF) -->
+      <button id="timerPill" class="timer-pill px-3.5 py-1.5 rounded-full min-w-[78px] text-center pointer-events-auto font-bold text-base sm:text-lg leading-none tabular-nums" title="Tap to toggle timer">
+        <span id="timerLabel">02:00</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Pause Overlay -->
+  <div id="pauseModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+    <div class="modal-card">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-3 border-[3px] border-[#4e2307] bg-gradient-to-b from-[#ffda57] to-[#f59e0b] shadow-[0_4px_0_#4e2307]">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="#4a2104">
+          <rect x="6" y="4" width="4.8" height="16" rx="2.2" />
+          <rect x="13.2" y="4" width="4.8" height="16" rx="2.2" />
+        </svg>
+      </div>
+      <h2 id="pauseTitle" class="text-2xl font-bold tracking-wide title-stroke mb-1">PAUSED</h2>
+      <p id="pauseProgress" class="text-[#6d3812] font-semibold text-sm mb-4">Levels Passed: 0</p>
+
+      <div class="flex flex-col gap-2.5 mb-5">
+        <button id="btnToggleSound" class="toggle-chip" type="button">
+          <span>Sound Effects</span>
+          <span id="soundState" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#4ea81e] text-white">ON</span>
+        </button>
+        <button id="btnToggleTimer" class="toggle-chip" type="button">
+          <span>Countdown Timer</span>
+          <span id="timerState" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#158ec4] text-white">ON</span>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <button id="btnResume" class="action-btn btn-green" type="button">Resume</button>
+        <button id="btnPauseRestart" class="action-btn btn-amber" type="button">Restart Level</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Completed Overlay -->
+  <div id="winModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="modal-card">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-full mb-3 border-[3px] border-[#4e2307] bg-gradient-to-b from-[#ffe46b] to-[#f39c12] shadow-[0_4px_0_#4e2307]">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="#fffdf5" stroke="#6c3900" stroke-width="1.3">
+          <path d="M12 2.4l2.92 5.91 6.53.95-4.72 4.6 1.11 6.5L12 17.3l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.4z" />
+        </svg>
+      </div>
+      <h2 id="winTitle" class="text-[1.7rem] font-bold tracking-wide title-stroke leading-tight mb-1">LEVEL COMPLETED</h2>
+      <p id="winSub" class="text-[#6d3812] font-semibold text-sm mb-6">Level 1 cleared!</p>
+      <button id="btnNextLevel" class="action-btn btn-green" type="button">Next Level</button>
+    </div>
+  </div>
+
+  <!-- Out of Time / Fail Overlay -->
+  <div id="failModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="failTitle">
+    <div class="modal-card">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-full mb-3 border-[3px] border-[#4e2307] bg-gradient-to-b from-[#ff8672] to-[#dc3528] shadow-[0_4px_0_#4e2307]">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fffdf5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4l2.5 1.5" />
+          <path d="M9 2h6" />
+        </svg>
+      </div>
+      <h2 id="failTitle" class="text-[1.7rem] font-bold tracking-wide title-stroke leading-tight mb-1">TIME'S UP</h2>
+      <p id="failSub" class="text-[#6d3812] font-semibold text-sm mb-6">So close! Give it another shot.</p>
+      <button id="btnTryAgain" class="action-btn btn-coral" type="button">Try Again</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // CONSTANTS & PALETTE (Matched closely to reference video_1.mp4)
+      // ============================================================
+      const LOGICAL_W = 460;
+      const LOGICAL_H = 590;
+      const BOARD_W = 420;
+      const BOARD_H = 550;
+      const BOARD_R = 24;
+      const HOLE_R = 13.5;         // Visual radius of board/plate circular holes
+      const SCREW_R = 16.5;        // Visual radius of golden Phillips screw head
+      const PEG_R = 15.5;          // Collision radius so swinging wooden plates stop cleanly on screw heads
+      const HOLE_ALIGN_TOL = 11.5; // Tolerance for initial/snapping hole alignment
+      const HOLE_ALIGN_STRICT = 6.5; // Strict alignment tolerance when checking if a swinging plate hole is truly open
+      const HOLE_CLEAR_R = 11.0;   // Circular clearance radius required around an empty hole to insert a screw
+      const SCREW_HIT_R = 30;      // Generous touch hitbox for screws
+      const HOLE_HIT_R = 30;       // Generous touch hitbox for empty holes
+      const GRAVITY_Y = 1.15;      // Smooth weighted hardwood hang & fall gravity
+
+      const PALETTE = {
+        red:    { top: '#df453b', side: '#a6261f', edge: '#521511', hi: 'rgba(255,210,198,0.34)', grain: 'rgba(92,16,12,0.14)' },
+        green:  { top: '#68b030', side: '#447b1c', edge: '#26490d', hi: 'rgba(225,255,190,0.30)', grain: 'rgba(30,68,8,0.14)' },
+        yellow: { top: '#e4c23a', side: '#a6871b', edge: '#59460c', hi: 'rgba(255,250,205,0.40)', grain: 'rgba(110,80,10,0.14)' },
+        purple: { top: '#7f42bc', side: '#552586', edge: '#2f114d', hi: 'rgba(232,208,255,0.28)', grain: 'rgba(42,10,72,0.16)' },
+        teal:   { top: '#18a87e', side: '#0f7456', edge: '#07402e', hi: 'rgba(195,255,235,0.30)', grain: 'rgba(6,62,45,0.14)' },
+        blue:   { top: '#2b84dc', side: '#1a5a9e', edge: '#0e3259', hi: 'rgba(205,235,255,0.34)', grain: 'rgba(10,42,82,0.16)' },
+      };
+
+      const CONFETTI_COLORS = [
+        '#ff4f5e', '#ffb82e', '#ffe44d', '#58cf3e',
+        '#25b8f5', '#9d59e8', '#ff77c8', '#20c997',
+      ];
+
+      // ============================================================
+      // PROCEDURAL WEB AUDIO (Zero external files)
+      // ============================================================
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+        }
+        unlock() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+        tone(freqStart, freqEnd, dur, type = 'triangle', gainPeak = 0.14, delay = 0) {
+          if (!this.enabled) return;
+          this.unlock();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freqStart, now);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + dur);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        }
+        unscrew() {
+          this.tone(360, 780, 0.11, 'triangle', 0.13, 0);
+          this.tone(720, 1180, 0.08, 'sine', 0.08, 0.055);
+        }
+        screwIn() {
+          this.tone(720, 310, 0.11, 'triangle', 0.14, 0);
+          this.tone(175, 95, 0.09, 'sine', 0.16, 0.085);
+        }
+        blocked() {
+          this.tone(190, 115, 0.085, 'square', 0.075, 0);
+          this.tone(150, 95, 0.075, 'triangle', 0.09, 0.04);
+        }
+        pegTap(strength = 0.5) {
+          const g = clamp(0.03 + strength * 0.09, 0.03, 0.11);
+          this.tone(260, 120, 0.055, 'triangle', g, 0);
+        }
+        plateDrop() {
+          this.tone(240, 145, 0.13, 'triangle', 0.12, 0);
+          this.tone(523.25, 659.25, 0.14, 'sine', 0.1, 0.02);
+          this.tone(783.99, 1046.5, 0.18, 'sine', 0.08, 0.07);
+        }
+        win() {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, i) => {
+            this.tone(n, n * 1.01, 0.28, 'triangle', 0.13, i * 0.09);
+            this.tone(n * 2, n * 2, 0.22, 'sine', 0.05, i * 0.09 + 0.02);
+          });
+        }
+        fail() {
+          this.tone(330, 240, 0.22, 'triangle', 0.13, 0);
+          this.tone(240, 165, 0.34, 'triangle', 0.12, 0.18);
+        }
+      }
+      const sfx = new SoundFX();
+
+      // ============================================================
+      // SEEDED PRNG (Mulberry32)
+      // ============================================================
+      function createRng(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // ============================================================
+      // GEOMETRY HELPERS (Shared identically across Render, Physics & Blocking)
+      // ============================================================
+      function roundRectPath(ctx, x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.lineTo(x + w - rr, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+        ctx.lineTo(x + w, y + h - rr);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+        ctx.lineTo(x + rr, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+        ctx.lineTo(x, y + rr);
+        ctx.quadraticCurveTo(x, y, x + rr, y);
+        ctx.closePath();
+      }
+
+      function pointInRoundedRect(px, py, hw, hh, r, margin = 0) {
+        const w = Math.max(0, hw - margin);
+        const h = Math.max(0, hh - margin);
+        const rr = Math.min(r, w, h);
+        const ax = Math.abs(px);
+        const ay = Math.abs(py);
+        if (ax > w || ay > h) return false;
+        if (ax <= w - rr || ay <= h - rr) return true;
+        const dx = ax - (w - rr);
+        const dy = ay - (h - rr);
+        return dx * dx + dy * dy <= rr * rr;
+      }
+
+      function worldToLocalPoint(wx, wy, cx, cy, angle) {
+        const dx = wx - cx;
+        const dy = wy - cy;
+        const c = Math.cos(-angle);
+        const s = Math.sin(-angle);
+        return { x: dx * c - dy * s, y: dx * s + dy * c };
+      }
+
+      function localToWorldPoint(lx, ly, cx, cy, angle) {
+        const c = Math.cos(angle);
+        const s = Math.sin(angle);
+        return { x: cx + lx * c - ly * s, y: cy + lx * s + ly * c };
+      }
+
+      function distSq(ax, ay, bx, by) {
+        const dx = ax - bx;
+        const dy = ay - by;
+        return dx * dx + dy * dy;
+      }
+
+      function clamp(v, lo, hi) {
+        return Math.max(lo, Math.min(hi, v));
+      }
+
+      function easeOutCubic(t) {
+        return 1 - Math.pow(1 - t, 3);
+      }
+
+      function easeOutBack(t) {
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+
+      // Exact signed distance from local point (px, py) to a rounded rectangle centered at (0,0)
+      function sdfRoundedRect(px, py, hw, hh, r) {
+        const rr = Math.min(r, hw, hh);
+        const qx = Math.abs(px) - (hw - rr);
+        const qy = Math.abs(py) - (hh - rr);
+        return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rr;
+      }
+
+      // Exact signed distance from local point (lx, ly) to the outer contour of a plate (< 0 inside)
+      function getLocalPlateSDF(shape, lx, ly) {
+        if (shape.type === 'bar') {
+          return sdfRoundedRect(lx, ly, shape.w / 2, shape.h / 2, shape.r);
+        }
+        if (shape.type === 'cross') {
+          return Math.min(
+            sdfRoundedRect(lx, ly, shape.hw, shape.ht, shape.r),
+            sdfRoundedRect(lx, ly, shape.vt, shape.vh, shape.r)
+          );
+        }
+        if (shape.type === 'ring') {
+          return Math.hypot(lx, ly) - shape.outerR;
+        }
+        return 9999;
+      }
+
+      // Check if a point in plate-local coordinates lies inside the plate's SOLID material (excluding its own holes)
+      function isLocalPointInShape(shape, lx, ly, margin = 0) {
+        if (shape.type === 'bar') {
+          return pointInRoundedRect(lx, ly, shape.w / 2, shape.h / 2, shape.r, margin);
+        }
+        if (shape.type === 'cross') {
+          const inH = pointInRoundedRect(lx, ly, shape.hw, shape.ht, shape.r, margin);
+          const inV = pointInRoundedRect(lx, ly, shape.vt, shape.vh, shape.r, margin);
+          return inH || inV;
+        }
+        if (shape.type === 'ring') {
+          const outer = Math.max(0, shape.outerR - margin);
+          return lx * lx + ly * ly <= outer * outer;
+        }
+        return false;
+      }
+
+      function plateHasAlignedHole(plate, wx, wy, tol = HOLE_ALIGN_TOL) {
+        const sc = getPlateShapeCenterWorld(plate);
+        const tolSq = tol * tol;
+        for (let i = 0; i < plate.holes.length; i++) {
+          const h = plate.holes[i];
+          const hw = localToWorldPoint(h.x, h.y, sc.x, sc.y, plate.body.angle);
+          if (distSq(wx, wy, hw.x, hw.y) <= tolSq) {
+            return i;
+          }
+        }
+        return -1;
+      }
+
+      function getPlateShapeCenterWorld(plate) {
+        // Maps body.position back to the shape's logical origin using stored CoM offset
+        const ox = -plate.comOffset.x;
+        const oy = -plate.comOffset.y;
+        return localToWorldPoint(ox, oy, plate.body.position.x, plate.body.position.y, plate.body.angle);
+      }
+
+      function getPlateHoleWorld(plate, holeIdx) {
+        const sc = getPlateShapeCenterWorld(plate);
+        const h = plate.holes[holeIdx];
+        return localToWorldPoint(h.x, h.y, sc.x, sc.y, plate.body.angle);
+      }
+
+      function isPointBlockedByPlate(plate, wx, wy) {
+        if (plate.isFalling) return false;
+        const sc = getPlateShapeCenterWorld(plate);
+        const lp = worldToLocalPoint(wx, wy, sc.x, sc.y, plate.body.angle);
+        // Check if ANY part of the wooden plate intrudes inside the empty hole's circular clearance
+        if (getLocalPlateSDF(plate.shape, lp.x, lp.y) >= HOLE_CLEAR_R) {
+          return false;
+        }
+        // Only allow if one of the plate's own circular holes aligns cleanly over the board hole
+        if (plateHasAlignedHole(plate, wx, wy, HOLE_ALIGN_STRICT) >= 0) {
+          return false;
+        }
+        return true;
+      }
+
+      // Compute exact union outline points for a rounded cross so rendering has zero interior seam lines!
+      function traceCrossPath(ctx, hw, ht, vt, vh, r) {
+        const cr = Math.min(r, ht, vt, Math.max(2, hw - vt), Math.max(2, vh - ht));
+        const ir = Math.min(6, hw - vt, vh - ht); // Subtle fillet at inner 90° corners
+        ctx.beginPath();
+        // Start top edge left of top arm
+        ctx.moveTo(-vt + cr, -vh);
+        ctx.lineTo(vt - cr, -vh);
+        ctx.quadraticCurveTo(vt, -vh, vt, -vh + cr);
+        // Down to top-right inner corner
+        ctx.lineTo(vt, -ht - ir);
+        ctx.quadraticCurveTo(vt, -ht, vt + ir, -ht);
+        // Right arm top
+        ctx.lineTo(hw - cr, -ht);
+        ctx.quadraticCurveTo(hw, -ht, hw, -ht + cr);
+        ctx.lineTo(hw, ht - cr);
+        ctx.quadraticCurveTo(hw, ht, hw - cr, ht);
+        // Bottom-right inner corner
+        ctx.lineTo(vt + ir, ht);
+        ctx.quadraticCurveTo(vt, ht, vt, ht + ir);
+        // Bottom arm
+        ctx.lineTo(vt, vh - cr);
+        ctx.quadraticCurveTo(vt, vh, vt - cr, vh);
+        ctx.lineTo(-vt + cr, vh);
+        ctx.quadraticCurveTo(-vt, vh, -vt, vh - cr);
+        // Bottom-left inner corner
+        ctx.lineTo(-vt, ht + ir);
+        ctx.quadraticCurveTo(-vt, ht, -vt - ir, ht);
+        // Left arm
+        ctx.lineTo(-hw + cr, ht);
+        ctx.quadraticCurveTo(-hw, ht, -hw, ht - cr);
+        ctx.lineTo(-hw, -ht + cr);
+        ctx.quadraticCurveTo(-hw, -ht, -hw + cr, -ht);
+        // Top-left inner corner
+        ctx.lineTo(-vt - ir, -ht);
+        ctx.quadraticCurveTo(-vt, -ht, -vt, -ht - ir);
+        // Back to top-left corner
+        ctx.lineTo(-vt, -vh + cr);
+        ctx.quadraticCurveTo(-vt, -vh, -vt + cr, -vh);
+        ctx.closePath();
+      }
+
+      function tracePlatePath(ctx, shape) {
+        if (shape.type === 'bar') {
+          roundRectPath(ctx, -shape.w / 2, -shape.h / 2, shape.w, shape.h, shape.r);
+        } else if (shape.type === 'cross') {
+          traceCrossPath(ctx, shape.hw, shape.ht, shape.vt, shape.vh, shape.r);
+        } else if (shape.type === 'ring') {
+          ctx.beginPath();
+          ctx.arc(0, 0, shape.outerR, 0, Math.PI * 2);
+          ctx.closePath();
+        }
+      }
+
+      function buildPlatePatternCanvas(colorKey) {
+        const p = PALETTE[colorKey] || PALETTE.red;
+        const c = document.createElement('canvas');
+        c.width = 160;
+        c.height = 160;
+        const g = c.getContext('2d');
+        g.fillStyle = p.top;
+        g.fillRect(0, 0, 160, 160);
+        // Subtle painted wood grain streaks
+        const rng = createRng(colorKey.charCodeAt(0) * 997 + colorKey.charCodeAt(1) * 31);
+        for (let y = 0; y < 160; y += 3) {
+          g.strokeStyle = rng() > 0.5 ? p.grain : 'rgba(255,255,255,0.05)';
+          g.lineWidth = 0.8 + rng() * 1.8;
+          g.beginPath();
+          g.moveTo(0, y);
+          for (let x = 20; x <= 160; x += 20) {
+            g.lineTo(x, y + Math.sin(x * 0.05 + y * 0.1) * (1.2 + rng() * 1.2));
+          }
+          g.stroke();
+        }
+        return c;
+      }
+
+      // ============================================================
+      // SHAPE FACTORY & LEVEL GENERATOR (Infinite & Guaranteed Solvable)
+      // ============================================================
+      function makeBar(x, y, w, h, angle, color, z, localHoles) {
+        return {
+          shape: { type: 'bar', w, h, r: Math.min(11, h * 0.36) },
+          x, y, angle, color, z,
+          holes: localHoles,
+        };
+      }
+
+      function makeBarBetween(x1, y1, x2, y2, thickness, overhang, color, z) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        const cx = (x1 + x2) / 2;
+        const cy = (y1 + y2) / 2;
+        const angle = Math.atan2(dy, dx);
+        const halfLen = len / 2;
+        return makeBar(cx, cy, len + overhang * 2, thickness, angle, color, z, [
+          { x: -halfLen, y: 0 },
+          { x: halfLen, y: 0 },
+        ]);
+      }
+
+      function makeCross(x, y, hw, vh, armHalfT, color, z, localHoles) {
+        return {
+          shape: { type: 'cross', hw, vh, ht: armHalfT, vt: armHalfT, r: 9.5 },
+          x, y, angle: 0, color, z,
+          holes: localHoles,
+        };
+      }
+
+      function makeRing(x, y, outerR, color, z) {
+        return {
+          shape: { type: 'ring', outerR },
+          x, y, angle: 0, color, z,
+          holes: [{ x: 0, y: 0 }],
+        };
+      }
+
+      // Static local point check for level generator validation
+      function isBoardPointBlockedByDef(def, wx, wy) {
+        const lp = worldToLocalPoint(wx, wy, def.x, def.y, def.angle);
+        if (!isLocalPointInShape(def.shape, lp.x, lp.y, 1.5)) return false;
+        for (const h of def.holes) {
+          const hw = localToWorldPoint(h.x, h.y, def.x, def.y, def.angle);
+          if (distSq(wx, wy, hw.x, hw.y) <= HOLE_ALIGN_TOL * HOLE_ALIGN_TOL) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      function snapHoleList(boardHoles, x, y, occupied = false) {
+        for (const bh of boardHoles) {
+          if (distSq(bh.x, bh.y, x, y) <= 25) {
+            if (occupied) bh.hasScrew = true;
+            return bh;
+          }
+        }
+        const hole = { x: Math.round(x), y: Math.round(y), hasScrew: occupied };
+        boardHoles.push(hole);
+        return hole;
+      }
+
+      // Curated handcrafted milestone levels (incl. exact recreation of video_1.mp4 Level 11!)
+      function buildLevel1() {
+        // Gentle, welcoming intro: 4 plates, 3 crisp empty white holes
+        const defs = [
+          makeBar(0, -56, 336, 38, 0, 'red', 10, [{ x: -92, y: 0 }, { x: 92, y: 0 }]),
+          makeBar(0, 48, 336, 38, 0, 'red', 11, [{ x: -92, y: 0 }, { x: 92, y: 0 }]),
+          makeRing(-92, -56, 36, 'teal', 20),
+          makeCross(92, -4, 78, 72, 18.5, 'green', 21, [{ x: 0, y: -52 }, { x: 0, y: 52 }]),
+        ];
+        const extraEmpty = [
+          { x: 0, y: -178 },
+          { x: -92, y: 158 },
+          { x: 92, y: 158 },
+        ];
+        return finalizeLevelDef(1, defs, extraEmpty);
+      }
+
+      function buildLevel2() {
+        // Teaches swinging pivots & diagonal connectors (2 empty white holes)
+        const defs = [
+          makeBarBetween(-32, -48, 32, 56, 34, 22, 'blue', 5),
+          makeBar(0, -96, 352, 36, 0, 'red', 10, [{ x: -96, y: 0 }, { x: 96, y: 0 }]),
+          makeBar(0, 8, 352, 36, 0, 'red', 11, [{ x: -96, y: 0 }, { x: 96, y: 0 }]),
+          makeBar(0, 112, 352, 36, 0, 'red', 12, [{ x: -96, y: 0 }, { x: 96, y: 0 }]),
+          makeCross(-96, -44, 84, 70, 18.5, 'yellow', 20, [{ x: 0, y: -52 }, { x: 0, y: 52 }, { x: 64, y: -4 }]),
+          makeRing(96, -96, 35, 'teal', 21),
+          makeRing(32, 56, 33, 'purple', 22),
+          makeRing(-96, 112, 35, 'green', 23),
+        ];
+        // Clean connector alignment: adjust blue bar directly to yellow right hole (-32, -48) and purple ring (32, 56)
+        const extraEmpty = [
+          { x: 0, y: -196 },
+          { x: 96, y: 186 },
+        ];
+        return finalizeLevelDef(2, defs, extraEmpty);
+      }
+
+      function buildLevel3() {
+        // Dual cross + vertical blue rail (2 empty white holes)
+        const defs = [
+          makeBarBetween(0, -108, 0, 108, 34, 24, 'blue', 5),
+          makeBar(0, -108, 362, 36, 0, 'red', 10, [{ x: -96, y: 0 }, { x: 0, y: 0 }, { x: 96, y: 0 }]),
+          makeBar(0, 0, 362, 36, 0, 'red', 11, [{ x: -96, y: 0 }, { x: 96, y: 0 }]),
+          makeBar(0, 108, 362, 36, 0, 'red', 12, [{ x: -96, y: 0 }, { x: 0, y: 0 }, { x: 96, y: 0 }]),
+          makeCross(-96, -54, 80, 72, 18.5, 'green', 20, [{ x: 0, y: -54 }, { x: 0, y: 54 }]),
+          makeCross(96, 54, 80, 72, 18.5, 'purple', 21, [{ x: 0, y: -54 }, { x: 0, y: 54 }]),
+          makeRing(96, -108, 36, 'teal', 22),
+          makeRing(-96, 108, 36, 'yellow', 23),
+        ];
+        const extraEmpty = [
+          { x: 0, y: -198 },
+          { x: 0, y: 196 },
+        ];
+        return finalizeLevelDef(3, defs, extraEmpty);
+      }
+
+      function buildLevel4Showcase() {
+        // EXACT iconic layout from reference video_1.mp4 (frame_01.png)!
+        // 4 horizontal red bars, 1 diagonal blue connector, green/yellow/purple crosses, 2 teal rings, 1 top white empty hole!
+        const defs = [
+          makeBarBetween(-32, 6, 32, 98, 34, 24, 'blue', 5),
+          makeBar(0, -132, 368, 36, 0, 'red', 10, [{ x: -96, y: 0 }, { x: 96, y: 0 }]),
+          makeBar(0, -40, 368, 36, 0, 'red', 11, [{ x: -96, y: 0 }, { x: 96, y: 0 }]),
+          makeBar(0, 52, 368, 36, 0, 'red', 12, [{ x: -96, y: 0 }, { x: 96, y: 0 }]),
+          makeBar(0, 144, 368, 36, 0, 'red', 13, [{ x: -96, y: 0 }, { x: 96, y: 0 }]),
+          makeRing(-96, -132, 36, 'teal', 20),
+          makeCross(96, -86, 82, 65, 18.5, 'green', 21, [{ x: 0, y: -46 }, { x: 0, y: 46 }]),
+          makeCross(-96, 6, 84, 65, 18.5, 'yellow', 22, [{ x: 0, y: -46 }, { x: 0, y: 46 }, { x: 64, y: 0 }]),
+          makeCross(96, 98, 84, 65, 18.5, 'purple', 23, [{ x: 0, y: -46 }, { x: 0, y: 46 }, { x: -64, y: 0 }]),
+          makeRing(-96, 144, 36, 'teal', 24),
+        ];
+        const extraEmpty = [
+          { x: 0, y: -206 },
+        ];
+        return finalizeLevelDef(4, defs, extraEmpty);
+      }
+
+      // Procedural infinite generator (Levels 5, 6, 7, ... ∞)
+      function buildProceduralLevel(levelNum) {
+        const crossColors = ['green', 'yellow', 'purple'];
+        const ringColors = ['teal', 'green', 'yellow', 'purple'];
+        const barColors = ['red', 'red', 'red']; // Keep signature red horizontal bars prominently
+
+        // Try multiple candidate sub-seeds until validated cleanly solvable with 1–3 guaranteed empty holes
+        for (let attempt = 0; attempt < 25; attempt++) {
+          const rng = createRng(levelNum * 100003 + attempt * 7919 + 4219);
+          const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+          const shuffle = (arr) => {
+            const copy = arr.slice();
+            for (let i = copy.length - 1; i > 0; i--) {
+              const j = Math.floor(rng() * (i + 1));
+              [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+          };
+
+          const mirrorX = rng() > 0.5 ? -1 : 1;
+          const tier = levelNum <= 7 ? 0 : levelNum <= 13 ? 1 : 2;
+          const desiredEmpty = levelNum <= 6 ? 2 : rng() > 0.45 ? 1 : 2;
+
+          const archetype = (levelNum + attempt) % 5;
+          const defs = [];
+          const extraEmpty = [];
+          const rowStep = 92;
+          const xL = -96 * mirrorX;
+          const xR = 96 * mirrorX;
+          const barW = 368;
+          const cShuffle = shuffle(crossColors);
+          const rColor1 = pick(ringColors);
+          const rColor2 = pick(ringColors.filter(c => c !== rColor1)) || 'teal';
+
+          if (archetype === 0) {
+            // 4-row stacked weave with diagonal blue bridge (variants of the iconic layout)
+            const ys = [-132, -40, 52, 144];
+            const crossGapA = 0;
+            const crossGapB = rng() > 0.5 ? 1 : 2;
+            const crossGapC = 2;
+
+            defs.push(makeBarBetween(-32 * mirrorX, (ys[1] + ys[2]) / 2, 32 * mirrorX, (ys[2] + ys[3]) / 2, 34, 24, 'blue', 5));
+            if (tier >= 2 && rng() > 0.35) {
+              defs.push(makeBarBetween(32 * mirrorX, (ys[0] + ys[1]) / 2, -32 * mirrorX, (ys[1] + ys[2]) / 2, 32, 22, 'blue', 4));
+            }
+            ys.forEach((y, i) => {
+              defs.push(makeBar(0, y, barW, 36, 0, pick(barColors), 10 + i, [{ x: -96, y: 0 }, { x: 96, y: 0 }]));
+            });
+
+            defs.push(makeRing(xL, ys[0], 36, rColor1, 20));
+            const topCrossRightHole = (tier >= 2 && rng() > 0.35)
+              ? [{ x: 0, y: -46 }, { x: 0, y: 46 }, { x: -64 * mirrorX, y: 0 }]
+              : [{ x: 0, y: -46 }, { x: 0, y: 46 }];
+            defs.push(makeCross(xR, (ys[crossGapA] + ys[crossGapA + 1]) / 2, 82, 65, 18.5, cShuffle[0], 21, topCrossRightHole));
+
+            if (crossGapB === 1) {
+              const midHoles = [{ x: 0, y: -46 }, { x: 0, y: 46 }, { x: 64 * mirrorX, y: 0 }];
+              defs.push(makeCross(xL, (ys[1] + ys[2]) / 2, 84, 65, 18.5, cShuffle[1], 22, midHoles));
+            } else {
+              defs.push(makeRing(xL, ys[1], 34, rColor2, 22));
+            }
+
+            defs.push(makeCross(xR, (ys[crossGapC] + ys[crossGapC + 1]) / 2, 84, 65, 18.5, cShuffle[2], 23, [
+              { x: 0, y: -46 }, { x: 0, y: 46 }, { x: -64 * mirrorX, y: 0 },
+            ]));
+
+            if (rng() > 0.25) {
+              defs.push(makeRing(xL, ys[3], 36, rColor2, 24));
+            }
+            if (crossGapB !== 1) {
+              defs.push(makeBarBetween(xL, ys[2], 32 * mirrorX, (ys[2] + ys[3]) / 2, 30, 20, 'blue', 6));
+            }
+
+            extraEmpty.push({ x: 0, y: -206 });
+            if (desiredEmpty >= 2) extraEmpty.push({ x: 0, y: 212 });
+          } else if (archetype === 1) {
+            // Twin blue vertical rails with 3 red crossbars and staggered crosses
+            const ys = [-116, -4, 108];
+            const railX = 0;
+            defs.push(makeBarBetween(railX, ys[0], railX, ys[2], 34, 24, 'blue', 5));
+            if (tier >= 1) {
+              defs.push(makeBarBetween(xL, ys[0], xR, ys[2], 30, 20, 'blue', 4));
+            }
+            ys.forEach((y, i) => {
+              const hs = i === 1 ? [{ x: -96, y: 0 }, { x: 0, y: 0 }, { x: 96, y: 0 }] : [{ x: -96, y: 0 }, { x: 96, y: 0 }];
+              if (i !== 1) hs.push({ x: 0, y: 0 });
+              defs.push(makeBar(0, y, barW, 36, 0, 'red', 10 + i, hs));
+            });
+            defs.push(makeCross(xL, (ys[0] + ys[1]) / 2, 82, 74, 18.5, cShuffle[0], 20, [{ x: 0, y: -56 }, { x: 0, y: 56 }]));
+            defs.push(makeCross(xR, (ys[1] + ys[2]) / 2, 82, 74, 18.5, cShuffle[1], 21, [{ x: 0, y: -56 }, { x: 0, y: 56 }]));
+            defs.push(makeRing(xR, ys[0], 36, rColor1, 22));
+            defs.push(makeRing(xL, ys[2], 36, rColor2, 23));
+            if (tier >= 2) {
+              defs.push(makeRing(0, ys[1], 32, cShuffle[2], 24));
+            }
+
+            extraEmpty.push({ x: 0, y: -198 });
+            if (desiredEmpty >= 2) extraEmpty.push({ x: 0, y: 198 });
+            if (desiredEmpty >= 3) extraEmpty.push({ x: -120 * mirrorX, y: -198 });
+          } else if (archetype === 2) {
+            // Double diamond X-bars behind 4 horizontal red bars
+            const ys = [-130, -38, 54, 146];
+            defs.push(makeBarBetween(xL, ys[0], xR, ys[2], 32, 22, 'blue', 4));
+            defs.push(makeBarBetween(xR, ys[1], xL, ys[3], 32, 22, 'blue', 5));
+            ys.forEach((y, i) => {
+              defs.push(makeBar(0, y, barW, 35, 0, 'red', 10 + i, [{ x: -96, y: 0 }, { x: 96, y: 0 }]));
+            });
+            defs.push(makeCross(xL, (ys[1] + ys[2]) / 2, 80, 65, 18, cShuffle[0], 21, [{ x: 0, y: -46 }, { x: 0, y: 46 }]));
+            defs.push(makeCross(xR, (ys[0] + ys[1]) / 2, 80, 65, 18, cShuffle[1], 22, [{ x: 0, y: -46 }, { x: 0, y: 46 }]));
+            defs.push(makeRing(xR, ys[3], 36, rColor1, 23));
+            defs.push(makeRing(xL, ys[0], 35, rColor2, 24));
+            if (tier >= 1) {
+              defs.push(makeRing(xR, ys[2], 34, cShuffle[2], 25));
+            }
+
+            extraEmpty.push({ x: 0, y: -206 });
+            if (desiredEmpty >= 2) extraEmpty.push({ x: -96 * mirrorX, y: 214 });
+          } else if (archetype === 3) {
+            // Symmetric cross crown — 3 bars + 3 crosses + ring caps
+            const ys = [-116, -24, 68];
+            const yBot = 160;
+            defs.push(makeBarBetween(xL, ys[1], 0, yBot, 32, 22, 'blue', 4));
+            defs.push(makeBarBetween(xR, ys[1], 0, yBot, 32, 22, 'blue', 5));
+            defs.push(makeBar(0, ys[0], barW, 36, 0, 'red', 10, [{ x: -96, y: 0 }, { x: 96, y: 0 }]));
+            defs.push(makeBar(0, ys[1], barW, 36, 0, 'red', 11, [{ x: -96, y: 0 }, { x: 96, y: 0 }]));
+            defs.push(makeBar(0, ys[2], barW, 36, 0, 'red', 12, [{ x: -96, y: 0 }, { x: 96, y: 0 }]));
+            defs.push(makeCross(xL, (ys[0] + ys[1]) / 2, 78, 65, 18.5, cShuffle[0], 20, [{ x: 0, y: -46 }, { x: 0, y: 46 }]));
+            defs.push(makeCross(xR, (ys[0] + ys[1]) / 2, 78, 65, 18.5, cShuffle[1], 21, [{ x: 0, y: -46 }, { x: 0, y: 46 }]));
+            defs.push(makeCross(0, (ys[2] + yBot) / 2, 82, 65, 18.5, cShuffle[2], 22, [{ x: 0, y: -46 }, { x: 0, y: 46 }]));
+            // Connect center cross top screw to bar 3
+            defs[4].holes.push({ x: 0, y: 0 });
+            defs.push(makeRing(0, yBot, 35, rColor1, 24));
+            if (tier >= 1) {
+              defs.push(makeRing(xL, ys[2], 34, rColor2, 23));
+              defs.push(makeRing(xR, ys[2], 34, rColor2, 25));
+            }
+            extraEmpty.push({ x: 0, y: -198 });
+            if (desiredEmpty >= 2) extraEmpty.push({ x: -116, y: 204 });
+          } else {
+            // Vertical-horizontal tapestry (4 stacked levels with offset middle blue bridge)
+            const ys = [-136, -44, 48, 140];
+            defs.push(makeBarBetween(xL, ys[0], xL, ys[2], 33, 22, 'blue', 4));
+            defs.push(makeBarBetween(xR, ys[1], xR, ys[3], 33, 22, 'blue', 5));
+            ys.forEach((y, i) => {
+              defs.push(makeBar(0, y, barW, 35, 0, i % 2 === 0 ? 'red' : 'red', 10 + i, [{ x: -96, y: 0 }, { x: 96, y: 0 }]));
+            });
+            defs.push(makeCross(0, (ys[0] + ys[1]) / 2, 114, 65, 18.5, cShuffle[0], 20, [
+              { x: -96, y: -46 }, { x: 96, y: 46 }, { x: 0, y: 0 },
+            ].slice(0, 2)));
+            // Replace with clean orthogonal cross at center-right/left so holes always align inside arms!
+            defs.pop();
+            defs.push(makeCross(xR, (ys[0] + ys[1]) / 2, 82, 65, 18.5, cShuffle[0], 20, [{ x: 0, y: -46 }, { x: 0, y: 46 }]));
+            defs.push(makeCross(xL, (ys[2] + ys[3]) / 2, 82, 65, 18.5, cShuffle[1], 21, [{ x: 0, y: -46 }, { x: 0, y: 46 }]));
+            defs.push(makeRing(xL, ys[0], 36, rColor1, 22));
+            defs.push(makeRing(xR, ys[3], 36, rColor2, 23));
+            if (tier >= 2) {
+              defs.push(makeBarBetween(-36 * mirrorX, ys[1], 36 * mirrorX, ys[2], 32, 22, 'blue', 6));
+              // Add matching bar holes for the diagonal bridge
+              defs[3].holes.push({ x: -36 * mirrorX, y: 0 });
+              defs[4].holes.push({ x: 36 * mirrorX, y: 0 });
+              defs.push(makeRing(36 * mirrorX, ys[2], 33, cShuffle[2], 24));
+            }
+            extraEmpty.push({ x: 0, y: -210 });
+            if (desiredEmpty >= 2) extraEmpty.push({ x: 0, y: 212 });
+          }
+
+          // Finalize and verify solvability & uncovered initial empty holes
+          const built = finalizeLevelDef(levelNum, defs, extraEmpty);
+          if (built && built.emptyStartCount >= 1 && built.emptyStartCount <= 3 && verifyLevelSolvable(built)) {
+            return built;
+          }
+        }
+
+        // Guaranteed safe fallback (variant of showcase with level-colored tint shuffle)
+        const fb = buildLevel4Showcase();
+        fb.level = levelNum;
+        return fb;
+      }
+
+      function finalizeLevelDef(levelNum, defs, extraEmpty) {
+        // Sort plates bottom -> top by z
+        defs.sort((a, b) => a.z - b.z);
+
+        // Deduplicate & register all screw holes from plates
+        const boardHoles = [];
+        for (const def of defs) {
+          for (const h of def.holes) {
+            const wp = localToWorldPoint(h.x, h.y, def.x, def.y, def.angle);
+            snapHoleList(boardHoles, wp.x, wp.y, true);
+          }
+        }
+
+        // Register guaranteed uncovered extra empty holes (scaled fairly to level toughness)
+        const screwCount = boardHoles.filter(h => h.hasScrew).length;
+        const targetEmpty = (() => {
+          if (defs.length <= 5) return 3;                     // Easy intro
+          if (levelNum <= 10) return 3;                       // Smooth learning curve
+          if (defs.length >= 11 || screwCount >= 10) return 3; // Dense boards get generous gaps
+          return 2;                                           // Balanced challenge (never choked to 1!)
+        })();
+
+        let emptyStartCount = 0;
+        const isCleanGap = (eh, minSpacing = 56) => {
+          if (Math.abs(eh.x) > BOARD_W / 2 - 36 || Math.abs(eh.y) > BOARD_H / 2 - 36) return false;
+          // Ensure full circular breathing room away from every plate edge
+          const blocked = defs.some(d => {
+            const lp = worldToLocalPoint(eh.x, eh.y, d.x, d.y, d.angle);
+            return getLocalPlateSDF(d.shape, lp.x, lp.y) < HOLE_CLEAR_R + 5;
+          });
+          if (blocked) return false;
+          const tooClose = boardHoles.some(bh => distSq(bh.x, bh.y, eh.x, eh.y) < minSpacing * minSpacing);
+          return !tooClose;
+        };
+
+        for (const eh of extraEmpty) {
+          if (emptyStartCount >= targetEmpty) break;
+          if (isCleanGap(eh, 42)) {
+            boardHoles.push({ x: Math.round(eh.x), y: Math.round(eh.y), hasScrew: false });
+            emptyStartCount++;
+          }
+        }
+
+        // Automatically fill symmetrical safe white gaps until reaching the fair toughness target
+        if (emptyStartCount < targetEmpty) {
+          const safeSlots = [
+            { x: 0, y: -210 }, { x: 0, y: 214 },
+            { x: -112, y: -210 }, { x: 112, y: -210 },
+            { x: -112, y: 214 }, { x: 112, y: 214 },
+            { x: -64, y: -210 }, { x: 64, y: -210 },
+            { x: -64, y: 214 }, { x: 64, y: 214 },
+            { x: -158, y: -86 }, { x: 158, y: -86 },
+            { x: -158, y: 6 }, { x: 158, y: 6 },
+            { x: -158, y: 98 }, { x: 158, y: 98 },
+          ];
+          for (const eh of safeSlots) {
+            if (emptyStartCount >= targetEmpty) break;
+            if (isCleanGap(eh, 56)) {
+              boardHoles.push({ x: eh.x, y: eh.y, hasScrew: false });
+              emptyStartCount++;
+            }
+          }
+        }
+
+        // Final safety net if spacing was unusually tight (guarantees >= 1 clear hole)
+        if (emptyStartCount === 0) {
+          const fallbacks = [
+            { x: 0, y: -210 }, { x: 0, y: 214 }, { x: -136, y: -210 }, { x: 136, y: -210 },
+            { x: -136, y: 214 }, { x: 136, y: 214 },
+          ];
+          for (const eh of fallbacks) {
+            if (isCleanGap(eh, 34)) {
+              boardHoles.push({ x: eh.x, y: eh.y, hasScrew: false });
+              emptyStartCount++;
+              break;
+            }
+          }
+        }
+
+        // Verify no starting screw is covered by a solid non-hole part of a higher-layer plate
+        for (const bh of boardHoles) {
+          if (!bh.hasScrew) continue;
+          // Find topmost plate that uses this hole
+          let topIdx = -1;
+          for (let i = 0; i < defs.length; i++) {
+            const d = defs[i];
+            if (d.holes.some(h => {
+              const wp = localToWorldPoint(h.x, h.y, d.x, d.y, d.angle);
+              return distSq(wp.x, wp.y, bh.x, bh.y) <= HOLE_ALIGN_TOL * HOLE_ALIGN_TOL;
+            })) {
+              topIdx = i;
+            }
+          }
+          // Check higher-layer plates don't solidly block this screw
+          for (let i = topIdx + 1; i < defs.length; i++) {
+            if (isBoardPointBlockedByDef(defs[i], bh.x, bh.y)) {
+              return null;
+            }
+          }
+        }
+
+        const durationSec = clamp(65 + defs.length * 10 + screwCount * 5, 100, 240);
+
+        return {
+          level: levelNum,
+          plates: defs,
+          holes: boardHoles,
+          emptyStartCount,
+          durationSec,
+        };
+      }
+
+      // Fast constructive solvability checker: avoids ping-ponging on the same plate
+      // and prefers empty board holes that don't re-pin attached plates!
+      function verifyLevelSolvable(levelDef) {
+        const holes = levelDef.holes.map(h => ({ x: h.x, y: h.y, hasScrew: h.hasScrew }));
+        const alive = levelDef.plates.map((p, i) => ({
+          idx: i,
+          def: p,
+          dead: false,
+          pins: new Set(),
+        }));
+        const holePlateLists = holes.map(() => []);
+
+        holes.forEach((h, hi) => {
+          alive.forEach(p => {
+            const hit = p.def.holes.some(lh => {
+              const wp = localToWorldPoint(lh.x, lh.y, p.def.x, p.def.y, p.def.angle);
+              return distSq(wp.x, wp.y, h.x, h.y) <= HOLE_ALIGN_TOL * HOLE_ALIGN_TOL;
+            });
+            if (hit) {
+              holePlateLists[hi].push(p.idx);
+              if (h.hasScrew) p.pins.add(hi);
+            }
+          });
+        });
+
+        const isUncoveredEmpty = (hi) => {
+          const h = holes[hi];
+          if (h.hasScrew) return false;
+          for (const p of alive) {
+            if (!p.dead && isBoardPointBlockedByDef(p.def, h.x, h.y)) return false;
+          }
+          return true;
+        };
+
+        const aliveCountAtHole = (hi) => {
+          let c = 0;
+          for (const pi of holePlateLists[hi]) {
+            if (!alive[pi].dead) c++;
+          }
+          return c;
+        };
+
+        // Run a smart greedy release: try moving a screw from a live plate to an uncovered empty hole
+        // preferring holes with the fewest live plates attached (so screws park cleanly on empty board wood!).
+        let lastMove = '';
+        for (let step = 0; step < 120; step++) {
+          if (alive.every(p => p.dead)) return true;
+
+          const freeHoles = [];
+          for (let hi = 0; hi < holes.length; hi++) {
+            if (isUncoveredEmpty(hi)) freeHoles.push(hi);
+          }
+          if (freeHoles.length === 0) return false;
+          freeHoles.sort((a, b) => aliveCountAtHole(a) - aliveCountAtHole(b));
+
+          const activePlates = alive.filter(p => !p.dead && p.pins.size > 0);
+          if (activePlates.length === 0) return true;
+
+          // Score candidate moves (fromScrewHole -> toFreeHole)
+          // Note: when a plate has only 1 pin left, gravity swings it away from its other holes,
+          // so placing a screw into a previously vacated hole of a 1-pin plate does NOT re-pin it!
+          let bestMove = null;
+          let bestScore = -Infinity;
+          for (const p of activePlates) {
+            for (const srcHi of p.pins) {
+              for (const dstHi of freeHoles) {
+                const sig = `${srcHi}>${dstHi}`;
+                if (sig === lastMove) continue;
+                const srcPlates = holePlateLists[srcHi].filter(pi => !alive[pi].dead);
+                // Only plates with >= 2 pins stay locked in alignment at dstHi; 1-pin plates swing away!
+                const dstPlates = holePlateLists[dstHi].filter(pi => !alive[pi].dead && alive[pi].pins.size >= 2);
+                const sameOnly = dstPlates.length > 0 && dstPlates.every(pi => srcPlates.includes(pi));
+                let drops = 0;
+                for (const pi of srcPlates) {
+                  if (alive[pi].pins.size === 1 && !dstPlates.includes(pi)) drops++;
+                }
+                const score = drops * 120 - dstPlates.length * 16 + srcPlates.length * 6 - (sameOnly ? 60 : 0) - alive[p.idx].pins.size * 3;
+                if (score > bestScore) {
+                  bestScore = score;
+                  bestMove = { srcHi, dstHi, reverseSig: `${dstHi}>${srcHi}` };
+                }
+              }
+            }
+          }
+
+          if (!bestMove) return false;
+          const { srcHi, dstHi, reverseSig } = bestMove;
+          lastMove = reverseSig;
+
+          holes[srcHi].hasScrew = false;
+          holes[dstHi].hasScrew = true;
+
+          for (const pi of holePlateLists[srcHi]) {
+            alive[pi].pins.delete(srcHi);
+          }
+          for (const pi of holePlateLists[dstHi]) {
+            if (!alive[pi].dead && alive[pi].pins.size >= 2) {
+              alive[pi].pins.add(dstHi);
+            }
+          }
+          for (const p of alive) {
+            if (!p.dead && p.pins.size === 0) {
+              p.dead = true;
+            }
+          }
+        }
+        return alive.every(p => p.dead);
+      }
+
+      function generateLevel(levelNum) {
+        if (levelNum === 1) return buildLevel1();
+        if (levelNum === 2) return buildLevel2();
+        if (levelNum === 3) return buildLevel3();
+        if (levelNum === 4) return buildLevel4Showcase();
+        return buildProceduralLevel(levelNum);
+      }
+
+      // ============================================================
+      // MAIN GAME ENGINE
+      // ============================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const ui = {
+        levelLabel: document.getElementById('levelLabel'),
+        timerLabel: document.getElementById('timerLabel'),
+        timerPill: document.getElementById('timerPill'),
+        btnPause: document.getElementById('btnPause'),
+        btnRestart: document.getElementById('btnRestart'),
+        pauseModal: document.getElementById('pauseModal'),
+        btnResume: document.getElementById('btnResume'),
+        btnPauseRestart: document.getElementById('btnPauseRestart'),
+        btnToggleSound: document.getElementById('btnToggleSound'),
+        btnToggleTimer: document.getElementById('btnToggleTimer'),
+        soundState: document.getElementById('soundState'),
+        timerState: document.getElementById('timerState'),
+        pauseProgress: document.getElementById('pauseProgress'),
+        winModal: document.getElementById('winModal'),
+        winSub: document.getElementById('winSub'),
+        btnNextLevel: document.getElementById('btnNextLevel'),
+        failModal: document.getElementById('failModal'),
+        failTitle: document.getElementById('failTitle'),
+        failSub: document.getElementById('failSub'),
+        btnTryAgain: document.getElementById('btnTryAgain'),
+      };
+
+      const { Engine, World, Bodies, Body, Constraint, Composite } = Matter;
+
+      // Safe localStorage persistence (remembers level & levels passed between visits)
+      const STORAGE_KEYS = {
+        level: 'wsp_level',
+        passed: 'wsp_levels_passed',
+        sound: 'wsp_sound',
+        timer: 'wsp_timer',
+      };
+
+      function loadProgress() {
+        const data = { level: 1, levelsPassed: 0, sound: true, timer: true };
+        try {
+          const lv = parseInt(localStorage.getItem(STORAGE_KEYS.level), 10);
+          if (Number.isFinite(lv) && lv >= 1) data.level = lv;
+          const passed = parseInt(localStorage.getItem(STORAGE_KEYS.passed), 10);
+          if (Number.isFinite(passed) && passed >= 0) data.levelsPassed = passed;
+          const snd = localStorage.getItem(STORAGE_KEYS.sound);
+          if (snd === '0' || snd === '1') data.sound = snd === '1';
+          const tmr = localStorage.getItem(STORAGE_KEYS.timer);
+          if (tmr === '0' || tmr === '1') data.timer = tmr === '1';
+        } catch (_) {}
+        return data;
+      }
+
+      function saveProgress(nextLevelOverride) {
+        try {
+          const lvToSave = Number.isFinite(nextLevelOverride) && nextLevelOverride >= 1
+            ? Math.floor(nextLevelOverride)
+            : game.level;
+          localStorage.setItem(STORAGE_KEYS.level, String(lvToSave));
+          localStorage.setItem(STORAGE_KEYS.passed, String(game.levelsPassed));
+          localStorage.setItem(STORAGE_KEYS.sound, sfx.enabled ? '1' : '0');
+          localStorage.setItem(STORAGE_KEYS.timer, game.timerEnabled ? '1' : '0');
+        } catch (_) {}
+      }
+
+      const savedProgress = loadProgress();
+      sfx.enabled = savedProgress.sound;
+
+      const game = {
+        level: savedProgress.level,
+        levelsPassed: savedProgress.levelsPassed,
+        status: 'playing', // 'playing' | 'paused' | 'won' | 'lost'
+        timerEnabled: savedProgress.timer,
+        timeRemaining: 120,
+        elapsedLevelTime: 0,
+        stuckTimer: 0,
+        lastFrameTime: 0,
+        dpr: 1,
+        vw: window.innerWidth,
+        vh: window.innerHeight,
+        scale: 1,
+        offsetX: 0,
+        offsetY: 0,
+
+        engine: null,
+        world: null,
+        plates: [],
+        holes: [],
+        screws: [],
+        activeScrewId: null, // currently lifted/selected screw
+        flyingScrew: null,   // screw gliding between holes
+        pendingReleases: [], // delayed screw detachment so screw visibly clears before plate swings/falls
+        confetti: [],
+        sparks: [],
+        blockedFeedback: [], // { x, y, t }
+        hoverTarget: null,   // { kind: 'screw'|'hole', id }
+        platePatterns: {},
+        bgCanvas: null,
+        boardCanvas: null,
+        winDelayTimer: -1,
+        nextId: 1,
+      };
+
+      // Pre-build wood patterns once for blazing crisp performance
+      function initProceduralAssets() {
+        Object.keys(PALETTE).forEach(k => {
+          const patCanvas = buildPlatePatternCanvas(k);
+          game.platePatterns[k] = ctx.createPattern(patCanvas, 'repeat');
+        });
+        buildBoardTexture();
+      }
+
+      // Vertical warm wooden plank backdrop
+      function buildBackgroundTexture() {
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(game.vw * game.dpr));
+        c.height = Math.max(1, Math.round(game.vh * game.dpr));
+        const g = c.getContext('2d');
+        g.scale(game.dpr, game.dpr);
+
+        const w = game.vw;
+        const h = game.vh;
+        const plankW = clamp(Math.round(Math.min(w, h) / 6.2), 68, 128);
+        const count = Math.ceil(w / plankW) + 1;
+        const rng = createRng(202612);
+
+        const plankTones = [
+          ['#9c5620', '#b86c2b', '#874518'],
+          ['#914e1c', '#ad6226', '#7b3e14'],
+          ['#a35b23', '#bf722e', '#8c4919'],
+          ['#96511e', '#b26629', '#824115'],
+        ];
+
+        for (let i = 0; i < count; i++) {
+          const x = i * plankW;
+          const tone = plankTones[i % plankTones.length];
+          const grad = g.createLinearGradient(x, 0, x + plankW, 0);
+          grad.addColorStop(0, tone[2]);
+          grad.addColorStop(0.14, tone[1]);
+          grad.addColorStop(0.5, tone[0]);
+          grad.addColorStop(0.86, tone[1]);
+          grad.addColorStop(1, tone[2]);
+          g.fillStyle = grad;
+          g.fillRect(x, 0, plankW + 1, h);
+
+          // Organic vertical grain lines & subtle knots
+          for (let lx = 6; lx < plankW - 4; lx += 5 + rng() * 9) {
+            g.strokeStyle = rng() > 0.45 ? 'rgba(65, 28, 6, 0.16)' : 'rgba(255, 200, 130, 0.08)';
+            g.lineWidth = 0.8 + rng() * 1.8;
+            g.beginPath();
+            const drift = rng() * 10;
+            g.moveTo(x + lx, 0);
+            for (let y = 0; y <= h; y += 64) {
+              g.lineTo(x + lx + Math.sin(y * 0.008 + drift) * (2.5 + rng() * 2.2), y);
+            }
+            g.stroke();
+          }
+
+          // Subtle oval wood knot on occasional planks
+          if (rng() > 0.45) {
+            const kx = x + plankW * (0.28 + rng() * 0.44);
+            const ky = h * (0.12 + rng() * 0.76);
+            g.save();
+            g.translate(kx, ky);
+            g.scale(0.65, 1.9);
+            for (let r = 4; r <= 18; r += 4.5) {
+              g.strokeStyle = `rgba(62, 24, 5, ${0.18 - r * 0.006})`;
+              g.lineWidth = 1.4;
+              g.beginPath();
+              g.arc(0, 0, r, 0, Math.PI * 2);
+              g.stroke();
+            }
+            g.restore();
+          }
+
+          // Crisp vertical plank seam
+          g.fillStyle = 'rgba(42, 16, 4, 0.72)';
+          g.fillRect(x, 0, 2.2, h);
+          g.fillStyle = 'rgba(255, 210, 150, 0.16)';
+          g.fillRect(x + 2.2, 0, 1.4, h);
+        }
+
+        // Soft warm depth vignette
+        const vig = g.createRadialGradient(w * 0.5, h * 0.48, Math.min(w, h) * 0.2, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+        vig.addColorStop(0, 'rgba(255, 215, 145, 0.09)');
+        vig.addColorStop(1, 'rgba(38, 15, 2, 0.36)');
+        g.fillStyle = vig;
+        g.fillRect(0, 0, w, h);
+
+        game.bgCanvas = c;
+      }
+
+      // Centered light-oak / caramel wooden puzzle board texture
+      function buildBoardTexture() {
+        const pad = 28;
+        const c = document.createElement('canvas');
+        c.width = (BOARD_W + pad * 2) * 2;
+        c.height = (BOARD_H + pad * 2) * 2;
+        const g = c.getContext('2d');
+        g.scale(2, 2);
+
+        const bx = pad;
+        const by = pad;
+
+        // Soft drop shadow on planks
+        g.save();
+        g.shadowColor = 'rgba(34, 13, 2, 0.48)';
+        g.shadowBlur = 24;
+        g.shadowOffsetY = 12;
+        roundRectPath(g, bx, by, BOARD_W, BOARD_H, BOARD_R);
+        g.fillStyle = '#c27120';
+        g.fill();
+        g.restore();
+
+        // Outer dark warm border
+        roundRectPath(g, bx - 2.5, by - 2.5, BOARD_W + 5, BOARD_H + 5, BOARD_R + 2);
+        g.fillStyle = '#5a280a';
+        g.fill();
+
+        // 3D lower bevel thickness lip
+        roundRectPath(g, bx, by + 6, BOARD_W, BOARD_H - 6, BOARD_R);
+        g.fillStyle = '#c97824';
+        g.fill();
+
+        // Main light-oak/honey board face
+        g.save();
+        roundRectPath(g, bx, by, BOARD_W, BOARD_H - 9, BOARD_R - 1);
+        g.clip();
+
+        const faceGrad = g.createLinearGradient(bx, by, bx, by + BOARD_H);
+        faceGrad.addColorStop(0, '#f8b254');
+        faceGrad.addColorStop(0.5, '#f2a442');
+        faceGrad.addColorStop(1, '#e89535');
+        g.fillStyle = faceGrad;
+        g.fillRect(bx, by, BOARD_W, BOARD_H);
+
+        // Subtle vertical light-oak grain
+        const rng = createRng(7717);
+        for (let x = bx + 4; x < bx + BOARD_W; x += 4.5 + rng() * 6) {
+          g.strokeStyle = rng() > 0.45 ? 'rgba(158, 86, 18, 0.11)' : 'rgba(255, 232, 182, 0.14)';
+          g.lineWidth = 0.8 + rng() * 1.4;
+          g.beginPath();
+          const ph = rng() * 8;
+          g.moveTo(x, by);
+          for (let y = by; y <= by + BOARD_H; y += 36) {
+            g.lineTo(x + Math.sin(y * 0.015 + ph) * (1.8 + rng() * 1.8), y);
+          }
+          g.stroke();
+        }
+
+        // Soft top highlight sheen
+        const hi = g.createLinearGradient(bx, by, bx, by + 90);
+        hi.addColorStop(0, 'rgba(255, 244, 210, 0.34)');
+        hi.addColorStop(1, 'rgba(255, 244, 210, 0)');
+        g.fillStyle = hi;
+        g.fillRect(bx, by, BOARD_W, 90);
+
+        // Subtle edge bevel vignette inside board
+        g.strokeStyle = 'rgba(255, 238, 198, 0.45)';
+        g.lineWidth = 3;
+        roundRectPath(g, bx + 1.5, by + 1.5, BOARD_W - 3, BOARD_H - 12, BOARD_R - 2);
+        g.stroke();
+
+        g.restore();
+
+        game.boardCanvas = { canvas: c, pad };
+      }
+
+      function handleResize() {
+        game.vw = window.innerWidth;
+        game.vh = window.innerHeight;
+        game.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+        canvas.width = Math.round(game.vw * game.dpr);
+        canvas.height = Math.round(game.vh * game.dpr);
+        canvas.style.width = `${game.vw}px`;
+        canvas.style.height = `${game.vh}px`;
+
+        // Reserve clean top margin for minimal HUD in both portrait & landscape
+        const topReserve = game.vh < 520 ? 58 : 74;
+        const bottomReserve = Math.max(16, Math.min(34, game.vh * 0.03));
+        const sideReserve = Math.max(12, Math.min(28, game.vw * 0.03));
+
+        const availW = Math.max(120, game.vw - sideReserve * 2);
+        const availH = Math.max(120, game.vh - topReserve - bottomReserve);
+
+        game.scale = Math.min(availW / BOARD_W, availH / BOARD_H);
+        game.offsetX = game.vw / 2;
+        game.offsetY = topReserve + availH / 2;
+
+        buildBackgroundTexture();
+      }
+
+      // ============================================================
+      // PHYSICS & LEVEL LOADING (Clean Full Memory Reset!)
+      // ============================================================
+      function clearPhysicsWorld() {
+        if (game.world) {
+          Composite.clear(game.world, false, true);
+        }
+        if (game.engine) {
+          Engine.clear(game.engine);
+        }
+        physAccumulator = 0;
+        game.plates = [];
+        game.holes = [];
+        game.screws = [];
+        game.activeScrewId = null;
+        game.flyingScrew = null;
+        game.pendingReleases = [];
+        game.confetti = [];
+        game.sparks = [];
+        game.blockedFeedback = [];
+        game.winDelayTimer = -1;
+        game.stuckTimer = 0;
+        game.hoverTarget = null;
+      }
+
+      function createPlatePhysicsBody(def) {
+        // Keep body dynamic here so Matter.js computes real finite mass & inertia.
+        // We store realMass/realInertia and lock static ONCE in updatePlatePhysicsState().
+        const opts = {
+          isStatic: false,
+          frictionAir: 0.022,
+          friction: 0.1,
+          restitution: 0.15,
+          density: 0.0028,
+          // Plates occupy distinct visual depth layers so overlapping bars/crosses swing cleanly past each other without jamming!
+          collisionFilter: { category: 0x0002, mask: 0x0000, group: -1 },
+        };
+
+        let body;
+        if (def.shape.type === 'bar') {
+          body = Bodies.rectangle(def.x, def.y, def.shape.w, def.shape.h, {
+            ...opts,
+            angle: def.angle,
+            chamfer: { radius: def.shape.r },
+          });
+        } else if (def.shape.type === 'cross') {
+          const hPart = Bodies.rectangle(def.x, def.y, def.shape.hw * 2, def.shape.ht * 2, {
+            density: opts.density,
+            chamfer: { radius: def.shape.r },
+          });
+          const vPart = Bodies.rectangle(def.x, def.y, def.shape.vt * 2, def.shape.vh * 2, {
+            density: opts.density,
+            chamfer: { radius: def.shape.r },
+          });
+          body = Body.create({
+            parts: [hPart, vPart],
+            ...opts,
+          });
+          Body.setAngle(body, def.angle);
+        } else {
+          body = Bodies.circle(def.x, def.y, def.shape.outerR, opts);
+        }
+
+        // Exact offset between shape logical origin and Matter.js center of mass (zero drift!)
+        const comOffset = worldToLocalPoint(
+          body.position.x - def.x,
+          body.position.y - def.y,
+          0, 0,
+          def.angle
+        );
+
+        const realMass = body.mass;
+        const realInertia = body.inertia;
+        return { body, comOffset, realMass, realInertia };
+      }
+
+      function loadLevel(levelNum) {
+        clearPhysicsWorld();
+
+        game.level = levelNum;
+        game.status = 'playing';
+        game.elapsedLevelTime = 0;
+        game.stuckTimer = 0;
+        saveProgress(levelNum);
+
+        game.engine = Engine.create({
+          gravity: { x: 0, y: GRAVITY_Y, scale: 0.001 },
+          positionIterations: 12,
+          velocityIterations: 8,
+        });
+        game.world = game.engine.world;
+
+        const levelDef = generateLevel(levelNum);
+        game.timeRemaining = levelDef.durationSec;
+
+        // 1. Create board holes
+        game.holes = levelDef.holes.map((h, i) => ({
+          id: i,
+          x: h.x,
+          y: h.y,
+          screwId: null,
+          pulse: 0,
+        }));
+
+        // 2. Create plates & Matter.js bodies
+        levelDef.plates.forEach((def, i) => {
+          const { body, comOffset, realMass, realInertia } = createPlatePhysicsBody(def);
+          World.add(game.world, body);
+          game.plates.push({
+            id: i,
+            shape: def.shape,
+            color: def.color,
+            z: def.z,
+            holes: def.holes.map(h => ({ x: h.x, y: h.y })),
+            body,
+            comOffset,
+            realMass,
+            realInertia,
+            pins: new Map(), // screwId -> { holeIdx, constraint }
+            isFalling: false,
+            removed: false,
+            flashTimer: 0,
+            // Smooth visual looseness preview while a screw is unscrewing
+            loosenAngle: 0,
+            targetLoosenAngle: 0,
+            loosenPivot: null, // { x, y } world screw pivot for loose sag
+            loosenDropY: 0,
+            targetLoosenDropY: 0,
+            // 2.5D separation & timing while free-falling
+            fallTime: 0,
+            popScale: 1,
+            // Screw-peg collision tracking for smooth resting on other screws
+            ignorePegIds: new Set(),
+            pegTapCooldown: 0,
+            restingOnPeg: false,
+          });
+        });
+
+        // 3. Create screws & attach pin constraints to aligned plates
+        levelDef.holes.forEach((hd, hi) => {
+          if (!hd.hasScrew) return;
+          const sid = game.nextId++;
+          const screw = {
+            id: sid,
+            holeId: hi,
+            x: hd.x,
+            y: hd.y,
+            lift: 0,          // 0 = seated flush, 1 = fully unscrewed hovering on threaded stem
+            targetLift: 0,
+            spinAngle: 0,
+            glint: 0,
+            dropBounce: 0,
+          };
+          game.screws.push(screw);
+          game.holes[hi].screwId = sid;
+
+          // Attach screw to every plate whose hole lines up here
+          game.plates.forEach(plate => {
+            const hIdx = plateHasAlignedHole(plate, hd.x, hd.y, HOLE_ALIGN_TOL);
+            if (hIdx >= 0) {
+              attachScrewToPlate(screw, plate, hIdx, false);
+            }
+          });
+        });
+
+        // Recompute static/dynamic lock state for all plates
+        game.plates.forEach(p => updatePlatePhysicsState(p, false));
+
+        updateHUD();
+        closeAllModals();
+      }
+
+      function attachScrewToPlate(screw, plate, holeIdx, allowSnap = true) {
+        if (plate.isFalling || plate.pins.has(screw.id)) return;
+
+        // If plate was swinging with 1 pin, gently align it so the 2nd screw locks flush with zero drift!
+        if (allowSnap && plate.pins.size === 1) {
+          const existingEntry = plate.pins.entries().next().value;
+          const existingScrew = game.screws.find(s => s.id === existingEntry[0]);
+          if (existingScrew) {
+            const h1 = plate.holes[existingEntry[1].holeIdx];
+            const h2 = plate.holes[holeIdx];
+            const targetAngle = Math.atan2(screw.y - existingScrew.y, screw.x - existingScrew.x) - Math.atan2(h2.y - h1.y, h2.x - h1.x);
+            Body.setAngle(plate.body, targetAngle);
+            const h1World = localToWorldPoint(h1.x, h1.y, 0, 0, targetAngle);
+            const scX = existingScrew.x - h1World.x;
+            const scY = existingScrew.y - h1World.y;
+            const comWorld = localToWorldPoint(plate.comOffset.x, plate.comOffset.y, 0, 0, targetAngle);
+            Body.setPosition(plate.body, { x: scX + comWorld.x, y: scY + comWorld.y });
+            Body.setVelocity(plate.body, { x: 0, y: 0 });
+            Body.setAngularVelocity(plate.body, 0);
+          }
+        }
+
+        const hw = getPlateHoleWorld(plate, holeIdx);
+        // Matter.js Constraint.pointB is a WORLD-orientation vector relative to bodyB.position at creation time!
+        const pointB = {
+          x: hw.x - plate.body.position.x,
+          y: hw.y - plate.body.position.y,
+        };
+
+        const constraint = Constraint.create({
+          pointA: { x: screw.x, y: screw.y },
+          bodyB: plate.body,
+          pointB,
+          length: 0,
+          stiffness: 1,
+          damping: 0.08,
+        });
+
+        plate.pins.set(screw.id, { holeIdx, constraint });
+      }
+
+      function detachScrewFromPlate(screwId, plate) {
+        const entry = plate.pins.get(screwId);
+        if (!entry) return;
+        if (entry.constraint) {
+          World.remove(game.world, entry.constraint);
+        }
+        plate.pins.delete(screwId);
+      }
+
+      // Keep the plate completely steady until a screw is actually removed (matches video frame-by-frame)
+      function clearPlateLooseness(plate) {
+        plate.targetLoosenAngle = 0;
+        plate.targetLoosenDropY = 0;
+        plate.loosenPivot = null;
+      }
+
+      function applyLoosenPreviewForScrew() {
+        // No premature tilt while the screw is only tapped/hovering;
+        // hanging & falling trigger cleanly the moment the screw is removed.
+        game.plates.forEach(plate => {
+          if (!plate.isFalling) clearPlateLooseness(plate);
+        });
+      }
+
+      function transferLoosenAngleToBody(plate, pivotScrew) {
+        if (Math.abs(plate.loosenAngle) > 0.0005) {
+          const newAngle = plate.body.angle + plate.loosenAngle;
+          if (pivotScrew) {
+            // Rotate body cleanly around the exact remaining screw pivot so zero jump occurs!
+            const dx = plate.body.position.x - pivotScrew.x;
+            const dy = plate.body.position.y - pivotScrew.y;
+            const c = Math.cos(plate.loosenAngle);
+            const s = Math.sin(plate.loosenAngle);
+            Body.setPosition(plate.body, {
+              x: pivotScrew.x + (dx * c - dy * s),
+              y: pivotScrew.y + (dx * s + dy * c),
+            });
+          } else if (Math.abs(plate.loosenDropY) > 0.05) {
+            Body.setPosition(plate.body, {
+              x: plate.body.position.x,
+              y: plate.body.position.y + plate.loosenDropY,
+            });
+          }
+          Body.setAngle(plate.body, newAngle);
+        } else if (Math.abs(plate.loosenDropY) > 0.05 && !pivotScrew) {
+          Body.setPosition(plate.body, {
+            x: plate.body.position.x,
+            y: plate.body.position.y + plate.loosenDropY,
+          });
+        }
+        plate.loosenAngle = 0;
+        plate.targetLoosenAngle = 0;
+        plate.loosenDropY = 0;
+        plate.targetLoosenDropY = 0;
+        plate.loosenPivot = null;
+      }
+
+      // Compute plate shape center world coords if rotated around pivotScrew to `angle`
+      function getPlateShapeCenterAtAngle(plate, holeIdx, pivotX, pivotY, angle) {
+        const lh = plate.holes[holeIdx];
+        const hw = localToWorldPoint(lh.x, lh.y, 0, 0, angle);
+        return { x: pivotX - hw.x, y: pivotY - hw.y };
+      }
+
+      function setPlateAngleAroundPivot(plate, holeIdx, pivotX, pivotY, angle) {
+        const sc = getPlateShapeCenterAtAngle(plate, holeIdx, pivotX, pivotY, angle);
+        const comWorld = localToWorldPoint(plate.comOffset.x, plate.comOffset.y, 0, 0, angle);
+        Body.setPosition(plate.body, { x: sc.x + comWorld.x, y: sc.y + comWorld.y });
+        Body.setAngle(plate.body, angle);
+      }
+
+      // Compute minimum signed clearance between a plate rotated to `angle` and all other seated screws
+      function minPegClearanceAtAngle(plate, pivotScrewId, holeIdx, pivotX, pivotY, angle) {
+        const sc = getPlateShapeCenterAtAngle(plate, holeIdx, pivotX, pivotY, angle);
+        const flyingId = game.flyingScrew ? game.flyingScrew.screwId : -1;
+        let minClear = Infinity;
+        for (const s of game.screws) {
+          if (s.id === pivotScrewId || s.id === flyingId) continue;
+          if (plate.ignorePegIds && plate.ignorePegIds.has(s.id)) continue;
+          const lp = worldToLocalPoint(s.x, s.y, sc.x, sc.y, angle);
+          const clear = getLocalPlateSDF(plate.shape, lp.x, lp.y) - PEG_R;
+          if (clear < minClear) minClear = clear;
+        }
+        return minClear;
+      }
+
+      // Record any screw already touching/overlapping the plate at unlock time so it never violently pops
+      function computeIgnorePegIds(plate, pivotScrewId, holeIdx, pivotX, pivotY) {
+        const set = new Set();
+        const sc = getPlateShapeCenterAtAngle(plate, holeIdx, pivotX, pivotY, plate.body.angle);
+        for (const s of game.screws) {
+          if (s.id === pivotScrewId) continue;
+          const lp = worldToLocalPoint(s.x, s.y, sc.x, sc.y, plate.body.angle);
+          if (getLocalPlateSDF(plate.shape, lp.x, lp.y) - PEG_R < 0) {
+            set.add(s.id);
+          }
+        }
+        plate.ignorePegIds = set;
+      }
+
+      // Stop a swinging/hanging 1-screw plate smoothly on any seated screw peg it runs into
+      function resolveHangingPlateScrewStops(plate, prevAngle, prevAngVel) {
+        if (plate.isFalling || plate.pins.size !== 1) return;
+        const [pivotScrewId, entry] = plate.pins.entries().next().value;
+        const pivotScrew = game.screws.find(s => s.id === pivotScrewId);
+        if (!pivotScrew) return;
+
+        // Release any initially-ignored screw once the plate has swung clear of it
+        if (plate.ignorePegIds && plate.ignorePegIds.size > 0) {
+          const scNow = getPlateShapeCenterAtAngle(plate, entry.holeIdx, pivotScrew.x, pivotScrew.y, plate.body.angle);
+          for (const sid of Array.from(plate.ignorePegIds)) {
+            const s = game.screws.find(sc => sc.id === sid);
+            if (!s) {
+              plate.ignorePegIds.delete(sid);
+              continue;
+            }
+            const lp = worldToLocalPoint(s.x, s.y, scNow.x, scNow.y, plate.body.angle);
+            if (getLocalPlateSDF(plate.shape, lp.x, lp.y) - PEG_R >= 1.5) {
+              plate.ignorePegIds.delete(sid);
+            }
+          }
+        }
+
+        const currAngle = plate.body.angle;
+        const currClear = minPegClearanceAtAngle(plate, pivotScrewId, entry.holeIdx, pivotScrew.x, pivotScrew.y, currAngle);
+        if (currClear >= 0) {
+          plate.restingOnPeg = false;
+          return;
+        }
+
+        const prevClear = minPegClearanceAtAngle(plate, pivotScrewId, entry.holeIdx, pivotScrew.x, pivotScrew.y, prevAngle);
+        let hitAngle = prevAngle;
+        if (prevClear >= 0) {
+          // Exact binary search between prevAngle (clear) and currAngle (touching)
+          let lo = 0;
+          let hi = 1;
+          for (let i = 0; i < 10; i++) {
+            const mid = (lo + hi) * 0.5;
+            const testA = prevAngle + (currAngle - prevAngle) * mid;
+            if (minPegClearanceAtAngle(plate, pivotScrewId, entry.holeIdx, pivotScrew.x, pivotScrew.y, testA) >= 0) {
+              lo = mid;
+            } else {
+              hi = mid;
+            }
+          }
+          hitAngle = prevAngle + (currAngle - prevAngle) * lo;
+        }
+
+        // Rest cleanly right against the screw peg with zero penetration & zero jitter
+        setPlateAngleAroundPivot(plate, entry.holeIdx, pivotScrew.x, pivotScrew.y, hitAngle);
+        Body.setVelocity(plate.body, { x: 0, y: 0 });
+        Body.setAngularVelocity(plate.body, 0);
+
+        const impactSpeed = Math.abs(prevAngVel || 0);
+        if (!plate.restingOnPeg && impactSpeed > 0.018 && plate.pegTapCooldown <= 0) {
+          sfx.pegTap(Math.min(1, impactSpeed / 0.08));
+          plate.pegTapCooldown = 0.22;
+        }
+        plate.restingOnPeg = true;
+      }
+
+      function ensureDynamicBody(plate) {
+        if (plate.body.isStatic) {
+          Body.setStatic(plate.body, false);
+        }
+        // Guarantee finite real mass & inertia (prevents frozen Infinity bug in Matter.js 0.19.0!)
+        if (!Number.isFinite(plate.body.mass) || plate.body.mass <= 0 || plate.body.inverseMass === 0) {
+          Body.setMass(plate.body, plate.realMass || 5);
+        }
+        if (!Number.isFinite(plate.body.inertia) || plate.body.inertia <= 0 || plate.body.inverseInertia === 0) {
+          Body.setInertia(plate.body, plate.realInertia || 25000);
+        }
+      }
+
+      function updatePlatePhysicsState(plate, withDynamicNudge = true) {
+        if (plate.isFalling) return;
+        const count = plate.pins.size;
+
+        if (count >= 2) {
+          // Pinned firmly in place — remove constraints from active solver & lock static ONCE
+          clearPlateLooseness(plate);
+          plate.loosenAngle = 0;
+          plate.loosenDropY = 0;
+          plate.pins.forEach(entry => {
+            if (entry.constraint) {
+              World.remove(game.world, entry.constraint);
+              entry.constraint = null;
+            }
+          });
+          Body.setVelocity(plate.body, { x: 0, y: 0 });
+          Body.setAngularVelocity(plate.body, 0);
+          if (!plate.body.isStatic) {
+            Body.setStatic(plate.body, true);
+          }
+        } else if (count === 1) {
+          // Smooth weighted hanging/tilting animation around the 1 remaining screw (matches video!)
+          const [screwId, entry] = plate.pins.entries().next().value;
+          const screw = game.screws.find(s => s.id === screwId);
+
+          transferLoosenAngleToBody(plate, screw);
+
+          // Unlock cleanly with guaranteed finite mass & inertia
+          ensureDynamicBody(plate);
+          // Higher smooth wood-pivot damping so it glides calmly into a hang instead of whipping around
+          plate.body.frictionAir = 0.045;
+
+          if (!entry.constraint && screw) {
+            const hw = getPlateHoleWorld(plate, entry.holeIdx);
+            // World-orientation vector relative to body.position at creation time (fixes diagonal blue bars too!)
+            const pointB = {
+              x: hw.x - plate.body.position.x,
+              y: hw.y - plate.body.position.y,
+            };
+            const c = Constraint.create({
+              pointA: { x: screw.x, y: screw.y },
+              bodyB: plate.body,
+              pointB,
+              length: 0,
+              stiffness: 1,
+              damping: 0.08,
+            });
+            entry.constraint = c;
+            World.add(game.world, c);
+            // Record any screws already touching this plate right when it begins swinging
+            computeIgnorePegIds(plate, screwId, entry.holeIdx, screw.x, screw.y);
+            plate.restingOnPeg = false;
+          }
+
+          // Gentle initial tilt nudge so the unpinned side visibly drops smoothly
+          if (withDynamicNudge && screw) {
+            const dx = plate.body.position.x - screw.x;
+            const dy = plate.body.position.y - screw.y;
+            if (Math.abs(dx) < 20) {
+              const nudge = (Math.random() > 0.5 ? 1 : -1) * (dy < 0 ? 0.028 : 0.01);
+              Body.setAngularVelocity(plate.body, plate.body.angularVelocity + nudge);
+            } else {
+              const sign = dx > 0 ? 1 : -1;
+              Body.setAngularVelocity(plate.body, plate.body.angularVelocity + sign * 0.008);
+            }
+          }
+        } else {
+          // 0 screws -> smoothly slide & fall straight down off the screen!
+          releasePlate(plate);
+        }
+      }
+
+      function releasePlate(plate) {
+        if (plate.isFalling) return;
+
+        // Preserve gentle live swing momentum as the plate detaches
+        const prevVx = plate.body.velocity ? plate.body.velocity.x : 0;
+        const prevVy = plate.body.velocity ? plate.body.velocity.y : 0;
+        const prevAngVel = plate.body.angularVelocity || 0;
+
+        transferLoosenAngleToBody(plate, null);
+
+        plate.isFalling = true;
+        plate.fallTime = 0;
+        plate.popScale = 1;
+        plate.pins.forEach(entry => {
+          if (entry.constraint) World.remove(game.world, entry.constraint);
+        });
+        plate.pins.clear();
+
+        // Unlock cleanly with guaranteed finite mass & inertia so gravity pulls it straight down!
+        ensureDynamicBody(plate);
+        plate.body.frictionAir = 0.012;
+
+        // Smooth sliding fall downward (matches bar_03 / cross_07 / cross_09 — no upward jump!)
+        const slideDir = Math.sin(plate.body.angle) * 0.7;
+        const gentleVx = prevVx * 0.5 + slideDir;
+        const gentleVy = Math.max(0.45, prevVy * 0.65) + 0.5;
+        const gentleSpin = Math.abs(prevAngVel) > 0.015
+          ? clamp(prevAngVel * 0.85, -0.06, 0.06)
+          : (Math.random() > 0.5 ? 1 : -1) * (0.018 + Math.random() * 0.02);
+
+        Body.setVelocity(plate.body, { x: gentleVx, y: gentleVy });
+        Body.setAngularVelocity(plate.body, gentleSpin);
+
+        const sc = getPlateShapeCenterWorld(plate);
+        spawnConfettiBurst(sc.x, sc.y, 32);
+        spawnSparks(sc.x, sc.y, 9, PALETTE[plate.color].top);
+        sfx.plateDrop();
+
+        // Wait until the final plate smoothly slides clear off the board before showing LEVEL COMPLETED
+        if (game.plates.every(p => p.isFalling)) {
+          game.winDelayTimer = 1.65;
+        }
+      }
+
+      // ============================================================
+      // PARTICLES (Colorful rectangular confetti matching video_1.mp4!)
+      // ============================================================
+      function spawnConfettiBurst(x, y, count = 42) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 130 + Math.random() * 290;
+          game.confetti.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 120 - Math.random() * 140,
+            w: 6 + Math.random() * 9,
+            h: 4 + Math.random() * 6,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 14,
+            tilt: Math.random() * Math.PI * 2,
+            vTilt: 6 + Math.random() * 10,
+            color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+            life: 0,
+            maxLife: 1.4 + Math.random() * 1.1,
+          });
+        }
+      }
+
+      function spawnVictoryConfetti() {
+        for (let i = 0; i < 4; i++) {
+          spawnConfettiBurst(-150 + i * 100, -180 + (i % 2) * 80, 32);
+        }
+      }
+
+      function spawnSparks(x, y, count, color) {
+        for (let i = 0; i < count; i++) {
+          const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const spd = 45 + Math.random() * 95;
+          game.sparks.push({
+            x, y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            r: 2.2 + Math.random() * 2.5,
+            color,
+            life: 0,
+            maxLife: 0.34 + Math.random() * 0.16,
+          });
+        }
+      }
+
+      // ============================================================
+      // INPUT & INTERACTION (Generous Mobile Tap Hitboxes)
+      // ============================================================
+      function screenToBoard(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const sx = clientX - rect.left;
+        const sy = clientY - rect.top;
+        return {
+          x: (sx - game.offsetX) / game.scale,
+          y: (sy - game.offsetY) / game.scale,
+        };
+      }
+
+      function isScrewCoveredByHigherPlate(screw) {
+        // Find topmost non-falling plate pinned by this screw
+        let topZ = -Infinity;
+        for (const p of game.plates) {
+          if (!p.isFalling && p.pins.has(screw.id)) {
+            if (p.z > topZ) topZ = p.z;
+          }
+        }
+        // Check if any plate ABOVE topZ blocks the screw center
+        for (const p of game.plates) {
+          if (!p.isFalling && !p.pins.has(screw.id) && p.z > topZ) {
+            if (isPointBlockedByPlate(p, screw.x, screw.y)) {
+              return p;
+            }
+          }
+        }
+        return null;
+      }
+
+      function isBoardHoleBlocked(hole) {
+        for (const p of game.plates) {
+          if (isPointBlockedByPlate(p, hole.x, hole.y)) {
+            return p;
+          }
+        }
+        return null;
+      }
+
+      function findNearestScrew(bx, by) {
+        let best = null;
+        let bestD2 = SCREW_HIT_R * SCREW_HIT_R;
+        for (const s of game.screws) {
+          const d2 = distSq(bx, by, s.x, s.y);
+          if (d2 <= bestD2) {
+            bestD2 = d2;
+            best = s;
+          }
+        }
+        return best;
+      }
+
+      function findNearestEmptyHole(bx, by) {
+        let best = null;
+        let bestD2 = HOLE_HIT_R * HOLE_HIT_R;
+        for (const h of game.holes) {
+          if (h.screwId !== null) continue;
+          const d2 = distSq(bx, by, h.x, h.y);
+          if (d2 <= bestD2) {
+            bestD2 = d2;
+            best = h;
+          }
+        }
+        return best;
+      }
+
+      function triggerBlockedFeedback(x, y, plate) {
+        game.blockedFeedback.push({ x, y, t: 0 });
+        if (plate) plate.flashTimer = 0.28;
+        sfx.blocked();
+      }
+
+      function selectScrew(screw) {
+        // Every visible seated golden screw on the board is drawn on top of attached plates,
+        // so it should always be tappable and unscrewable (never stuck behind a swinging arm).
+        if (game.activeScrewId === screw.id) {
+          // Tap the already lifted screw to tighten it back down
+          screw.targetLift = 0;
+          screw.glint = 0.6;
+          game.activeScrewId = null;
+          game.plates.forEach(p => {
+            if (!p.isFalling) clearPlateLooseness(p);
+          });
+          sfx.screwIn();
+          return;
+        }
+        // Lower any previously active screw
+        if (game.activeScrewId !== null) {
+          const prev = game.screws.find(s => s.id === game.activeScrewId);
+          if (prev) prev.targetLift = 0;
+        }
+        game.activeScrewId = screw.id;
+        screw.targetLift = 1;
+        screw.glint = 1.0;
+        applyLoosenPreviewForScrew(screw.id);
+        sfx.unscrew();
+      }
+
+      function moveActiveScrewToHole(hole) {
+        const screw = game.screws.find(s => s.id === game.activeScrewId);
+        if (!screw || hole.screwId !== null) return;
+
+        // Collision rule: block if ANY solid non-hole part of a plate covers the target hole
+        const blocker = isBoardHoleBlocked(hole);
+        if (blocker) {
+          triggerBlockedFeedback(hole.x, hole.y, blocker);
+          return;
+        }
+
+        const oldHole = game.holes[screw.holeId];
+        oldHole.screwId = null;
+        hole.screwId = screw.id;
+
+        // Wait a crisp small moment (110ms) as the screw lifts away before the plate swings/falls!
+        const prevPlates = game.plates.filter(p => !p.isFalling && p.pins.has(screw.id));
+        if (prevPlates.length > 0) {
+          game.pendingReleases.push({
+            screwId: screw.id,
+            plateIds: prevPlates.map(p => p.id),
+            delay: 0.11,
+          });
+        }
+        game.plates.forEach(p => {
+          if (!p.isFalling) clearPlateLooseness(p);
+        });
+
+        // Launch smooth screw glide animation to target hole
+        game.flyingScrew = {
+          screwId: screw.id,
+          fromX: screw.x,
+          fromY: screw.y,
+          toX: hole.x,
+          toY: hole.y,
+          targetHoleId: hole.id,
+          t: 0,
+          duration: 0.22,
+        };
+        screw.holeId = hole.id;
+        game.activeScrewId = null;
+        hole.pulse = 1;
+      }
+
+      function flushPendingReleases(forceAll = false, dt = 0) {
+        for (let i = game.pendingReleases.length - 1; i >= 0; i--) {
+          const item = game.pendingReleases[i];
+          item.delay -= dt;
+          if (forceAll || item.delay <= 0) {
+            game.pendingReleases.splice(i, 1);
+            item.plateIds.forEach(pid => {
+              const p = game.plates.find(pl => pl.id === pid);
+              if (p && !p.isFalling && p.pins.has(item.screwId)) {
+                detachScrewFromPlate(item.screwId, p);
+                updatePlatePhysicsState(p, true);
+              }
+            });
+          }
+        }
+      }
+
+      function finishScrewLanding() {
+        const f = game.flyingScrew;
+        if (!f) return;
+        // Ensure any delayed detachments from this screw have executed before landing
+        flushPendingReleases(true, 0);
+        const screw = game.screws.find(s => s.id === f.screwId);
+        game.flyingScrew = null;
+        if (!screw) return;
+
+        screw.x = f.toX;
+        screw.y = f.toY;
+        screw.lift = 0;
+        screw.targetLift = 0;
+        screw.dropBounce = 1;
+        screw.glint = 1;
+        sfx.screwIn();
+
+        // Pin any attached plate whose circular hole strictly aligns with the target board hole
+        const aligned = [];
+        for (const p of game.plates) {
+          if (p.isFalling) continue;
+          const hIdx = plateHasAlignedHole(p, screw.x, screw.y, HOLE_ALIGN_STRICT);
+          if (hIdx >= 0) {
+            aligned.push({ plate: p, holeIdx: hIdx });
+          }
+        }
+        aligned.forEach(({ plate, holeIdx }) => {
+          attachScrewToPlate(screw, plate, holeIdx, true);
+          updatePlatePhysicsState(plate, false);
+        });
+        spawnSparks(screw.x, screw.y, 7, '#ffe082');
+      }
+
+      function handleBoardTap(bx, by) {
+        if (game.status !== 'playing' || game.flyingScrew) return;
+        sfx.unlock();
+
+        const screw = findNearestScrew(bx, by);
+        const hole = findNearestEmptyHole(bx, by);
+
+        // If a screw is currently active/unscrewed, tapping an empty white hole glides it there!
+        if (game.activeScrewId !== null && hole) {
+          // If both hitboxes overlap slightly, pick whichever center is closer
+          if (!screw || distSq(bx, by, hole.x, hole.y) <= distSq(bx, by, screw.x, screw.y)) {
+            moveActiveScrewToHole(hole);
+            return;
+          }
+        }
+
+        if (screw) {
+          selectScrew(screw);
+          return;
+        }
+
+        if (hole && game.activeScrewId === null) {
+          // Gentle pulse if player taps an empty hole before picking a screw
+          hole.pulse = 0.65;
+          const blocker = isBoardHoleBlocked(hole);
+          if (blocker) triggerBlockedFeedback(hole.x, hole.y, blocker);
+        }
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const pt = screenToBoard(e.clientX, e.clientY);
+        handleBoardTap(pt.x, pt.y);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (game.status !== 'playing') {
+          game.hoverTarget = null;
+          return;
+        }
+        const pt = screenToBoard(e.clientX, e.clientY);
+        const hole = game.activeScrewId !== null ? findNearestEmptyHole(pt.x, pt.y) : null;
+        if (hole && !isBoardHoleBlocked(hole)) {
+          game.hoverTarget = { kind: 'hole', id: hole.id };
+          canvas.style.cursor = 'pointer';
+          return;
+        }
+        const screw = findNearestScrew(pt.x, pt.y);
+        if (screw) {
+          game.hoverTarget = { kind: 'screw', id: screw.id };
+          canvas.style.cursor = 'pointer';
+          return;
+        }
+        game.hoverTarget = null;
+        canvas.style.cursor = 'default';
+      });
+
+      // Prevent pinch-zoom / scrolling gestures on mobile
+      window.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+      // ============================================================
+      // HUD & MODAL CONTROLS
+      // ============================================================
+      function formatTime(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+
+      function updateHUD() {
+        ui.levelLabel.textContent = `LEVEL ${game.level}`;
+        if (!game.timerEnabled) {
+          ui.timerLabel.textContent = '∞';
+          ui.timerPill.classList.remove('urgent');
+          ui.timerPill.classList.add('off');
+        } else {
+          ui.timerLabel.textContent = formatTime(game.timeRemaining);
+          ui.timerPill.classList.remove('off');
+          if (game.timeRemaining <= 15 && game.status === 'playing') {
+            ui.timerPill.classList.add('urgent');
+          } else {
+            ui.timerPill.classList.remove('urgent');
+          }
+        }
+
+        ui.soundState.textContent = sfx.enabled ? 'ON' : 'OFF';
+        ui.soundState.style.background = sfx.enabled ? '#4ea81e' : '#a17a4d';
+        ui.timerState.textContent = game.timerEnabled ? 'ON' : 'OFF';
+        ui.timerState.style.background = game.timerEnabled ? '#158ec4' : '#a17a4d';
+        if (ui.pauseProgress) {
+          ui.pauseProgress.textContent = `Levels Passed: ${game.levelsPassed}`;
+        }
+      }
+
+      function closeAllModals() {
+        ui.pauseModal.classList.remove('open');
+        ui.winModal.classList.remove('open');
+        ui.failModal.classList.remove('open');
+      }
+
+      function openPause() {
+        if (game.status !== 'playing') return;
+        game.status = 'paused';
+        ui.pauseModal.classList.add('open');
+        updateHUD();
+      }
+
+      function resumeGame() {
+        if (game.status !== 'paused') return;
+        game.status = 'playing';
+        ui.pauseModal.classList.remove('open');
+        game.lastFrameTime = performance.now();
+        updateHUD();
+      }
+
+      function triggerWin() {
+        if (game.status !== 'playing') return;
+        game.status = 'won';
+        game.flyingScrew = null;
+        game.activeScrewId = null;
+        game.levelsPassed = Math.max(game.levelsPassed + 1, game.level);
+        saveProgress(game.level + 1);
+        const used = formatTime(game.elapsedLevelTime);
+        ui.winSub.textContent = `Level ${game.level} cleared in ${used}! • Total passed: ${game.levelsPassed}`;
+        ui.winModal.classList.add('open');
+        spawnVictoryConfetti();
+        sfx.win();
+      }
+
+      function triggerFail(reason = 'time') {
+        if (game.status !== 'playing') return;
+        game.status = 'lost';
+        game.flyingScrew = null;
+        game.activeScrewId = null;
+        if (reason === 'stuck') {
+          ui.failTitle.textContent = 'NO MOVES LEFT';
+          ui.failSub.textContent = 'All open screw holes are blocked. Try again!';
+        } else {
+          ui.failTitle.textContent = "TIME'S UP";
+          ui.failSub.textContent = 'So close! Give it another shot.';
+        }
+        ui.failModal.classList.add('open');
+        sfx.fail();
+      }
+
+      ui.btnPause.addEventListener('click', () => {
+        sfx.unlock();
+        if (game.status === 'playing') openPause();
+        else if (game.status === 'paused') resumeGame();
+      });
+      ui.btnRestart.addEventListener('click', () => {
+        sfx.unlock();
+        loadLevel(game.level);
+      });
+      ui.btnResume.addEventListener('click', resumeGame);
+      ui.btnPauseRestart.addEventListener('click', () => loadLevel(game.level));
+      ui.btnToggleSound.addEventListener('click', () => {
+        sfx.enabled = !sfx.enabled;
+        saveProgress();
+        updateHUD();
+        if (sfx.enabled) sfx.unscrew();
+      });
+      ui.btnToggleTimer.addEventListener('click', () => {
+        game.timerEnabled = !game.timerEnabled;
+        saveProgress();
+        updateHUD();
+      });
+      ui.timerPill.addEventListener('click', () => {
+        sfx.unlock();
+        game.timerEnabled = !game.timerEnabled;
+        saveProgress();
+        updateHUD();
+      });
+      ui.btnNextLevel.addEventListener('click', () => {
+        sfx.unlock();
+        loadLevel(game.level + 1);
+      });
+      ui.btnTryAgain.addEventListener('click', () => {
+        sfx.unlock();
+        loadLevel(game.level);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+          if (game.status === 'playing') openPause();
+          else if (game.status === 'paused') resumeGame();
+        } else if (e.key === 'r' || e.key === 'R') {
+          if (game.status === 'playing' || game.status === 'paused' || game.status === 'lost') {
+            loadLevel(game.level);
+          }
+        }
+      });
+
+      // ============================================================
+      // UPDATE LOOP (Fixed-step safe Matter.js + Smooth Animations)
+      // ============================================================
+      let physAccumulator = 0;
+      const FIXED_DT = 1000 / 60;
+
+      function update(dt) {
+        if (game.status === 'playing') {
+          // Timer
+          game.elapsedLevelTime += dt;
+          if (game.timerEnabled) {
+            game.timeRemaining = Math.max(0, game.timeRemaining - dt);
+            if (game.timeRemaining <= 0) {
+              updateHUD();
+              triggerFail();
+            }
+          }
+          updateHUD();
+
+          // Release wooden plates smoothly after the short 110ms screw pull-out beat
+          if (game.pendingReleases.length > 0) {
+            flushPendingReleases(false, dt);
+          }
+
+          // Step Matter.js physics smoothly & stop swinging plates cleanly on any screw peg they touch
+          physAccumulator = Math.min(physAccumulator + dt * 1000, FIXED_DT * 3);
+          while (physAccumulator >= FIXED_DT) {
+            const prevStates = [];
+            game.plates.forEach(p => {
+              if (!p.isFalling && p.pins.size === 1) {
+                prevStates.push({ plate: p, angle: p.body.angle, angVel: p.body.angularVelocity });
+              }
+            });
+            Engine.update(game.engine, FIXED_DT);
+            prevStates.forEach(({ plate, angle, angVel }) => {
+              resolveHangingPlateScrewStops(plate, angle, angVel);
+            });
+            physAccumulator -= FIXED_DT;
+          }
+
+          // Cleanly remove fallen plates well below viewport bottom & update visual fall/loosen states
+          const bottomLimit = (game.vh - game.offsetY) / game.scale + 340;
+          const boardClearY = BOARD_H / 2 + 190;
+          game.plates.forEach(p => {
+            if (p.flashTimer > 0) p.flashTimer = Math.max(0, p.flashTimer - dt);
+            if (p.pegTapCooldown > 0) p.pegTapCooldown = Math.max(0, p.pegTapCooldown - dt);
+
+            if (p.isFalling) {
+              p.fallTime += dt;
+              // Gentle 2.5D pop-off-the-board lift as the wooden piece detaches and tumbles
+              const liftIn = Math.min(1, p.fallTime / 0.16);
+              const settleOut = Math.min(1, Math.max(0, (p.fallTime - 0.16) / 0.35));
+              p.popScale = 1 + 0.055 * easeOutCubic(liftIn) - 0.03 * easeOutCubic(settleOut);
+
+              if (!p.removed && p.body.position.y > bottomLimit) {
+                World.remove(game.world, p.body);
+                p.removed = true;
+              }
+            } else {
+              // Smooth springy interpolation for loosen tilt/sag while a screw hovers unscrewed
+              const lerpK = Math.min(1, dt * 11);
+              p.loosenAngle += (p.targetLoosenAngle - p.loosenAngle) * lerpK;
+              p.loosenDropY += (p.targetLoosenDropY - p.loosenDropY) * lerpK;
+              if (Math.abs(p.loosenAngle - p.targetLoosenAngle) < 0.0004) p.loosenAngle = p.targetLoosenAngle;
+              if (Math.abs(p.loosenDropY - p.targetLoosenDropY) < 0.02) p.loosenDropY = p.targetLoosenDropY;
+            }
+          });
+
+          // Flying screw glide animation
+          if (game.flyingScrew) {
+            const f = game.flyingScrew;
+            const screw = game.screws.find(s => s.id === f.screwId);
+            f.t = Math.min(1, f.t + dt / f.duration);
+            const e = easeOutCubic(f.t);
+            const arc = Math.sin(f.t * Math.PI) * 28;
+            if (screw) {
+              screw.x = f.fromX + (f.toX - f.fromX) * e;
+              screw.y = f.fromY + (f.toY - f.fromY) * e - arc;
+              screw.lift = f.t < 0.7 ? 1 : 1 - (f.t - 0.7) / 0.3;
+              screw.spinAngle += dt * 18;
+              screw.glint = 0.85;
+            }
+            if (f.t >= 1) {
+              finishScrewLanding();
+            }
+          }
+
+          // Wait until the last falling plate visibly tumbles clear below the board (or timeout)
+          if (game.winDelayTimer > 0) {
+            game.winDelayTimer -= dt;
+            const allClearedBoard = game.plates.every(p => p.removed || p.body.position.y > boardClearY);
+            if (game.winDelayTimer <= 0 || (allClearedBoard && game.winDelayTimer < 1.2)) {
+              triggerWin();
+            }
+          } else if (!game.flyingScrew && game.status === 'playing') {
+            // Detect stuck / no-moves-left state once all remaining plates have settled
+            const remainingPlates = game.plates.filter(p => !p.isFalling);
+            if (remainingPlates.length > 0) {
+              const allSettled = remainingPlates.every(p => p.body.isStatic || Math.abs(p.body.angularVelocity) < 0.006);
+              if (allSettled) {
+                const hasValidEmptyHole = game.holes.some(h => h.screwId === null && !isBoardHoleBlocked(h));
+                const hasAccessibleScrew = game.screws.length > 0;
+                if (!hasValidEmptyHole || !hasAccessibleScrew) {
+                  game.stuckTimer += dt;
+                  if (game.stuckTimer >= 1.1) {
+                    triggerFail('stuck');
+                  }
+                } else {
+                  game.stuckTimer = 0;
+                }
+              } else {
+                game.stuckTimer = 0;
+              }
+            } else {
+              game.stuckTimer = 0;
+            }
+          }
+        }
+
+        // Update screws (lift / spin / shine / landing bounce)
+        game.screws.forEach(s => {
+          if (!game.flyingScrew || game.flyingScrew.screwId !== s.id) {
+            const prevLift = s.lift;
+            const speed = s.targetLift > s.lift ? 8.5 : 10;
+            s.lift += (s.targetLift - s.lift) * Math.min(1, dt * speed);
+            if (Math.abs(s.lift - s.targetLift) < 0.005) s.lift = s.targetLift;
+            const dLift = s.lift - prevLift;
+            if (Math.abs(dLift) > 0.001) {
+              s.spinAngle -= dLift * 12;
+            } else if (s.targetLift > 0.5) {
+              // Subtle alive rotation while unscrewed
+              s.spinAngle += dt * 1.1;
+            }
+          }
+          if (s.glint > 0) s.glint = Math.max(0, s.glint - dt * 2.2);
+          if (s.dropBounce > 0) s.dropBounce = Math.max(0, s.dropBounce - dt * 5.2);
+        });
+
+        // Update hole pulses & blocked rings
+        game.holes.forEach(h => {
+          if (h.pulse > 0) h.pulse = Math.max(0, h.pulse - dt * 2.6);
+        });
+        for (let i = game.blockedFeedback.length - 1; i >= 0; i--) {
+          game.blockedFeedback[i].t += dt;
+          if (game.blockedFeedback[i].t > 0.42) game.blockedFeedback.splice(i, 1);
+        }
+
+        // Update confetti (keeps floating on win screen too!)
+        if (game.status !== 'paused') {
+          for (let i = game.confetti.length - 1; i >= 0; i--) {
+            const c = game.confetti[i];
+            c.life += dt;
+            if (c.life >= c.maxLife) {
+              game.confetti.splice(i, 1);
+              continue;
+            }
+            c.vy += 420 * dt;
+            c.vx *= 1 - 1.15 * dt;
+            c.x += c.vx * dt;
+            c.y += c.vy * dt;
+            c.rot += c.vRot * dt;
+            c.tilt += c.vTilt * dt;
+          }
+
+          for (let i = game.sparks.length - 1; i >= 0; i--) {
+            const sp = game.sparks[i];
+            sp.life += dt;
+            if (sp.life >= sp.maxLife) {
+              game.sparks.splice(i, 1);
+              continue;
+            }
+            sp.x += sp.vx * dt;
+            sp.y += sp.vy * dt;
+            sp.vx *= 0.92;
+            sp.vy *= 0.92;
+          }
+        }
+      }
+
+      // ============================================================
+      // RENDERING (Crisp High-DPI Wood, Plates, Threaded Screws, Confetti)
+      // ============================================================
+      function drawBoardHole(h, isBlocked, isHighlighted) {
+        ctx.save();
+        ctx.translate(h.x, h.y);
+
+        // Shake slightly if blocked feedback active
+        if (isBlocked) {
+          ctx.translate(Math.sin(performance.now() * 0.08) * 3.5, 0);
+        }
+
+        // Outer soft bevel ring on board wood
+        ctx.beginPath();
+        ctx.arc(0, 0, HOLE_R + 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(130, 68, 18, 0.24)';
+        ctx.fill();
+
+        // Crisp recessed white hole circle (exact signature look from video_1.mp4)
+        const grad = ctx.createRadialGradient(0, 3, 2, 0, 0, HOLE_R + 1);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.72, '#fbf7ee');
+        grad.addColorStop(1, '#c59e72');
+        ctx.beginPath();
+        ctx.arc(0, 0, HOLE_R, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Crisp inner top recess shadow
+        ctx.beginPath();
+        ctx.arc(0, 0, HOLE_R, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(92, 42, 10, 0.72)';
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 1.4, HOLE_R - 1.5, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.strokeStyle = 'rgba(110, 64, 24, 0.38)';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // Subtle hole tap pulse
+        if (h.pulse > 0) {
+          ctx.beginPath();
+          ctx.arc(0, 0, HOLE_R + (1 - h.pulse) * 14, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255, 248, 220, ${h.pulse * 0.8})`;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function getPlateVisualTransform(plate) {
+        const sc = getPlateShapeCenterWorld(plate);
+        let cx = sc.x;
+        let cy = sc.y;
+        let angle = plate.body.angle;
+        let scale = plate.isFalling ? plate.popScale : 1;
+        let shadowY = 6.5;
+        let shadowAlpha = 0.28;
+
+        if (!plate.isFalling) {
+          if (Math.abs(plate.loosenAngle) > 0.0004 || Math.abs(plate.loosenDropY) > 0.02) {
+            if (plate.loosenPivot) {
+              const px = plate.loosenPivot.x;
+              const py = plate.loosenPivot.y;
+              const dx = cx - px;
+              const dy = cy - py;
+              const c = Math.cos(plate.loosenAngle);
+              const s = Math.sin(plate.loosenAngle);
+              cx = px + (dx * c - dy * s);
+              cy = py + (dx * s + dy * c);
+              angle += plate.loosenAngle;
+            } else {
+              cy += plate.loosenDropY;
+              angle += plate.loosenAngle;
+            }
+            shadowY = 8.8;
+            shadowAlpha = 0.26;
+          } else if (plate.pins.size === 1) {
+            // Hanging/swinging from 1 screw sits slightly proud of the board
+            shadowY = 9.5;
+            shadowAlpha = 0.27;
+          }
+        } else {
+          // Falling plate visibly separates off the board in 2.5D depth
+          const fallLift = Math.min(1, plate.fallTime / 0.35);
+          shadowY = 10 + fallLift * 14;
+          shadowAlpha = 0.26 - fallLift * 0.08;
+        }
+
+        return { cx, cy, angle, scale, shadowY, shadowAlpha };
+      }
+
+      function drawPlate(plate) {
+        if (plate.removed) return;
+        const p = PALETTE[plate.color] || PALETTE.red;
+        const vt = getPlateVisualTransform(plate);
+        const angle = vt.angle;
+
+        ctx.save();
+        ctx.translate(vt.cx, vt.cy);
+        ctx.rotate(angle);
+        if (vt.scale !== 1) ctx.scale(vt.scale, vt.scale);
+
+        // 1. Dynamic depth-aware drop shadow offset downward in world space
+        const shadowOff = worldToLocalPoint(0, vt.shadowY, 0, 0, angle);
+        ctx.save();
+        ctx.translate(shadowOff.x, shadowOff.y);
+        tracePlatePath(ctx, plate.shape);
+        plate.holes.forEach(h => {
+          ctx.moveTo(h.x + HOLE_R, h.y);
+          ctx.arc(h.x, h.y, HOLE_R, 0, Math.PI * 2, true);
+        });
+        ctx.fillStyle = `rgba(42, 16, 4, ${vt.shadowAlpha.toFixed(3)})`;
+        ctx.fill('evenodd');
+        ctx.restore();
+
+        // 2. 3D thickness lip underneath
+        const lipOff = worldToLocalPoint(0, 4.2, 0, 0, angle);
+        ctx.save();
+        ctx.translate(lipOff.x, lipOff.y);
+        tracePlatePath(ctx, plate.shape);
+        plate.holes.forEach(h => {
+          ctx.moveTo(h.x + HOLE_R, h.y);
+          ctx.arc(h.x, h.y, HOLE_R, 0, Math.PI * 2, true);
+        });
+        ctx.fillStyle = p.side;
+        ctx.fill('evenodd');
+        ctx.strokeStyle = p.edge;
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. Main painted wooden face with procedural wood grain pattern (punched circular holes via evenodd!)
+        ctx.save();
+        tracePlatePath(ctx, plate.shape);
+        plate.holes.forEach(h => {
+          ctx.moveTo(h.x + HOLE_R, h.y);
+          ctx.arc(h.x, h.y, HOLE_R, 0, Math.PI * 2, true);
+        });
+        const pat = game.platePatterns[plate.color];
+        ctx.fillStyle = pat || p.top;
+        ctx.fill('evenodd');
+
+        // Soft top bevel gloss highlight
+        ctx.save();
+        tracePlatePath(ctx, plate.shape);
+        ctx.clip();
+        ctx.strokeStyle = p.hi;
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        // Subtle red warning tint if player hits a hole blocked by this plate
+        if (plate.flashTimer > 0) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${plate.flashTimer * 0.9})`;
+          ctx.fillRect(-300, -300, 600, 600);
+        }
+        ctx.restore();
+
+        // Crisp dark outline around outer silhouette
+        tracePlatePath(ctx, plate.shape);
+        ctx.strokeStyle = p.edge;
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+
+        // Crisp circular hole outlines on the plate
+        plate.holes.forEach(h => {
+          ctx.beginPath();
+          ctx.arc(h.x, h.y, HOLE_R, 0, Math.PI * 2);
+          ctx.strokeStyle = p.edge;
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+        });
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      // Draw a glossy golden/bronze Phillips-head (+) screw — including the 3D threaded stem when lifted!
+      function drawScrew(screw, isHovered) {
+        const lift = clamp(screw.lift, 0, 1);
+        const bounceScale = screw.dropBounce > 0 ? 1 + Math.sin(screw.dropBounce * Math.PI) * 0.14 : 1;
+        const headScale = (1 + lift * 0.18) * bounceScale * (isHovered && lift < 0.1 ? 1.06 : 1);
+        const liftY = -lift * 26;
+
+        ctx.save();
+        ctx.translate(screw.x, screw.y);
+
+        // If lifted/unscrewed, draw the visible 3D threaded golden shaft rising out of the white hole!
+        if (lift > 0.05) {
+          const stemH = lift * 24;
+          const stemW = 9.5;
+          ctx.save();
+          // Ground drop shadow inside hole
+          ctx.beginPath();
+          ctx.ellipse(0, 2, 10 + lift * 3, 5 + lift * 1.5, 0, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(72, 34, 6, 0.36)';
+          ctx.fill();
+
+          // Threaded cylindrical shaft
+          const sg = ctx.createLinearGradient(-stemW / 2, 0, stemW / 2, 0);
+          sg.addColorStop(0, '#965712');
+          sg.addColorStop(0.35, '#f6be58');
+          sg.addColorStop(0.7, '#d88c27');
+          sg.addColorStop(1, '#7a410a');
+          ctx.fillStyle = sg;
+          ctx.strokeStyle = '#4e2709';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-stemW * 0.42, 1);
+          ctx.lineTo(stemW * 0.42, 1);
+          ctx.lineTo(stemW * 0.56, liftY + 4);
+          ctx.lineTo(-stemW * 0.56, liftY + 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Diagonal screw threads along shaft
+          ctx.strokeStyle = 'rgba(84, 42, 8, 0.65)';
+          ctx.lineWidth = 1.5;
+          for (let ty = -3; ty > liftY + 6; ty -= 5.2) {
+            ctx.beginPath();
+            ctx.moveTo(-stemW * 0.48, ty + 1.5);
+            ctx.lineTo(stemW * 0.48, ty - 1.4);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else {
+          // Soft seated shadow directly under screw head
+          ctx.beginPath();
+          ctx.arc(0, 2.5, SCREW_R + 0.8, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(42, 18, 3, 0.36)';
+          ctx.fill();
+        }
+
+        // Move up to lifted head position
+        ctx.translate(0, liftY);
+
+        // Subtle perspective tilt when hovering unscrewed (matches frame_08.png & frame_15.png!)
+        const squashY = 1 - lift * 0.24;
+        ctx.scale(headScale, headScale * squashY);
+
+        // 3D screw head underside rim when lifted
+        if (lift > 0.08) {
+          ctx.beginPath();
+          ctx.arc(0, 3.8, SCREW_R, 0, Math.PI * 2);
+          ctx.fillStyle = '#9b5c15';
+          ctx.fill();
+          ctx.strokeStyle = '#4a2408';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        // Main glossy golden/bronze screw head
+        const hg = ctx.createRadialGradient(-4.5, -5.5, 2, 0, 0, SCREW_R);
+        hg.addColorStop(0, '#ffe394');
+        hg.addColorStop(0.45, '#f6bc52');
+        hg.addColorStop(0.88, '#d48224');
+        hg.addColorStop(1, '#ab5e12');
+        ctx.beginPath();
+        ctx.arc(0, 0, SCREW_R, 0, Math.PI * 2);
+        ctx.fillStyle = hg;
+        ctx.fill();
+
+        // Outer dark crisp outline
+        ctx.strokeStyle = '#4a2408';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // Subtle inner machined bevel ring
+        ctx.beginPath();
+        ctx.arc(0, 0, SCREW_R - 3.6, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 240, 195, 0.36)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Phillips-head (+) cross slot (spins smoothly as screw lifts/drops!)
+        ctx.save();
+        ctx.rotate(screw.spinAngle);
+        const slotL = 8.4;
+        const slotW = 3.8;
+        ctx.fillStyle = '#4b2508';
+        ctx.beginPath();
+        roundRectPath(ctx, -slotL, -slotW / 2, slotL * 2, slotW, 1.5);
+        ctx.fill();
+        ctx.beginPath();
+        roundRectPath(ctx, -slotW / 2, -slotL, slotW, slotL * 2, 1.5);
+        ctx.fill();
+        // Tiny center depth accent
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#331704';
+        ctx.fill();
+        ctx.restore();
+
+        // Metallic glint / shine sweep
+        if (screw.glint > 0 || lift > 0.4) {
+          const alpha = Math.max(screw.glint * 0.65, lift > 0.4 ? 0.32 + Math.sin(performance.now() * 0.01) * 0.16 : 0);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(0, 0, SCREW_R - 1.5, 0, Math.PI * 2);
+          ctx.clip();
+          const sweepX = (1 - screw.glint) * 28 - 14;
+          ctx.rotate(-0.6);
+          ctx.fillStyle = `rgba(255, 255, 235, ${alpha})`;
+          ctx.fillRect(sweepX - 4, -SCREW_R, 6.5, SCREW_R * 2);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function render() {
+        ctx.setTransform(game.dpr, 0, 0, game.dpr, 0, 0);
+
+        // 1. Warm vertical wooden plank backdrop
+        if (game.bgCanvas) {
+          ctx.drawImage(game.bgCanvas, 0, 0, game.vw, game.vh);
+        } else {
+          ctx.fillStyle = '#9c5620';
+          ctx.fillRect(0, 0, game.vw, game.vh);
+        }
+
+        // Transform into logical centered board space
+        ctx.save();
+        ctx.translate(game.offsetX, game.offsetY);
+        ctx.scale(game.scale, game.scale);
+
+        // 2. Centered light-oak puzzle board
+        if (game.boardCanvas) {
+          const pad = game.boardCanvas.pad;
+          ctx.drawImage(game.boardCanvas.canvas, -BOARD_W / 2 - pad, -BOARD_H / 2 - pad, BOARD_W + pad * 2, BOARD_H + pad * 2);
+        }
+
+        // 3. Draw board holes (crisp white recessed circles on the board)
+        const hasActiveScrew = game.activeScrewId !== null && !game.flyingScrew;
+        game.holes.forEach(h => {
+          const blockedAnim = game.blockedFeedback.some(bf => distSq(bf.x, bf.y, h.x, h.y) < 16);
+          const isValidTarget = hasActiveScrew && h.screwId === null && !isBoardHoleBlocked(h);
+          const isHovered = game.hoverTarget && game.hoverTarget.kind === 'hole' && game.hoverTarget.id === h.id;
+          drawBoardHole(h, blockedAnim, isValidTarget || isHovered);
+        });
+
+        // 4. Draw non-falling plates ordered strictly back-to-front by Z layer
+        const attachedPlates = game.plates.filter(p => !p.isFalling).sort((a, b) => a.z - b.z);
+        attachedPlates.forEach(p => drawPlate(p));
+
+        // 4b. Crisp pulsing destination ring drawn clearly above plates for valid open holes
+        if (hasActiveScrew) {
+          const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
+          game.holes.forEach(h => {
+            if (h.screwId !== null || isBoardHoleBlocked(h)) return;
+            const isHovered = game.hoverTarget && game.hoverTarget.kind === 'hole' && game.hoverTarget.id === h.id;
+            ctx.save();
+            ctx.translate(h.x, h.y);
+            ctx.beginPath();
+            ctx.arc(0, 0, HOLE_R + (isHovered ? 6 : 4) + pulse * 2.2, 0, Math.PI * 2);
+            ctx.strokeStyle = isHovered
+              ? 'rgba(255, 255, 255, 0.96)'
+              : `rgba(255, 255, 255, ${0.46 + pulse * 0.34})`;
+            ctx.lineWidth = isHovered ? 3.2 : 2.3;
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        // 5. Draw seated screws (bottom layer under lifted/flying screw)
+        const activeId = game.activeScrewId;
+        const flyingId = game.flyingScrew ? game.flyingScrew.screwId : -1;
+        game.screws.forEach(s => {
+          if (s.id === activeId || s.id === flyingId) return;
+          const isHovered = game.hoverTarget && game.hoverTarget.kind === 'screw' && game.hoverTarget.id === s.id;
+          drawScrew(s, isHovered);
+        });
+
+        // 6. Draw falling/tumbling plates over the board (sorted back-to-front by Z layer)
+        const fallingPlates = game.plates.filter(p => p.isFalling && !p.removed).sort((a, b) => a.z - b.z);
+        fallingPlates.forEach(p => drawPlate(p));
+
+        // 7. Draw active lifted screw or gliding screw strictly on top
+        game.screws.forEach(s => {
+          if (s.id === activeId || s.id === flyingId) {
+            drawScrew(s, false);
+          }
+        });
+
+        // 8. Draw blocked-hole red feedback rings
+        game.blockedFeedback.forEach(bf => {
+          const p = bf.t / 0.42;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(bf.x, bf.y, HOLE_R + 4 + p * 12, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(235, 58, 48, ${(1 - p) * 0.9})`;
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // 9. Draw wood/gold sparks
+        game.sparks.forEach(sp => {
+          const a = 1 - sp.life / sp.maxLife;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.fillStyle = sp.color;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r * a, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // 10. Draw colorful rectangular confetti bursts!
+        game.confetti.forEach(c => {
+          const fade = c.life > c.maxLife * 0.72 ? 1 - (c.life - c.maxLife * 0.72) / (c.maxLife * 0.28) : 1;
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.scale(1, Math.cos(c.tilt));
+          ctx.globalAlpha = Math.max(0, fade);
+          ctx.fillStyle = c.color;
+          ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+          ctx.restore();
+        });
+
+        ctx.restore();
+      }
+
+      function loop(now) {
+        if (!game.lastFrameTime) game.lastFrameTime = now;
+        const dt = Math.min(0.05, (now - game.lastFrameTime) / 1000);
+        game.lastFrameTime = now;
+
+        update(dt);
+        render();
+
+        requestAnimationFrame(loop);
+      }
+
+      // ============================================================
+      // BOOTSTRAP
+      // ============================================================
+      initProceduralAssets();
+      handleResize();
+      window.addEventListener('resize', handleResize);
+      loadLevel(game.level);
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

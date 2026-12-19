@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Arrow Escape</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --ink: #0d1321;
+      --accent: #3b5bff;
+      --dot: #e2e4e9;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      overscroll-behavior: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #winOverlay,
+    #failOverlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 280ms ease;
+      z-index: 20;
+      padding: 1.5rem;
+    }
+
+    #failOverlay {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    #winOverlay.visible,
+    #failOverlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .hud-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left));
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .level-label {
+      font-size: clamp(0.95rem, 2.8vw, 1.1rem);
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      line-height: 1;
+    }
+
+    .lives-row {
+      display: flex;
+      align-items: center;
+      gap: 0.42rem;
+    }
+
+    .heart-slot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+    }
+
+    .heart-slot svg {
+      width: 22px;
+      height: 22px;
+      display: block;
+    }
+
+    .heart-slot.lost-pop {
+      animation: heartLostPop 360ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes heartLostPop {
+      0% { transform: scale(1); }
+      30% { transform: scale(1.28) rotate(-8deg); }
+      65% { transform: scale(0.84) rotate(4deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    .overlay-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .fail-hearts {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+      transform: translateY(8px) scale(0.92);
+      transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #failOverlay.visible .fail-hearts {
+      transform: translateY(0) scale(1);
+    }
+
+    .win-title,
+    .fail-title {
+      font-size: clamp(2rem, 6.2vw, 3.25rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      margin: 0 0 0.4rem 0;
+      transform: translateY(8px) scale(0.92);
+      transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+      user-select: none;
+    }
+
+    .overlay-subtitle {
+      font-size: clamp(0.95rem, 2.8vw, 1.1rem);
+      font-weight: 500;
+      color: #64748b;
+      margin: 0 0 1.45rem 0;
+      transform: translateY(8px);
+      transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+      user-select: none;
+    }
+
+    #winOverlay.visible .win-title,
+    #failOverlay.visible .fail-title,
+    #winOverlay.visible .overlay-subtitle,
+    #failOverlay.visible .overlay-subtitle {
+      transform: translateY(0) scale(1);
+    }
+
+    .next-btn,
+    .retry-btn {
+      appearance: none;
+      border: none;
+      outline: none;
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      padding: 0.82rem 2.15rem;
+      border-radius: 9999px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transform: translateY(10px) scale(0.95);
+      transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease;
+    }
+
+    #winOverlay.visible .next-btn,
+    #failOverlay.visible .retry-btn {
+      transform: translateY(0) scale(1);
+    }
+
+    .next-btn:hover,
+    .retry-btn:hover {
+      background: var(--accent);
+    }
+
+    .next-btn:active,
+    .retry-btn:active {
+      transform: scale(0.96);
+    }
+
+    .next-btn:focus-visible,
+    .retry-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #winOverlay,
+      #failOverlay,
+      .fail-hearts,
+      .win-title,
+      .fail-title,
+      .overlay-subtitle,
+      .next-btn,
+      .retry-btn,
+      .heart-slot {
+        transition-duration: 1ms;
+        animation-duration: 1ms;
+      }
+    }
+  </style>
+</head>
+<body class="w-screen h-[100dvh] overflow-hidden bg-white m-0 p-0 select-none">
+  <header class="hud-bar" aria-label="Level status">
+    <div id="levelDisplay" class="level-label">Level 1</div>
+    <div id="livesDisplay" class="lives-row" role="status" aria-live="polite" aria-label="2 of 2 lives remaining"></div>
+  </header>
+
+  <canvas id="gameCanvas" aria-label="Arrow Escape puzzle grid"></canvas>
+
+  <div id="winOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="overlay-card">
+      <h1 id="winTitle" class="win-title">Terrific!</h1>
+      <p id="winSubtitle" class="overlay-subtitle">Level 1 Completed</p>
+      <button id="nextLevelBtn" class="next-btn" type="button">Next Level</button>
+    </div>
+  </div>
+
+  <div id="failOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="failTitle">
+    <div class="overlay-card">
+      <div id="failHearts" class="fail-hearts" aria-hidden="true"></div>
+      <h1 id="failTitle" class="fail-title">Level Failed</h1>
+      <p id="failSubtitle" class="overlay-subtitle">Out of lives on Level 1</p>
+      <button id="retryLevelBtn" class="retry-btn" type="button">Retry Level</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // ============================================================
+      // Constants & Visual Palette (strictly matching reference video)
+      // ============================================================
+      const COLORS = {
+        bg: "#FFFFFF",
+        dot: "#E2E4E9",
+        dotRipple: "#9DB0FF",
+        arrowIdle: "#0D1321",
+        arrowActive: "#3B5BFF",
+        confetti: [
+          "#3B5BFF",
+          "#5A75FF",
+          "#8FA2FF",
+          "#C1CEFF",
+          "#0D1321",
+          "#1B2642",
+          "#D6DCE7",
+          "#ECEFF5"
+        ]
+      };
+
+      const DIRS = [
+        { dx: 1, dy: 0 },   // Right
+        { dx: -1, dy: 0 },  // Left
+        { dx: 0, dy: 1 },   // Down
+        { dx: 0, dy: -1 }   // Up
+      ];
+
+      const STORAGE_KEY = "arrow_escape_progress_v1";
+      const MAX_LIVES = 2;
+
+      const HEART_FULL_SVG = `<svg viewBox="0 0 24 24" fill="#EF4444" stroke="#EF4444" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`;
+      const HEART_EMPTY_SVG = `<svg viewBox="0 0 24 24" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`;
+      const HEART_CRACKED_SVG = `<svg viewBox="0 0 24 24" fill="#FEE2E2" stroke="#EF4444" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/><path d="M12.2 5.8 10.6 10l2.8 2.4-1.8 4.4"/></svg>`;
+
+      // ============================================================
+      // DOM & Canvas State
+      // ============================================================
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const levelDisplay = document.getElementById("levelDisplay");
+      const livesDisplay = document.getElementById("livesDisplay");
+      const winOverlay = document.getElementById("winOverlay");
+      const winSubtitle = document.getElementById("winSubtitle");
+      const nextLevelBtn = document.getElementById("nextLevelBtn");
+      const failOverlay = document.getElementById("failOverlay");
+      const failHearts = document.getElementById("failHearts");
+      const failSubtitle = document.getElementById("failSubtitle");
+      const retryLevelBtn = document.getElementById("retryLevelBtn");
+
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+      // Grid layout metrics (computed dynamically on resize & level load)
+      let gridCols = 6;
+      let gridRows = 6;
+      let cellSize = 48;
+      let gridOriginX = 0;
+      let gridOriginY = 0;
+      let strokeWidth = 7.5;
+      let cornerRadius = 7.5;
+      let headLength = 21;
+      let headWidth = 22;
+      let headTipOffset = 17;
+      let headBaseBack = 4;
+      let dotRadius = 2.6;
+
+      // Game state
+      let level = 1;
+      let highestUnlocked = 1;
+      let lives = MAX_LIVES;
+      let levelSpeedMult = 1;
+      let levelBumpDuration = 0.25;
+      let currentBoardSnapshot = null; // Exact board kept for Retry Level
+      let arrows = [];          // Active resting arrows + sliding-out arrows
+      let gridOcc = [];         // 2D array: arrow.id or -1 (only resting arrows occupy)
+      let confetti = [];
+      let rippleActive = false;
+      let rippleTime = 0;
+      let rippleDuration = 0.85;
+      let dotsFade = 1;
+      let winPending = false;
+      let winDelayTimer = 0;
+      let levelWon = false;
+      let failPending = false;
+      let failDelayTimer = 0;
+      let levelFailed = false;
+      let isTransitioning = false;
+      let lastFrameTime = performance.now();
+
+      // ============================================================
+      // Progress Persistence (localStorage) & HUD Updates
+      // ============================================================
+      function loadProgress() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { currentLevel: 1, highestUnlocked: 1 };
+          const parsed = JSON.parse(raw);
+          const cur = Number(parsed && parsed.currentLevel);
+          const hi = Number(parsed && parsed.highestUnlocked);
+          const safeCur = Number.isInteger(cur) && cur >= 1 ? cur : 1;
+          const safeHi = Number.isInteger(hi) && hi >= safeCur ? hi : safeCur;
+          return { currentLevel: safeCur, highestUnlocked: safeHi };
+        } catch (_err) {
+          return { currentLevel: 1, highestUnlocked: 1 };
+        }
+      }
+
+      function saveProgress(curLvl, hiLvl) {
+        try {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              currentLevel: curLvl,
+              highestUnlocked: Math.max(curLvl, hiLvl)
+            })
+          );
+        } catch (_err) {
+          // Ignore storage quota/privacy mode errors silently
+        }
+      }
+
+      function updateLevelHud() {
+        levelDisplay.textContent = `Level ${level}`;
+      }
+
+      function renderLives(lostSlotIndex = -1) {
+        let html = "";
+        for (let i = 0; i < MAX_LIVES; i++) {
+          let svg;
+          if (i < lives) {
+            svg = HEART_FULL_SVG;
+          } else if (lives === 0 && i === 0) {
+            svg = HEART_CRACKED_SVG;
+          } else {
+            svg = HEART_EMPTY_SVG;
+          }
+          const popClass = i === lostSlotIndex ? " lost-pop" : "";
+          html += `<span class="heart-slot${popClass}">${svg}</span>`;
+        }
+        livesDisplay.innerHTML = html;
+        livesDisplay.setAttribute("aria-label", `${lives} of ${MAX_LIVES} lives remaining`);
+      }
+
+      function cloneBoard(board) {
+        return {
+          cols: board.cols,
+          rows: board.rows,
+          arrows: board.arrows.map((a) => ({
+            id: a.id,
+            cells: a.cells.map((pt) => ({ x: pt.x, y: pt.y })),
+            dir: { dx: a.dir.dx, dy: a.dir.dy }
+          }))
+        };
+      }
+
+      // ============================================================
+      // Helpers
+      // ============================================================
+      function randInt(min, max) {
+        return min + Math.floor(Math.random() * (max - min + 1));
+      }
+
+      function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = arr[i];
+          arr[i] = arr[j];
+          arr[j] = tmp;
+        }
+        return arr;
+      }
+
+      function inBounds(x, y, cols, rows) {
+        return x >= 0 && x < cols && y >= 0 && y < rows;
+      }
+
+      function hexToRgb(hex) {
+        const clean = hex.replace("#", "");
+        const num = parseInt(clean, 16);
+        return {
+          r: (num >> 16) & 255,
+          g: (num >> 8) & 255,
+          b: num & 255
+        };
+      }
+
+      const DOT_RGB = hexToRgb(COLORS.dot);
+      const RIPPLE_RGB = hexToRgb(COLORS.dotRipple);
+
+      function mixRgb(a, b, t) {
+        const r = Math.round(a.r + (b.r - a.r) * t);
+        const g = Math.round(a.g + (b.g - a.g) * t);
+        const bl = Math.round(a.b + (b.b - a.b) * t);
+        return `rgb(${r},${g},${bl})`;
+      }
+
+      function getLevelConfig(lvl) {
+        // Progressive arrow speed scaling across infinite levels
+        const speedMult = Math.min(1.85, 1 + (lvl - 1) * 0.045);
+        const bumpDuration = Math.max(0.18, 0.25 - Math.min(0.07, (lvl - 1) * 0.004));
+
+        // Smooth infinite difficulty curve (gentle start -> tight interlocking patterns)
+        if (lvl === 1) {
+          return { cols: 6, rows: 6, minLen: 2, maxLen: 5, targetFill: 0.78, straightBias: 0.58, lockWeight: 0.55, candidates: 3, speedMult, bumpDuration };
+        }
+        if (lvl === 2) {
+          return { cols: 7, rows: 7, minLen: 2, maxLen: 7, targetFill: 0.83, straightBias: 0.54, lockWeight: 0.80, candidates: 3, speedMult, bumpDuration };
+        }
+        if (lvl === 3) {
+          return { cols: 8, rows: 8, minLen: 2, maxLen: 8, targetFill: 0.86, straightBias: 0.50, lockWeight: 1.00, candidates: 4, speedMult, bumpDuration };
+        }
+        if (lvl === 4) {
+          return { cols: 9, rows: 9, minLen: 2, maxLen: 10, targetFill: 0.88, straightBias: 0.48, lockWeight: 1.15, candidates: 4, speedMult, bumpDuration };
+        }
+        if (lvl === 5) {
+          return { cols: 10, rows: 10, minLen: 2, maxLen: 12, targetFill: 0.90, straightBias: 0.46, lockWeight: 1.25, candidates: 4, speedMult, bumpDuration };
+        }
+        if (lvl === 6) {
+          return { cols: 11, rows: 11, minLen: 2, maxLen: 14, targetFill: 0.91, straightBias: 0.45, lockWeight: 1.35, candidates: 4, speedMult, bumpDuration };
+        }
+        if (lvl === 7) {
+          return { cols: 12, rows: 12, minLen: 2, maxLen: 15, targetFill: 0.92, straightBias: 0.44, lockWeight: 1.45, candidates: 4, speedMult, bumpDuration };
+        }
+
+        // Levels 8+: gradually scale up to 16x16 with deeper interlocking dependencies forever
+        const sizeCap = Math.min(16, 12 + Math.floor((lvl - 6) / 2));
+        const isPortrait = viewH >= viewW;
+        let cols = sizeCap;
+        let rows = sizeCap;
+        if (lvl % 3 === 1 && sizeCap >= 13) {
+          if (isPortrait) {
+            cols = sizeCap - 1;
+            rows = sizeCap;
+          } else {
+            cols = sizeCap;
+            rows = sizeCap - 1;
+          }
+        }
+        const maxLen = Math.min(26, Math.round(sizeCap * (1.45 + Math.min(0.25, (lvl - 7) * 0.015))));
+        const straightBias = Math.max(0.32, 0.44 - Math.min(0.12, (lvl - 7) * 0.006));
+        const lockWeight = Math.min(1.9, 1.45 + (lvl - 7) * 0.035);
+        return {
+          cols,
+          rows,
+          minLen: 2,
+          maxLen,
+          targetFill: Math.min(0.96, 0.92 + Math.min(0.04, (lvl - 7) * 0.004)),
+          straightBias,
+          lockWeight,
+          candidates: Math.min(6, 4 + Math.floor((lvl - 7) / 6)),
+          speedMult,
+          bumpDuration
+        };
+      }
+
+      // ============================================================
+      // Guaranteed Solvable Procedural Level Generator (Reverse Build)
+      // ============================================================
+      function rayClearOnOcc(occ, cols, rows, hx, hy, dx, dy, selfSet) {
+        let cx = hx + dx;
+        let cy = hy + dy;
+        while (inBounds(cx, cy, cols, rows)) {
+          if (occ[cy][cx] !== -1) return false;
+          if (selfSet && selfSet.has(cy * cols + cx)) return false;
+          cx += dx;
+          cy += dy;
+        }
+        return true;
+      }
+
+      function computeRayCells(cols, rows, hx, hy, dx, dy) {
+        const set = new Set();
+        let cx = hx + dx;
+        let cy = hy + dy;
+        while (inBounds(cx, cy, cols, rows)) {
+          set.add(cy * cols + cx);
+          cx += dx;
+          cy += dy;
+        }
+        return set;
+      }
+
+      function countAdjacentOccupied(occ, cols, rows, x, y) {
+        let count = 0;
+        for (let i = 0; i < 4; i++) {
+          const nx = x + DIRS[i].dx;
+          const ny = y + DIRS[i].dy;
+          if (inBounds(nx, ny, cols, rows) && occ[ny][nx] !== -1) {
+            count++;
+          }
+        }
+        return count;
+      }
+
+      function verifySolvable(rawArrows, cols, rows) {
+        const occ = Array.from({ length: rows }, () => new Int16Array(cols).fill(-1));
+        const remaining = new Map();
+
+        for (const a of rawArrows) {
+          remaining.set(a.id, a);
+          for (const pt of a.cells) {
+            if (occ[pt.y][pt.x] !== -1) return { solvable: false, initialFree: 0, depth: 0 };
+            occ[pt.y][pt.x] = a.id;
+          }
+        }
+
+        let initialFree = 0;
+        let depth = 0;
+        while (remaining.size > 0) {
+          const removable = [];
+          for (const [id, a] of remaining) {
+            const head = a.cells[a.cells.length - 1];
+            if (rayClearOnOcc(occ, cols, rows, head.x, head.y, a.dir.dx, a.dir.dy, null)) {
+              removable.push([id, a]);
+            }
+          }
+          if (removable.length === 0) break;
+          if (depth === 0) initialFree = removable.length;
+          for (const [id, a] of removable) {
+            for (const pt of a.cells) {
+              occ[pt.y][pt.x] = -1;
+            }
+            remaining.delete(id);
+          }
+          depth++;
+        }
+
+        return { solvable: remaining.size === 0, initialFree, depth };
+      }
+
+      function tryGenerateBoard(cfg) {
+        const { cols, rows, minLen, maxLen, targetFill, straightBias } = cfg;
+        const totalCells = cols * rows;
+        const occ = Array.from({ length: rows }, () => new Int16Array(cols).fill(-1));
+        // Track how many already-placed arrows shoot through each cell (for interlocking bias)
+        const rayHeat = Array.from({ length: rows }, () => new Int16Array(cols));
+        const placed = [];
+        let occupiedCount = 0;
+        let nextId = 1;
+
+        function markArrow(cells, dir, id) {
+          for (const pt of cells) {
+            occ[pt.y][pt.x] = id;
+          }
+          occupiedCount += cells.length;
+          const head = cells[cells.length - 1];
+          let cx = head.x + dir.dx;
+          let cy = head.y + dir.dy;
+          while (inBounds(cx, cy, cols, rows)) {
+            rayHeat[cy][cx]++;
+            cx += dir.dx;
+            cy += dir.dy;
+          }
+          placed.push({ id, cells, dir });
+        }
+
+        // Helper: grow a snake backwards from head cell (hx, hy) with facing dir
+        function growArrowFrom(hx, hy, dir, desiredLen, localStraightBias) {
+          const backDx = -dir.dx;
+          const backDy = -dir.dy;
+          const neckX = hx + backDx;
+          const neckY = hy + backDy;
+
+          if (!inBounds(neckX, neckY, cols, rows) || occ[neckY][neckX] !== -1) {
+            return null;
+          }
+
+          // Forbidden set prevents arrow from ever self-blocking its own ray
+          const headRaySet = computeRayCells(cols, rows, hx, hy, dir.dx, dir.dy);
+          const body = [
+            { x: hx, y: hy },
+            { x: neckX, y: neckY }
+          ];
+          const bodySet = new Set([hy * cols + hx, neckY * cols + neckX]);
+
+          let prevDirX = backDx;
+          let prevDirY = backDy;
+
+          while (body.length < desiredLen) {
+            const cur = body[body.length - 1];
+            const options = [];
+
+            for (let i = 0; i < 4; i++) {
+              const d = DIRS[i];
+              // Avoid immediate reversal
+              if (d.dx === -prevDirX && d.dy === -prevDirY) continue;
+              const nx = cur.x + d.dx;
+              const ny = cur.y + d.dy;
+              if (!inBounds(nx, ny, cols, rows)) continue;
+              if (occ[ny][nx] !== -1) continue;
+              const key = ny * cols + nx;
+              if (bodySet.has(key) || headRaySet.has(key)) continue;
+
+              const isStraight = d.dx === prevDirX && d.dy === prevDirY;
+              const adj = countAdjacentOccupied(occ, cols, rows, nx, ny);
+              const heat = rayHeat[ny][nx];
+
+              // Count open forward exits so we don't needlessly trap ourselves early
+              let exits = 0;
+              for (let k = 0; k < 4; k++) {
+                const ex = nx + DIRS[k].dx;
+                const ey = ny + DIRS[k].dy;
+                if (inBounds(ex, ey, cols, rows) && occ[ey][ex] === -1 && !bodySet.has(ey * cols + ex)) {
+                  exits++;
+                }
+              }
+
+              // Weight balances smooth orthogonal segments, hugging neighbors, and locking earlier rays
+              let weight = isStraight ? localStraightBias * 3.0 : (1 - localStraightBias) * 2.1;
+              weight += Math.min(3, adj) * 0.55;
+              weight += Math.min(3, heat) * 0.65;
+              weight += exits === 0 ? -0.45 : exits * 0.08;
+              weight += Math.random() * 0.9;
+
+              if (weight > 0.05) {
+                options.push({ x: nx, y: ny, dx: d.dx, dy: d.dy, weight });
+              }
+            }
+
+            if (options.length === 0) break;
+
+            let totalW = 0;
+            for (const o of options) totalW += o.weight;
+            let pick = Math.random() * totalW;
+            let chosen = options[options.length - 1];
+            for (const o of options) {
+              pick -= o.weight;
+              if (pick <= 0) {
+                chosen = o;
+                break;
+              }
+            }
+
+            body.push({ x: chosen.x, y: chosen.y });
+            bodySet.add(chosen.y * cols + chosen.x);
+            prevDirX = chosen.dx;
+            prevDirY = chosen.dy;
+          }
+
+          if (body.length < 2) return null;
+          // Reverse so array is [tail, ..., neck, head]
+          body.reverse();
+          return body;
+        }
+
+        // Phase 1: Seed central arrows so later arrows can wrap & lock around them
+        let consecutiveFails = 0;
+        const maxConsecutiveFails = Math.min(260, totalCells * 2);
+
+        // Precompute shuffled list of cells for efficient sampling
+        const allCells = [];
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            allCells.push({ x, y });
+          }
+        }
+
+        const targetOccupied = Math.floor(totalCells * targetFill);
+
+        while (occupiedCount < targetOccupied && consecutiveFails < maxConsecutiveFails) {
+          const fillRatio = occupiedCount / totalCells;
+
+          // Collect a few valid empty head candidates and pick one with nice interlocking potential
+          let bestCandidate = null;
+          const sampleCount = fillRatio < 0.2 ? 5 : 9;
+
+          for (let s = 0; s < sampleCount; s++) {
+            const x = randInt(0, cols - 1);
+            const y = randInt(0, rows - 1);
+            if (occ[y][x] !== -1) continue;
+
+            const validDirs = [];
+            for (let i = 0; i < 4; i++) {
+              const d = DIRS[i];
+              const nx = x - d.dx;
+              const ny = y - d.dy;
+              if (!inBounds(nx, ny, cols, rows) || occ[ny][nx] !== -1) continue;
+              if (rayClearOnOcc(occ, cols, rows, x, y, d.dx, d.dy, null)) {
+                validDirs.push(d);
+              }
+            }
+            if (validDirs.length === 0) continue;
+
+            // Favor center seeds early; favor higher ray heat / tight spots later
+            const cxDist = Math.abs(x - (cols - 1) * 0.5) + Math.abs(y - (rows - 1) * 0.5);
+            const score = fillRatio < 0.18
+              ? -cxDist * 0.75 + Math.random() * 2.0
+              : rayHeat[y][x] * (cfg.lockWeight || 1.1) + countAdjacentOccupied(occ, cols, rows, x, y) * 0.45 + Math.random() * 1.6;
+
+            if (!bestCandidate || score > bestCandidate.score) {
+              bestCandidate = { x, y, dir: validDirs[randInt(0, validDirs.length - 1)], score };
+            }
+          }
+
+          if (!bestCandidate) {
+            consecutiveFails++;
+            continue;
+          }
+
+          // Varied arrow length mix (long snakes + medium bends + short darts, like the video)
+          const roll = Math.random();
+          let desiredLen;
+          if (fillRatio < 0.52 && roll < 0.48) {
+            desiredLen = randInt(Math.max(minLen, Math.floor(maxLen * 0.55)), maxLen);
+          } else if (roll < 0.80) {
+            desiredLen = randInt(Math.max(minLen, 3), Math.max(4, Math.floor(maxLen * 0.6)));
+          } else {
+            desiredLen = randInt(minLen, Math.min(4, maxLen));
+          }
+
+          const localBias = straightBias + (Math.random() - 0.5) * 0.24;
+          const cells = growArrowFrom(bestCandidate.x, bestCandidate.y, bestCandidate.dir, desiredLen, localBias);
+          if (cells) {
+            markArrow(cells, bestCandidate.dir, nextId++);
+            consecutiveFails = 0;
+          } else {
+            consecutiveFails++;
+          }
+        }
+
+        // Phase 2: Exhaustive sweep to fill remaining 2-to-8 cell pockets tightly
+        shuffle(allCells);
+        for (const pt of allCells) {
+          if (occ[pt.y][pt.x] !== -1) continue;
+          const dirOrder = shuffle(DIRS.slice());
+          for (const d of dirOrder) {
+            const nx = pt.x - d.dx;
+            const ny = pt.y - d.dy;
+            if (!inBounds(nx, ny, cols, rows) || occ[ny][nx] !== -1) continue;
+            if (!rayClearOnOcc(occ, cols, rows, pt.x, pt.y, d.dx, d.dy, null)) continue;
+
+            const cells = growArrowFrom(pt.x, pt.y, d, randInt(2, Math.min(9, maxLen)), straightBias);
+            if (cells) {
+              markArrow(cells, d, nextId++);
+              break;
+            }
+          }
+        }
+
+        // Phase 3: Absorb isolated leftover cells into adjacent arrow tails when solvability holds
+        let extended = true;
+        while (extended) {
+          extended = false;
+          for (let i = placed.length - 1; i >= 0; i--) {
+            const a = placed[i];
+            const tail = a.cells[0];
+            const head = a.cells[a.cells.length - 1];
+            const headRay = computeRayCells(cols, rows, head.x, head.y, a.dir.dx, a.dir.dy);
+
+            for (let k = 0; k < 4; k++) {
+              const nx = tail.x + DIRS[k].dx;
+              const ny = tail.y + DIRS[k].dy;
+              if (!inBounds(nx, ny, cols, rows) || occ[ny][nx] !== -1) continue;
+              if (headRay.has(ny * cols + nx)) continue;
+
+              // Tentatively prepend (nx, ny) to tail and verify the whole board stays solvable
+              a.cells.unshift({ x: nx, y: ny });
+              occ[ny][nx] = a.id;
+              if (verifySolvable(placed, cols, rows).solvable) {
+                occupiedCount++;
+                extended = true;
+                break;
+              } else {
+                a.cells.shift();
+                occ[ny][nx] = -1;
+              }
+            }
+          }
+        }
+
+        // Phase 3: Check solvability explicitly (always guaranteed by reverse build, double-checked!)
+        const check = verifySolvable(placed, cols, rows);
+        if (!check.solvable || placed.length === 0) return null;
+
+        // Compute visual & puzzle quality score
+        let bendCount = 0;
+        let longCount = 0;
+        for (const a of placed) {
+          if (a.cells.length >= 6) longCount++;
+          for (let i = 1; i < a.cells.length - 1; i++) {
+            const d1x = a.cells[i].x - a.cells[i - 1].x;
+            const d1y = a.cells[i].y - a.cells[i - 1].y;
+            const d2x = a.cells[i + 1].x - a.cells[i].x;
+            const d2y = a.cells[i + 1].y - a.cells[i].y;
+            if (d1x !== d2x || d1y !== d2y) bendCount++;
+          }
+        }
+
+        const fill = occupiedCount / totalCells;
+        const lockBonus = Math.max(0, 1 - check.initialFree / Math.max(1, placed.length)) * (16 + (cfg.lockWeight || 1) * 8);
+        const depthBonus = (check.depth || 0) * (1.8 + (cfg.lockWeight || 1) * 1.1);
+        const quality = fill * 100 + bendCount * 0.45 + longCount * 1.4 + lockBonus + depthBonus;
+
+        return { cols, rows, arrows: placed, quality };
+      }
+
+      function generateSolvableLevel(lvl) {
+        const cfg = getLevelConfig(lvl);
+        let best = null;
+
+        for (let i = 0; i < cfg.candidates; i++) {
+          const board = tryGenerateBoard(cfg);
+          if (board && (!best || board.quality > best.quality)) {
+            best = board;
+          }
+        }
+
+        // Safety fallback if somehow all candidates failed
+        let retries = 0;
+        while (!best && retries < 20) {
+          retries++;
+          best = tryGenerateBoard(cfg);
+        }
+
+        if (!best) {
+          // Guaranteed minimal fallback (cannot deadlock)
+          best = {
+            cols: 4,
+            rows: 4,
+            arrows: [
+              { id: 1, cells: [{ x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }], dir: { dx: 1, dy: 0 } },
+              { id: 2, cells: [{ x: 1, y: 2 }, { x: 2, y: 2 }, { x: 3, y: 2 }], dir: { dx: 1, dy: 0 } }
+            ],
+            quality: 1
+          };
+        }
+
+        return best;
+      }
+
+      // ============================================================
+      // Layout & High-DPI Scaling
+      // ============================================================
+      function updateLayout() {
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        canvas.style.width = `${viewW}px`;
+        canvas.style.height = `${viewH}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Generous pure-white margins matching reference video with safe space below top HUD
+        const padX = Math.max(24, viewW * (viewW < viewH ? 0.10 : 0.14));
+        const padTop = Math.max(60, viewH * 0.11);
+        const padBottom = Math.max(30, viewH * 0.08);
+
+        const availW = Math.max(120, viewW - padX * 2);
+        const availH = Math.max(120, viewH - padTop - padBottom);
+
+        cellSize = Math.floor(Math.min(availW / Math.max(1, gridCols - 0.1), availH / Math.max(1, gridRows - 0.1)));
+        // Clamp cell size sensibly on tiny early grids on huge monitors
+        cellSize = Math.max(16, Math.min(cellSize, 72));
+
+        const totalGridW = (gridCols - 1) * cellSize;
+        const totalGridH = (gridRows - 1) * cellSize;
+
+        gridOriginX = Math.round((viewW - totalGridW) * 0.5);
+        gridOriginY = Math.round(padTop + (availH - totalGridH) * 0.5);
+
+        // Exact proportions calibrated to video_1.mp4
+        strokeWidth = Math.max(2.4, cellSize * 0.155);
+        cornerRadius = cellSize * 0.15;
+        headLength = cellSize * 0.41;
+        headWidth = cellSize * 0.43;
+        headTipOffset = cellSize * 0.34;
+        headBaseBack = headLength - headTipOffset; // ~0.07 * cellSize behind head center
+        dotRadius = Math.max(1.35, cellSize * 0.052);
+      }
+
+      function cellToWorld(cx, cy) {
+        return {
+          x: gridOriginX + cx * cellSize,
+          y: gridOriginY + cy * cellSize
+        };
+      }
+
+      // ============================================================
+      // Level Initialization & State Transitions
+      // ============================================================
+      function hideOverlays() {
+        winOverlay.classList.remove("visible");
+        winOverlay.setAttribute("aria-hidden", "true");
+        failOverlay.classList.remove("visible");
+        failOverlay.setAttribute("aria-hidden", "true");
+      }
+
+      function loadLevel(lvl, reuseBoard = null) {
+        const safeLevel = Math.max(1, Math.floor(lvl));
+        level = safeLevel;
+        if (level > highestUnlocked) {
+          highestUnlocked = level;
+        }
+        saveProgress(level, highestUnlocked);
+
+        const cfg = getLevelConfig(level);
+        levelSpeedMult = cfg.speedMult;
+        levelBumpDuration = cfg.bumpDuration;
+
+        lives = MAX_LIVES;
+        levelWon = false;
+        winPending = false;
+        winDelayTimer = 0;
+        levelFailed = false;
+        failPending = false;
+        failDelayTimer = 0;
+        rippleActive = false;
+        rippleTime = 0;
+        dotsFade = 1;
+        confetti = [];
+
+        hideOverlays();
+        updateLevelHud();
+        renderLives();
+
+        const board = reuseBoard ? cloneBoard(reuseBoard) : generateSolvableLevel(level);
+        currentBoardSnapshot = cloneBoard(board);
+        gridCols = board.cols;
+        gridRows = board.rows;
+
+        gridOcc = Array.from({ length: gridRows }, () => new Int16Array(gridCols).fill(-1));
+        arrows = board.arrows.map((a) => {
+          for (const pt of a.cells) {
+            gridOcc[pt.y][pt.x] = a.id;
+          }
+          return {
+            id: a.id,
+            cells: a.cells,
+            dir: a.dir,
+            lengthCells: a.cells.length - 1,
+            state: "idle",       // "idle" | "exiting"
+            slideCells: 0,       // distance slid forward along path (in grid cells)
+            slideSpeed: 0,       // current speed (in cells/sec)
+            exitTargetCells: 0,  // distance needed for tail to clear viewport
+            bumpTime: 0,
+            bumpActive: false,
+            bumpDuration: levelBumpDuration,
+            bumpAmpCells: 0.18
+          };
+        });
+
+        updateLayout();
+      }
+
+      function startNextLevel() {
+        if (isTransitioning || !levelWon) return;
+        isTransitioning = true;
+        try {
+          const nextLvl = level + 1;
+          highestUnlocked = Math.max(highestUnlocked, nextLvl);
+          loadLevel(nextLvl, null);
+        } finally {
+          isTransitioning = false;
+        }
+      }
+
+      function retryCurrentLevel() {
+        if (isTransitioning || !levelFailed) return;
+        isTransitioning = true;
+        try {
+          loadLevel(level, currentBoardSnapshot);
+        } finally {
+          isTransitioning = false;
+        }
+      }
+
+      // ============================================================
+      // Ray Clearance & Gameplay Interactions
+      // ============================================================
+      function getBlockerDistanceCells(arrow) {
+        const head = arrow.cells[arrow.cells.length - 1];
+        let cx = head.x + arrow.dir.dx;
+        let cy = head.y + arrow.dir.dy;
+        let dist = 1;
+        while (inBounds(cx, cy, gridCols, gridRows)) {
+          if (gridOcc[cy][cx] !== -1) {
+            return dist;
+          }
+          cx += arrow.dir.dx;
+          cy += arrow.dir.dy;
+          dist++;
+        }
+        return -1; // Clear!
+      }
+
+      function computeExitTargetCells(arrow) {
+        const head = arrow.cells[arrow.cells.length - 1];
+        const hw = cellToWorld(head.x, head.y);
+        const margin = Math.max(80, cellSize * 2);
+
+        let distPx;
+        if (arrow.dir.dx > 0) distPx = viewW - hw.x + margin;
+        else if (arrow.dir.dx < 0) distPx = hw.x + margin;
+        else if (arrow.dir.dy > 0) distPx = viewH - hw.y + margin;
+        else distPx = hw.y + margin;
+
+        // Tail must travel the arrow's entire length PLUS the head's distance to exit screen
+        return arrow.lengthCells + distPx / cellSize;
+      }
+
+      function triggerWinSequence() {
+        if (winPending || levelWon || levelFailed) return;
+        // Unlock & persist next level immediately so progress is never lost on refresh
+        highestUnlocked = Math.max(highestUnlocked, level + 1);
+        saveProgress(level + 1, highestUnlocked);
+
+        rippleActive = true;
+        rippleTime = 0;
+        winPending = true;
+        winDelayTimer = 0.26;
+      }
+
+      function showWinOverlay() {
+        if (levelFailed) return;
+        levelWon = true;
+        winPending = false;
+        winSubtitle.textContent = `Level ${level} Completed`;
+        winOverlay.classList.add("visible");
+        winOverlay.setAttribute("aria-hidden", "false");
+        spawnConfettiBurst();
+      }
+
+      function triggerFailSequence() {
+        if (failPending || levelWon) return;
+        levelFailed = true;
+        failPending = true;
+        failDelayTimer = Math.max(0.24, levelBumpDuration + 0.04);
+      }
+
+      function showFailOverlay() {
+        if (levelWon) return;
+        failPending = false;
+        failHearts.innerHTML = `<span class="heart-slot">${HEART_CRACKED_SVG}</span><span class="heart-slot">${HEART_EMPTY_SVG}</span>`;
+        failSubtitle.textContent = `Out of lives on Level ${level}`;
+        failOverlay.classList.add("visible");
+        failOverlay.setAttribute("aria-hidden", "false");
+      }
+
+      function activateArrow(arrow) {
+        if (arrow.state !== "idle" || levelWon || levelFailed || winPending || isTransitioning) return;
+
+        const blockerDist = getBlockerDistanceCells(arrow);
+        if (blockerDist === -1) {
+          // Clear! Remove from logical occupancy immediately so rapid taps flow seamlessly
+          for (const pt of arrow.cells) {
+            gridOcc[pt.y][pt.x] = -1;
+          }
+          arrow.state = "exiting";
+          arrow.bumpActive = false;
+          arrow.slideCells = 0;
+          arrow.slideSpeed = Math.max(15, 19 - arrow.lengthCells * 0.15) * levelSpeedMult;
+          arrow.exitTargetCells = computeExitTargetCells(arrow);
+
+          // Check if all resting arrows are now cleared
+          const anyResting = arrows.some((a) => a.state === "idle");
+          if (!anyResting && !rippleActive && !levelWon) {
+            triggerWinSequence();
+          }
+        } else {
+          // Guard against double-deducting on accidental jitter/double-tap during bump animation
+          if (arrow.bumpActive) return;
+
+          // Blocked! Crisp subtle bump forward along lane toward blocker and spring back
+          arrow.bumpActive = true;
+          arrow.bumpTime = 0;
+          arrow.bumpDuration = levelBumpDuration;
+          arrow.bumpAmpCells = Math.min(0.24, Math.max(0.11, (blockerDist - 0.52) * 0.42));
+
+          // Deduct exactly 1 life immediately and update heart display instantly
+          if (lives > 0) {
+            lives = Math.max(0, lives - 1);
+            renderLives(lives);
+            if (lives === 0) {
+              triggerFailSequence();
+            }
+          }
+        }
+      }
+
+      // ============================================================
+      // Generous Polyline Hit Testing (mobile & desktop friendly)
+      // ============================================================
+      function distToSegmentSq(px, py, ax, ay, bx, by) {
+        const abx = bx - ax;
+        const aby = by - ay;
+        const apx = px - ax;
+        const apy = py - ay;
+        const lenSq = abx * abx + aby * aby;
+        if (lenSq < 1e-6) return apx * apx + apy * apy;
+        let t = (apx * abx + apy * aby) / lenSq;
+        if (t < 0) t = 0;
+        else if (t > 1) t = 1;
+        const cx = ax + abx * t;
+        const cy = ay + aby * t;
+        const dx = px - cx;
+        const dy = py - cy;
+        return dx * dx + dy * dy;
+      }
+
+      function findArrowAtPoint(px, py) {
+        let bestArrow = null;
+        let bestDistSq = Infinity;
+        // Generous hitbox for effortless phone tapping
+        const maxHitRadius = Math.max(cellSize * 0.58, 26);
+        const maxHitDistSq = maxHitRadius * maxHitRadius;
+
+        for (let i = 0; i < arrows.length; i++) {
+          const arrow = arrows[i];
+          if (arrow.state !== "idle") continue;
+
+          const cells = arrow.cells;
+          let minDistSq = Infinity;
+
+          for (let j = 0; j < cells.length - 1; j++) {
+            const p0 = cellToWorld(cells[j].x, cells[j].y);
+            const p1 = cellToWorld(cells[j + 1].x, cells[j + 1].y);
+            const dSq = distToSegmentSq(px, py, p0.x, p0.y, p1.x, p1.y);
+            if (dSq < minDistSq) minDistSq = dSq;
+          }
+
+          // Include arrowhead visual tip so tapping directly on the triangle works cleanly
+          const head = cells[cells.length - 1];
+          const hw = cellToWorld(head.x, head.y);
+          const tipX = hw.x + arrow.dir.dx * headTipOffset;
+          const tipY = hw.y + arrow.dir.dy * headTipOffset;
+          const tipSegSq = distToSegmentSq(px, py, hw.x, hw.y, tipX, tipY);
+          if (tipSegSq < minDistSq) minDistSq = tipSegSq;
+
+          if (minDistSq <= maxHitDistSq && minDistSq < bestDistSq) {
+            bestDistSq = minDistSq;
+            bestArrow = arrow;
+          }
+        }
+
+        return bestArrow;
+      }
+
+      function handlePointerDown(e) {
+        if (levelWon || levelFailed || winPending || failPending || isTransitioning || e.button > 0) return;
+        const rect = canvas.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        const arrow = findArrowAtPoint(px, py);
+        if (arrow) {
+          activateArrow(arrow);
+        }
+      }
+
+      canvas.addEventListener("pointerdown", handlePointerDown, { passive: true });
+      nextLevelBtn.addEventListener("click", startNextLevel);
+      retryLevelBtn.addEventListener("click", retryCurrentLevel);
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        if (winOverlay.classList.contains("visible")) {
+          e.preventDefault();
+          startNextLevel();
+        } else if (failOverlay.classList.contains("visible")) {
+          e.preventDefault();
+          retryCurrentLevel();
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        updateLayout();
+        for (const a of arrows) {
+          if (a.state === "exiting") {
+            a.exitTargetCells = Math.max(a.exitTargetCells, computeExitTargetCells(a));
+          }
+        }
+      });
+
+      // ============================================================
+      // Confetti System (matching video_1.mp4 burst from sides)
+      // ============================================================
+      function spawnConfettiBurst() {
+        const count = Math.min(130, Math.max(85, Math.round(viewW / 9)));
+        for (let i = 0; i < count; i++) {
+          const fromSide = i < count * 0.72;
+          let x, y, vx, vy;
+          if (fromSide) {
+            const left = i % 2 === 0;
+            x = left ? -10 + Math.random() * viewW * 0.22 : viewW * 0.78 + Math.random() * (viewW * 0.22 + 10);
+            y = viewH * (0.28 + Math.random() * 0.72);
+            const speedX = (0.14 + Math.random() * 0.34) * viewW;
+            vx = left ? speedX : -speedX;
+            vy = -(0.22 + Math.random() * 0.55) * viewH;
+          } else {
+            x = Math.random() * viewW;
+            y = -20 - Math.random() * viewH * 0.25;
+            vx = (Math.random() - 0.5) * 140;
+            vy = 40 + Math.random() * 140;
+          }
+
+          confetti.push({
+            x,
+            y,
+            vx,
+            vy,
+            w: 7 + Math.random() * 7,
+            h: 4.5 + Math.random() * 6,
+            color: COLORS.confetti[randInt(0, COLORS.confetti.length - 1)],
+            rot: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 7.5,
+            flipPhase: Math.random() * Math.PI * 2,
+            flipSpeed: 4 + Math.random() * 6,
+            swayPhase: Math.random() * Math.PI * 2,
+            swaySpeed: 1.8 + Math.random() * 2.4,
+            swayAmp: 22 + Math.random() * 34,
+            gravity: 340 + Math.random() * 210,
+            alpha: 1
+          });
+        }
+      }
+
+      // ============================================================
+      // Exact Snake-Slide Polyline Slicing & Rounded Path Rendering
+      // ============================================================
+      function sampleExtendedPath(cells, dir, sCells) {
+        const lastIdx = cells.length - 1;
+        if (sCells <= 0) {
+          return { x: cells[0].x, y: cells[0].y };
+        }
+        if (sCells >= lastIdx) {
+          const extra = sCells - lastIdx;
+          return {
+            x: cells[lastIdx].x + dir.dx * extra,
+            y: cells[lastIdx].y + dir.dy * extra
+          };
+        }
+        const i = Math.floor(sCells);
+        const f = sCells - i;
+        return {
+          x: cells[i].x + (cells[i + 1].x - cells[i].x) * f,
+          y: cells[i].y + (cells[i + 1].y - cells[i].y) * f
+        };
+      }
+
+      function getBumpOffsetCells(arrow) {
+        if (!arrow.bumpActive) return 0;
+        const p = arrow.bumpTime / arrow.bumpDuration;
+        if (p >= 1) return 0;
+        if (p < 0.48) {
+          // Crisp lunge forward toward blocker and snap back
+          return Math.sin((p / 0.48) * Math.PI) * arrow.bumpAmpCells;
+        }
+        // Subtle tactile micro-bounce
+        return Math.sin(((p - 0.48) / 0.52) * Math.PI) * arrow.bumpAmpCells * 0.28;
+      }
+
+      function buildSubPolylineWorld(cells, dir, sStartCells, sEndCells) {
+        const pts = [];
+        const startPt = sampleExtendedPath(cells, dir, sStartCells);
+        pts.push(cellToWorld(startPt.x, startPt.y));
+
+        const firstCorner = Math.floor(sStartCells) + 1;
+        const lastCorner = Math.min(cells.length - 1, Math.ceil(sEndCells) - 1);
+
+        for (let i = firstCorner; i <= lastCorner; i++) {
+          if (i > sStartCells + 1e-4 && i < sEndCells - 1e-4) {
+            pts.push(cellToWorld(cells[i].x, cells[i].y));
+          }
+        }
+
+        const endPt = sampleExtendedPath(cells, dir, sEndCells);
+        pts.push(cellToWorld(endPt.x, endPt.y));
+        return pts;
+      }
+
+      function drawRoundedPolyline(pts, radius) {
+        if (pts.length < 2) return;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+
+        for (let i = 1; i < pts.length - 1; i++) {
+          const prev = pts[i - 1];
+          const curr = pts[i];
+          const next = pts[i + 1];
+
+          const len1 = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+          const len2 = Math.hypot(next.x - curr.x, next.y - curr.y);
+
+          if (len1 < 0.5 || len2 < 0.5) {
+            ctx.lineTo(curr.x, curr.y);
+            continue;
+          }
+
+          const r = Math.min(radius, len1 * 0.46, len2 * 0.46);
+          ctx.arcTo(curr.x, curr.y, next.x, next.y, r);
+        }
+
+        const last = pts[pts.length - 1];
+        ctx.lineTo(last.x, last.y);
+        ctx.stroke();
+      }
+
+      function drawArrow(arrow) {
+        const color = arrow.state === "exiting" ? COLORS.arrowActive : COLORS.arrowIdle;
+        const bumpOffset = getBumpOffsetCells(arrow);
+        const sStart = arrow.slideCells + bumpOffset;
+        const sHead = arrow.lengthCells + sStart;
+
+        // End shaft cleanly inside the arrowhead triangle base so the round cap never pokes through
+        const shaftEndBackCells = headBaseBack / cellSize;
+        const sShaftEnd = Math.max(sStart + 0.02, sHead - shaftEndBackCells);
+
+        const pts = buildSubPolylineWorld(arrow.cells, arrow.dir, sStart, sShaftEnd);
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = strokeWidth;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        drawRoundedPolyline(pts, cornerRadius);
+
+        // Draw crisp solid triangular arrowhead facing strictly along arrow.dir
+        const headGrid = sampleExtendedPath(arrow.cells, arrow.dir, sHead);
+        const hw = cellToWorld(headGrid.x, headGrid.y);
+        const dx = arrow.dir.dx;
+        const dy = arrow.dir.dy;
+        const px = -dy;
+        const py = dx;
+
+        const tipX = hw.x + dx * headTipOffset;
+        const tipY = hw.y + dy * headTipOffset;
+        const baseX = tipX - dx * headLength;
+        const baseY = tipY - dy * headLength;
+        const halfW = headWidth * 0.5;
+
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(baseX + px * halfW, baseY + py * halfW);
+        ctx.lineTo(baseX - px * halfW, baseY - py * halfW);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // ============================================================
+      // Grid Dots (with concentric periwinkle ripple wave on clear!)
+      // ============================================================
+      function buildCoveredDotsMask() {
+        const covered = new Uint8Array(gridCols * gridRows);
+        for (let i = 0; i < arrows.length; i++) {
+          const a = arrows[i];
+          const cells = a.cells;
+          if (a.state === "idle") {
+            const bump = getBumpOffsetCells(a);
+            for (let j = 0; j < cells.length; j++) {
+              // Keep cell dot hidden unless tail visibly moved past it
+              if (j >= bump - 0.05) {
+                covered[cells[j].y * gridCols + cells[j].x] = 1;
+              }
+            }
+          } else {
+            // While sliding out, hide dots along the arrow path until the tail slides past them
+            const startIdx = Math.max(0, Math.ceil(a.slideCells - 0.05));
+            for (let j = startIdx; j < cells.length; j++) {
+              covered[cells[j].y * gridCols + cells[j].x] = 1;
+            }
+          }
+        }
+        return covered;
+      }
+
+      function drawGridDots() {
+        if (dotsFade <= 0.01) return;
+
+        const centerX = (gridCols - 1) * 0.5;
+        const centerY = (gridRows - 1) * 0.5;
+        const maxDist = Math.hypot(centerX, centerY) || 1;
+        const covered = buildCoveredDotsMask();
+
+        ctx.save();
+        ctx.globalAlpha = dotsFade;
+
+        if (!rippleActive) {
+          ctx.fillStyle = COLORS.dot;
+          ctx.beginPath();
+          for (let y = 0; y < gridRows; y++) {
+            const wy = gridOriginY + y * cellSize;
+            const rowOff = y * gridCols;
+            for (let x = 0; x < gridCols; x++) {
+              if (covered[rowOff + x]) continue;
+              const wx = gridOriginX + x * cellSize;
+              ctx.moveTo(wx + dotRadius, wy);
+              ctx.arc(wx, wy, dotRadius, 0, Math.PI * 2);
+            }
+          }
+          ctx.fill();
+        } else {
+          const waveProgress = rippleTime / rippleDuration;
+          const waveRadius = waveProgress * (maxDist + 3.5);
+          const bandWidth = 2.4;
+
+          for (let y = 0; y < gridRows; y++) {
+            const wy = gridOriginY + y * cellSize;
+            const rowOff = y * gridCols;
+            for (let x = 0; x < gridCols; x++) {
+              if (covered[rowOff + x]) continue;
+              const wx = gridOriginX + x * cellSize;
+              const dist = Math.hypot(x - centerX, y - centerY);
+              const delta = Math.abs(dist - waveRadius);
+              let t = 0;
+              if (delta < bandWidth) {
+                t = Math.cos((delta / bandWidth) * (Math.PI * 0.5));
+                t = t * t;
+              }
+              const r = dotRadius * (1 + t * 0.92);
+              ctx.fillStyle = t > 0.02 ? mixRgb(DOT_RGB, RIPPLE_RGB, t) : COLORS.dot;
+              ctx.beginPath();
+              ctx.arc(wx, wy, r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        ctx.restore();
+      }
+
+      // ============================================================
+      // Confetti Rendering
+      // ============================================================
+      function drawConfetti() {
+        if (confetti.length === 0) return;
+
+        for (let i = 0; i < confetti.length; i++) {
+          const p = confetti[i];
+          const flip = Math.cos(p.flipPhase);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.scale(1, Math.max(0.18, Math.abs(flip)));
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+          ctx.restore();
+        }
+      }
+
+      // ============================================================
+      // Update & Render Loop
+      // ============================================================
+      function update(dt) {
+        // Update arrows
+        for (let i = arrows.length - 1; i >= 0; i--) {
+          const a = arrows[i];
+          if (a.bumpActive) {
+            a.bumpTime += dt;
+            if (a.bumpTime >= a.bumpDuration) {
+              a.bumpActive = false;
+              a.bumpTime = 0;
+            }
+          }
+
+          if (a.state === "exiting") {
+            // Smooth brisk acceleration scaled progressively with level difficulty
+            a.slideSpeed += 34 * levelSpeedMult * dt;
+            a.slideCells += a.slideSpeed * dt;
+            if (a.slideCells >= a.exitTargetCells) {
+              arrows.splice(i, 1);
+            }
+          }
+        }
+
+        // Update ripple & win/fail reveal
+        if (rippleActive) {
+          rippleTime += dt;
+          if (rippleTime > rippleDuration * 0.55) {
+            dotsFade = Math.max(0, 1 - (rippleTime - rippleDuration * 0.55) / 0.45);
+          }
+        }
+
+        if (winPending) {
+          winDelayTimer -= dt;
+          if (winDelayTimer <= 0) {
+            showWinOverlay();
+          }
+        }
+
+        if (failPending) {
+          failDelayTimer -= dt;
+          if (failDelayTimer <= 0) {
+            showFailOverlay();
+          }
+        }
+
+        // Update confetti physics
+        for (let i = confetti.length - 1; i >= 0; i--) {
+          const p = confetti[i];
+          p.vy += p.gravity * dt;
+          p.vx *= Math.pow(0.45, dt);
+          p.swayPhase += p.swaySpeed * dt;
+          p.x += (p.vx + Math.sin(p.swayPhase) * p.swayAmp) * dt;
+          p.y += p.vy * dt;
+          p.rot += p.rotSpeed * dt;
+          p.flipPhase += p.flipSpeed * dt;
+
+          if (p.y > viewH + 40) {
+            confetti.splice(i, 1);
+          } else if (p.y > viewH * 0.85) {
+            p.alpha = Math.max(0, 1 - (p.y - viewH * 0.85) / (viewH * 0.2));
+          }
+        }
+      }
+
+      function render() {
+        ctx.fillStyle = COLORS.bg;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        drawGridDots();
+
+        // Draw idle arrows first, then exiting blue arrows cleanly on top
+        for (let i = 0; i < arrows.length; i++) {
+          if (arrows[i].state === "idle") {
+            drawArrow(arrows[i]);
+          }
+        }
+        for (let i = 0; i < arrows.length; i++) {
+          if (arrows[i].state === "exiting") {
+            drawArrow(arrows[i]);
+          }
+        }
+
+        drawConfetti();
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+        lastFrameTime = now;
+
+        update(dt);
+        render();
+
+        requestAnimationFrame(loop);
+      }
+
+      // ============================================================
+      // Start Game (restore saved infinite level progress)
+      // ============================================================
+      const savedProgress = loadProgress();
+      highestUnlocked = savedProgress.highestUnlocked;
+      loadLevel(savedProgress.currentLevel, null);
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

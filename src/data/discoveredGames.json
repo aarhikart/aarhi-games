@@ -1,0 +1,137 @@
+[
+  {
+    "folderName": "Arrow Escape",
+    "slug": "arrow-escape",
+    "htmlTitle": "Arrow Escape",
+    "buildType": "single-file",
+    "playUrl": "/games/Arrow%20Escape/index.html",
+    "lastModified": "2026-12-19T08:25:52.520Z",
+    "sizeBytes": 56833
+  },
+  {
+    "folderName": "Balloon Tower Sort",
+    "slug": "balloon-tower-sort",
+    "htmlTitle": "Balloon Tower Sort 3D",
+    "buildType": "single-file",
+    "playUrl": "/games/Balloon%20Tower%20Sort/index.html",
+    "lastModified": "2026-12-19T20:42:46.516Z",
+    "sizeBytes": 72592
+  },
+  {
+    "folderName": "Color Pour",
+    "slug": "color-pour",
+    "htmlTitle": "Color Pour — Potion Bottle Sort",
+    "buildType": "single-file",
+    "playUrl": "/games/Color%20Pour/index.html",
+    "lastModified": "2026-12-19T19:00:11.450Z",
+    "sizeBytes": 125637
+  },
+  {
+    "folderName": "Crowd Clash 3D",
+    "slug": "crowd-clash-3d",
+    "htmlTitle": "Crowd Clash 3D",
+    "buildType": "single-file",
+    "playUrl": "/games/Crowd%20Clash%203D/index.html",
+    "lastModified": "2026-12-19T19:39:09.358Z",
+    "sizeBytes": 104128
+  },
+  {
+    "folderName": "Find the Gold",
+    "slug": "find-the-gold",
+    "htmlTitle": "Find the Gold Ball",
+    "buildType": "single-file",
+    "playUrl": "/games/Find%20the%20Gold/index.html",
+    "lastModified": "2026-12-19T18:29:03.868Z",
+    "sizeBytes": 75410
+  },
+  {
+    "folderName": "Glow Road",
+    "slug": "glow-road",
+    "htmlTitle": "Glow Road — 3D Neon Ball Runner",
+    "buildType": "single-file",
+    "playUrl": "/games/Glow%20Road/index.html",
+    "lastModified": "2026-12-19T19:13:52.197Z",
+    "sizeBytes": 90745
+  },
+  {
+    "folderName": "Hexa Ring Sort",
+    "slug": "hexa-ring-sort",
+    "htmlTitle": "Hexa Cylinder Sort",
+    "buildType": "single-file",
+    "playUrl": "/games/Hexa%20Ring%20Sort/index.html",
+    "lastModified": "2026-12-19T21:04:43.419Z",
+    "sizeBytes": 79646
+  },
+  {
+    "folderName": "Melon Roll 3D",
+    "slug": "melon-roll-3d",
+    "htmlTitle": "Melon Roll 3D",
+    "buildType": "single-file",
+    "playUrl": "/games/Melon%20Roll%203D/index.html",
+    "lastModified": "2026-12-19T20:06:46.711Z",
+    "sizeBytes": 132152
+  },
+  {
+    "folderName": "Red Light Rush",
+    "slug": "red-light-rush",
+    "htmlTitle": "Red Light, Green Light — 3D Survival Runner",
+    "buildType": "single-file",
+    "playUrl": "/games/Red%20Light%20Rush/index.html",
+    "lastModified": "2026-12-19T19:51:25.274Z",
+    "sizeBytes": 105599
+  },
+  {
+    "folderName": "Ring Rush",
+    "slug": "ring-rush",
+    "htmlTitle": "Ring Rush",
+    "buildType": "single-file",
+    "playUrl": "/games/Ring%20Rush/index.html",
+    "lastModified": "2026-12-18T20:54:56.709Z",
+    "sizeBytes": 83190
+  },
+  {
+    "folderName": "Run to Fit",
+    "slug": "run-to-fit",
+    "htmlTitle": "Body 3D Runner",
+    "buildType": "single-file",
+    "playUrl": "/games/Run%20to%20Fit/index.html",
+    "lastModified": "2026-12-19T08:39:42.578Z",
+    "sizeBytes": 111835
+  },
+  {
+    "folderName": "Runner-Game",
+    "slug": "runner-game",
+    "htmlTitle": "Starlight Hop — 3D Endless Tile Runner",
+    "buildType": "vite-dist",
+    "playUrl": "/games/Runner-Game/dist/index.html",
+    "lastModified": "2026-12-18T08:41:53.435Z",
+    "sizeBytes": 18231
+  },
+  {
+    "folderName": "Sky Neck Run",
+    "slug": "sky-neck-run",
+    "htmlTitle": "Long Neck Ring Runner",
+    "buildType": "single-file",
+    "playUrl": "/games/Sky%20Neck%20Run/index.html",
+    "lastModified": "2026-12-19T08:02:31.972Z",
+    "sizeBytes": 107805
+  },
+  {
+    "folderName": "Stack Ball Smash",
+    "slug": "stack-ball-smash",
+    "htmlTitle": "Spiral Smash 3D",
+    "buildType": "single-file",
+    "playUrl": "/games/Stack%20Ball%20Smash/index.html",
+    "lastModified": "2026-12-19T21:49:14.235Z",
+    "sizeBytes": 106551
+  },
+  {
+    "folderName": "Wood Screw Puzzle",
+    "slug": "wood-screw-puzzle",
+    "htmlTitle": "Wood Screw Puzzle",
+    "buildType": "single-file",
+    "playUrl": "/games/Wood%20Screw%20Puzzle/index.html",
+    "lastModified": "2026-12-19T13:28:21.076Z",
+    "sizeBytes": 122228
+  }
+]

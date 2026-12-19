@@ -1,0 +1,2786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Red Light, Green Light — 3D Survival Runner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #48c6f2;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    .glass-pill {
+      background: rgba(12, 18, 28, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .glass-btn {
+      background: rgba(12, 18, 28, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .glass-btn:hover {
+      background: rgba(20, 29, 44, 0.78);
+      border-color: rgba(255, 255, 255, 0.3);
+      transform: translateY(-1px);
+    }
+
+    .glass-btn:active {
+      transform: scale(0.92);
+    }
+
+    .badge-green {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      color: #ecfdf5;
+    }
+
+    .badge-red {
+      background: linear-gradient(135deg, #ff2a3c, #d90429);
+      box-shadow: 0 0 24px rgba(255, 28, 48, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      color: #fff1f2;
+      animation: redPulse 0.6s ease-in-out infinite alternate;
+    }
+
+    .badge-warn {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      color: #fffbeb;
+    }
+
+    @keyframes redPulse {
+      from {
+        transform: scale(1);
+        box-shadow: 0 0 18px rgba(255, 28, 48, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      }
+      to {
+        transform: scale(1.045);
+        box-shadow: 0 0 30px rgba(255, 28, 48, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      }
+    }
+
+    @keyframes modalPop {
+      0% {
+        opacity: 0;
+        transform: scale(0.9) translateY(14px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .modal-pop {
+      animation: modalPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes vignettePulse {
+      from {
+        opacity: 0.42;
+      }
+      to {
+        opacity: 0.72;
+      }
+    }
+
+    #red-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      background: radial-gradient(circle at center, rgba(255, 10, 28, 0) 46%, rgba(220, 0, 24, 0.46) 100%);
+    }
+
+    #red-vignette.active {
+      animation: vignettePulse 0.55s ease-in-out infinite alternate;
+    }
+
+    #hit-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 25;
+      background: rgba(255, 32, 48, 0.55);
+      opacity: 0;
+      transition: opacity 0.28s ease-out;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cta-green {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      box-shadow: 0 12px 28px rgba(16, 185, 129, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .cta-green:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .cta-green:active {
+      transform: scale(0.96);
+    }
+
+    .cta-red {
+      background: linear-gradient(135deg, #ff334b 0%, #e11d48 100%);
+      box-shadow: 0 12px 28px rgba(225, 29, 72, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .cta-red:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .cta-red:active {
+      transform: scale(0.96);
+    }
+
+    #progress-bar-fill {
+      transition: width 0.08s linear;
+    }
+
+    .hud-safe-top {
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+    }
+
+    .hud-safe-bottom {
+      padding-bottom: max(18px, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Red Light, Green Light 3D Game"></canvas>
+  <div id="red-vignette"></div>
+  <div id="hit-flash"></div>
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Minimal Glassmorphic Top HUD -->
+  <header class="fixed top-0 inset-x-0 z-20 pointer-events-none hud-safe-top">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+      <!-- Top-Left: Circular Restart & Sound Icon Buttons -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button
+          id="btn-restart"
+          type="button"
+          aria-label="Restart level"
+          title="Restart (R)"
+          class="glass-btn w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white/90"
+        >
+          <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+        <button
+          id="btn-sound"
+          type="button"
+          aria-label="Toggle sound"
+          title="Sound"
+          class="glass-btn w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white/90"
+        >
+          <svg id="icon-sound-on" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="icon-sound-off" class="w-4 h-4 sm:w-5 sm:h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Top-Center: Level Pill + Dynamic Light Badge -->
+      <div class="glass-pill rounded-full px-2 py-1.5 sm:px-2.5 sm:py-1.5 flex items-center gap-2 sm:gap-2.5">
+        <span id="hud-level" class="pl-2 text-[11px] sm:text-xs font-extrabold tracking-wider text-white/95 uppercase whitespace-nowrap">
+          LEVEL 1
+        </span>
+        <span
+          id="hud-light-badge"
+          class="badge-green rounded-full px-2.5 sm:px-3.5 py-1 text-[11px] sm:text-xs font-black tracking-wide uppercase flex items-center gap-1.5 whitespace-nowrap"
+        >
+          <span id="hud-light-dot" class="w-2 h-2 rounded-full bg-white/95"></span>
+          <span id="hud-light-text">GREEN LIGHT</span>
+        </span>
+      </div>
+
+      <!-- Top-Right: Minimal Timer Pill -->
+      <div class="glass-pill rounded-full px-3 sm:px-4 h-10 sm:h-11 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/75 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="13" r="8" />
+          <path d="M12 9v4l2.5 2.5" />
+          <path d="M9 2h6" />
+        </svg>
+        <span id="hud-timer" class="text-sm sm:text-base font-extrabold tracking-tight text-white tabular-nums">0:45</span>
+      </div>
+    </div>
+
+    <!-- Ultra-slim subtle progress track -->
+    <div class="max-w-xs sm:max-w-sm mx-auto mt-2.5 h-1 rounded-full bg-black/20 backdrop-blur-sm overflow-hidden">
+      <div id="progress-bar-fill" class="h-full w-0 rounded-full bg-gradient-to-r from-emerald-400 to-lime-300 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></div>
+    </div>
+  </header>
+
+  <!-- Minimal Bottom Control Hint (auto-fades once playing) -->
+  <div id="control-hint" class="fixed bottom-0 inset-x-0 z-20 pointer-events-none flex justify-center hud-safe-bottom transition-opacity duration-300">
+    <div class="glass-pill rounded-full px-4 py-2 flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-white/95 tracking-wide">
+      <span class="inline-flex h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
+      <span>Hold to Run</span>
+      <span class="text-white/35">•</span>
+      <span>Release to Freeze</span>
+    </div>
+  </div>
+
+  <!-- Clean End-of-Level Modal Overlay -->
+  <div id="end-modal" class="fixed inset-0 z-30 hidden items-center justify-center p-5 bg-slate-950/35 backdrop-blur-[4px]">
+    <div id="end-card" class="modal-pop glass-pill rounded-3xl w-full max-w-[330px] p-6 sm:p-7 text-center border border-white/20">
+      <div id="end-icon" class="w-14 h-14 mx-auto mb-3.5 rounded-2xl flex items-center justify-center text-white shadow-lg"></div>
+      <h2 id="end-title" class="text-2xl sm:text-[26px] font-black tracking-tight text-white uppercase">
+        LEVEL PASSED
+      </h2>
+      <p id="end-subtitle" class="mt-1.5 text-sm font-medium text-white/75"></p>
+
+      <div id="end-stats" class="mt-4 grid grid-cols-2 gap-2.5">
+        <div class="rounded-2xl bg-white/[0.06] border border-white/10 py-2.5 px-3">
+          <div class="text-[10px] font-bold tracking-widest uppercase text-white/50">Time</div>
+          <div id="end-stat-time" class="mt-0.5 text-base font-extrabold text-white tabular-nums">0:00</div>
+        </div>
+        <div class="rounded-2xl bg-white/[0.06] border border-white/10 py-2.5 px-3">
+          <div class="text-[10px] font-bold tracking-widest uppercase text-white/50">Best</div>
+          <div id="end-stat-best" class="mt-0.5 text-base font-extrabold text-emerald-300 tabular-nums">0:00</div>
+        </div>
+      </div>
+
+      <button
+        id="end-cta"
+        type="button"
+        class="mt-5 w-full rounded-2xl py-3.5 px-5 text-base font-extrabold tracking-wide text-white uppercase cursor-pointer"
+      >
+        Next Level
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. PERSISTENT STORAGE (level, bestTime, sound)
+      // ============================================================
+      const SAVE_KEY = 'red_light_rush_save_v1';
+
+      const SaveStore = {
+        data: {
+          level: 1,
+          bestTime: null,
+          bestByLevel: {},
+          sound: true
+        },
+        load() {
+          try {
+            const raw = window.localStorage.getItem(SAVE_KEY);
+            if (!raw) return this.data;
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              const lvl = parseInt(parsed.level, 10);
+              this.data.level = Number.isFinite(lvl) && lvl >= 1 ? lvl : 1;
+              this.data.bestTime = (typeof parsed.bestTime === 'number' && parsed.bestTime > 0) ? parsed.bestTime : null;
+              this.data.bestByLevel = (parsed.bestByLevel && typeof parsed.bestByLevel === 'object') ? parsed.bestByLevel : {};
+              this.data.sound = typeof parsed.sound === 'boolean' ? parsed.sound : true;
+            }
+          } catch (_) {
+            // Storage unavailable; keep defaults.
+          }
+          return this.data;
+        },
+        save() {
+          try {
+            window.localStorage.setItem(SAVE_KEY, JSON.stringify(this.data));
+          } catch (_) {
+            // Ignore quota or privacy errors.
+          }
+        },
+        setLevel(level) {
+          this.data.level = Math.max(1, level | 0);
+          this.save();
+        },
+        recordWin(level, elapsedSec) {
+          const prevLevelBest = this.data.bestByLevel[level];
+          if (typeof prevLevelBest !== 'number' || elapsedSec < prevLevelBest) {
+            this.data.bestByLevel[level] = elapsedSec;
+          }
+          if (typeof this.data.bestTime !== 'number' || elapsedSec < this.data.bestTime) {
+            this.data.bestTime = elapsedSec;
+          }
+          this.save();
+          return this.data.bestByLevel[level];
+        },
+        setSound(enabled) {
+          this.data.sound = !!enabled;
+          this.save();
+        }
+      };
+
+      SaveStore.load();
+
+      // ============================================================
+      // 2. PROCEDURAL WEB AUDIO ENGINE (Zero external audio files)
+      // ============================================================
+      class SoundEngine {
+        constructor(enabled) {
+          this.enabled = enabled;
+          this.ctx = null;
+          this.master = null;
+          this.lastStepAt = 0;
+        }
+
+        ensure() {
+          if (!this.enabled) return null;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            this.ctx = new AC();
+            this.master = this.ctx.createGain();
+            this.master.gain.value = 0.55;
+            this.master.connect(this.ctx.destination);
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        setEnabled(val) {
+          this.enabled = !!val;
+          if (this.master && this.ctx) {
+            this.master.gain.setTargetAtTime(this.enabled ? 0.55 : 0, this.ctx.currentTime, 0.03);
+          }
+        }
+
+        tone(freq, endFreq, duration, type = 'sine', gainVal = 0.2, delay = 0) {
+          const ctx = this.ensure();
+          if (!ctx || !this.master) return;
+          const t0 = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t0);
+          if (endFreq !== freq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), t0 + duration);
+          }
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(gainVal, t0 + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+          osc.connect(g);
+          g.connect(this.master);
+          osc.start(t0);
+          osc.stop(t0 + duration + 0.02);
+        }
+
+        playGreenLight() {
+          this.tone(523.25, 587.33, 0.14, 'triangle', 0.2, 0);
+          this.tone(659.25, 783.99, 0.18, 'triangle', 0.22, 0.075);
+        }
+
+        playDollTurnWarn() {
+          // Subtle mechanical whirr + rising cue before red locks in
+          this.tone(240, 520, 0.16, 'sawtooth', 0.06, 0);
+          this.tone(420, 290, 0.12, 'triangle', 0.12, 0.06);
+        }
+
+        playRedLight() {
+          // Sharp warning double-tone
+          this.tone(620, 220, 0.22, 'sawtooth', 0.17, 0);
+          this.tone(310, 175, 0.26, 'square', 0.1, 0.02);
+        }
+
+        playFootstep() {
+          const ctx = this.ensure();
+          if (!ctx || !this.master) return;
+          const now = ctx.currentTime;
+          if (now - this.lastStepAt < 0.16) return;
+          this.lastStepAt = now;
+          const pitch = 110 + Math.random() * 45;
+          this.tone(pitch, 58, 0.06, 'triangle', 0.065, 0);
+        }
+
+        playNpcEliminate() {
+          this.tone(210, 68, 0.13, 'square', 0.085, 0);
+          this.tone(110, 46, 0.16, 'sawtooth', 0.08, 0.01);
+        }
+
+        playPlayerEliminate() {
+          this.tone(320, 62, 0.34, 'sawtooth', 0.25, 0);
+          this.tone(160, 42, 0.42, 'square', 0.16, 0.03);
+          this.tone(920, 180, 0.12, 'triangle', 0.14, 0);
+        }
+
+        playUrgentTick() {
+          this.tone(980, 880, 0.055, 'sine', 0.08, 0);
+        }
+
+        playWin() {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, idx) => {
+            this.tone(n, n * 1.01, 0.24, 'triangle', 0.2, idx * 0.085);
+          });
+          this.tone(1318.5, 1318.5, 0.42, 'sine', 0.14, 0.34);
+        }
+
+        playFreezeClick() {
+          this.tone(340, 260, 0.045, 'triangle', 0.05, 0);
+        }
+      }
+
+      const sound = new SoundEngine(SaveStore.data.sound);
+
+      // ============================================================
+      // 3. DOM REFERENCES & UI HELPERS
+      // ============================================================
+      const canvas = document.getElementById('game-canvas');
+      const confettiCanvas = document.getElementById('confetti-canvas');
+      const confettiCtx = confettiCanvas.getContext('2d');
+      const redVignette = document.getElementById('red-vignette');
+      const hitFlash = document.getElementById('hit-flash');
+
+      const btnRestart = document.getElementById('btn-restart');
+      const btnSound = document.getElementById('btn-sound');
+      const iconSoundOn = document.getElementById('icon-sound-on');
+      const iconSoundOff = document.getElementById('icon-sound-off');
+
+      const hudLevel = document.getElementById('hud-level');
+      const hudLightBadge = document.getElementById('hud-light-badge');
+      const hudLightText = document.getElementById('hud-light-text');
+      const hudTimer = document.getElementById('hud-timer');
+      const progressBarFill = document.getElementById('progress-bar-fill');
+      const controlHint = document.getElementById('control-hint');
+
+      const endModal = document.getElementById('end-modal');
+      const endCard = document.getElementById('end-card');
+      const endIcon = document.getElementById('end-icon');
+      const endTitle = document.getElementById('end-title');
+      const endSubtitle = document.getElementById('end-subtitle');
+      const endStatTime = document.getElementById('end-stat-time');
+      const endStatBest = document.getElementById('end-stat-best');
+      const endCta = document.getElementById('end-cta');
+
+      function formatClock(sec) {
+        const clamped = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(clamped / 60);
+        const s = clamped % 60;
+        return `${m}:${s < 10 ? '0' : ''}${s}`;
+      }
+
+      function formatExactTime(sec) {
+        const clamped = Math.max(0, sec);
+        const m = Math.floor(clamped / 60);
+        const s = (clamped % 60).toFixed(1).padStart(4, '0');
+        return m > 0 ? `${m}:${s}` : `${clamped.toFixed(1)}s`;
+      }
+
+      function syncSoundIcon() {
+        iconSoundOn.classList.toggle('hidden', !sound.enabled);
+        iconSoundOff.classList.toggle('hidden', sound.enabled);
+      }
+      syncSoundIcon();
+
+      // ============================================================
+      // 4. CONFETTI BURST SYSTEM (for Level Passed)
+      // ============================================================
+      const confetti = {
+        particles: [],
+        running: false,
+        colors: ['#10b981', '#fbbf24', '#f43f5e', '#38bdf8', '#a78bfa', '#ffffff', '#fb923c'],
+        resize() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          confettiCanvas.width = Math.floor(window.innerWidth * dpr);
+          confettiCanvas.height = Math.floor(window.innerHeight * dpr);
+          confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        },
+        burst(count = 130) {
+          this.resize();
+          this.particles.length = 0;
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          for (let i = 0; i < count; i++) {
+            const angle = -Math.PI * 0.5 + (Math.random() - 0.5) * 1.45;
+            const speed = 380 + Math.random() * 520;
+            this.particles.push({
+              x: w * (0.28 + Math.random() * 0.44),
+              y: h * (0.38 + Math.random() * 0.14),
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed - 100,
+              w: 6 + Math.random() * 7,
+              h: 4 + Math.random() * 6,
+              rot: Math.random() * Math.PI * 2,
+              vrot: (Math.random() - 0.5) * 14,
+              color: this.colors[(Math.random() * this.colors.length) | 0],
+              life: 0,
+              maxLife: 2.2 + Math.random() * 1.4
+            });
+          }
+          this.running = true;
+        },
+        clear() {
+          this.particles.length = 0;
+          this.running = false;
+          confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        },
+        update(dt) {
+          if (!this.running) return;
+          confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          let alive = 0;
+          for (let i = 0; i < this.particles.length; i++) {
+            const p = this.particles[i];
+            p.life += dt;
+            if (p.life >= p.maxLife) continue;
+            alive++;
+            p.vy += 860 * dt;
+            p.vx *= (1 - 0.9 * dt);
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.rot += p.vrot * dt;
+            const alpha = Math.max(0, 1 - Math.max(0, p.life - (p.maxLife - 0.65)) / 0.65);
+            confettiCtx.save();
+            confettiCtx.globalAlpha = alpha;
+            confettiCtx.translate(p.x, p.y);
+            confettiCtx.rotate(p.rot);
+            confettiCtx.fillStyle = p.color;
+            confettiCtx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+            confettiCtx.restore();
+          }
+          if (alive === 0) this.running = false;
+        }
+      };
+
+      // ============================================================
+      // 5. PROCEDURAL LEVEL GENERATOR (Infinite Scaling)
+      // ============================================================
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function getLevelConfig(level) {
+        const L = Math.max(1, level | 0);
+        const tier = Math.min(L - 1, 20);
+        // Track distance gently grows from 54 -> 76 units
+        const courseLength = 54 + Math.min(tier * 1.15, 22);
+        // Timer tightens progressively while staying completely fair and winnable
+        const playerSpeed = 8.4 + Math.min(tier * 0.14, 2.2);
+        const minRunTime = courseLength / playerSpeed;
+        const timerSec = Math.max(Math.ceil(minRunTime * 2.15), Math.round(45 - tier * 0.85));
+
+        // Green / Red cycle durations
+        const greenMin = Math.max(1.25, 3.0 - tier * 0.11);
+        const greenMax = Math.max(2.35, 4.7 - tier * 0.14);
+        const redMin = Math.max(1.55, 2.35 - tier * 0.04);
+        const redMax = Math.max(2.4, 3.25 - tier * 0.045);
+
+        // Head turn anticipation & grace period
+        const turnDuration = Math.max(0.24, 0.44 - tier * 0.012);
+        const graceSec = Math.max(0.18, 0.40 - tier * 0.013);
+
+        // Crowd size scales smoothly from 14 -> 28 NPCs
+        const npcCount = Math.min(28, 14 + Math.floor((L - 1) * 0.95));
+
+        // Chance of a cheeky short fakeout green after level 3
+        const fakeoutChance = L >= 4 ? Math.min(0.28, (L - 3) * 0.03) : 0;
+
+        // Higher levels also slightly raise NPC risk-taking so dramatic tumbles keep happening
+        const npcFailRate = Math.min(0.55, 0.30 + tier * 0.014);
+
+        return {
+          level: L,
+          seed: L * 2654435761,
+          courseLength,
+          timerSec,
+          playerSpeed,
+          greenMin,
+          greenMax,
+          redMin,
+          redMax,
+          turnDuration,
+          graceSec,
+          npcCount,
+          fakeoutChance,
+          npcFailRate,
+          finishZ: -courseLength
+        };
+      }
+
+      // ============================================================
+      // 6. PROCEDURAL CANVAS TEXTURES (No external assets)
+      // ============================================================
+      function makeSandTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fbf4a6';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Subtle warm organic grain matching the bright sunny open arena
+        const rng = mulberry32(42);
+        for (let i = 0; i < 4200; i++) {
+          const x = rng() * 512;
+          const y = rng() * 512;
+          const r = 1 + rng() * 2.6;
+          ctx.fillStyle = rng() > 0.5 ? 'rgba(235, 212, 118, 0.25)' : 'rgba(255, 252, 215, 0.32)';
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Very faint warm streaks for motion perception while sprinting
+        for (let i = 0; i < 90; i++) {
+          const x = rng() * 512;
+          const y = rng() * 512;
+          ctx.fillStyle = 'rgba(226, 204, 108, 0.16)';
+          ctx.fillRect(x, y, 22 + rng() * 44, 2 + rng() * 2);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(8, 12);
+        return tex;
+      }
+
+      function makeWheatWallTexture() {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        // Rich golden wheat base gradient
+        const grad = ctx.createLinearGradient(0, 0, 0, 512);
+        grad.addColorStop(0, '#f3de7e');
+        grad.addColorStop(0.28, '#e8cb66');
+        grad.addColorStop(0.72, '#cfa746');
+        grad.addColorStop(1, '#a98233');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 1024, 512);
+
+        const rng = mulberry32(99);
+        // Background layered stalks
+        for (let i = 0; i < 950; i++) {
+          const x = rng() * 1024;
+          const sway = (rng() - 0.5) * 44;
+          const h = 230 + rng() * 270;
+          ctx.strokeStyle = rng() > 0.45 ? 'rgba(182, 138, 48, 0.55)' : 'rgba(248, 228, 134, 0.52)';
+          ctx.lineWidth = 2 + rng() * 3;
+          ctx.beginPath();
+          ctx.moveTo(x, 512);
+          ctx.quadraticCurveTo(x + sway * 0.4, 512 - h * 0.55, x + sway, 512 - h);
+          ctx.stroke();
+        }
+
+        // Foreground bright wheat ears & stalks
+        for (let i = 0; i < 420; i++) {
+          const x = rng() * 1024;
+          const sway = (rng() - 0.5) * 32;
+          const topY = 24 + rng() * 190;
+          ctx.strokeStyle = rng() > 0.3 ? 'rgba(253, 238, 152, 0.72)' : 'rgba(155, 114, 34, 0.58)';
+          ctx.lineWidth = 1.6 + rng() * 2.2;
+          ctx.beginPath();
+          ctx.moveTo(x, 512);
+          ctx.quadraticCurveTo(x + sway * 0.5, 290, x + sway, topY);
+          ctx.stroke();
+
+          // Small wheat head grains
+          ctx.fillStyle = 'rgba(255, 245, 178, 0.78)';
+          for (let g = 0; g < 4; g++) {
+            const gx = x + sway + (g % 2 === 0 ? -3.2 : 3.2);
+            const gy = topY + g * 8;
+            ctx.beginPath();
+            ctx.ellipse(gx, gy, 3.2, 6, g % 2 === 0 ? -0.4 : 0.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Subtle soft dark roots near floor edge
+        const bot = ctx.createLinearGradient(0, 410, 0, 512);
+        bot.addColorStop(0, 'rgba(90, 62, 16, 0)');
+        bot.addColorStop(1, 'rgba(84, 56, 14, 0.42)');
+        ctx.fillStyle = bot;
+        ctx.fillRect(0, 410, 1024, 102);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.repeat.set(5, 1);
+        return tex;
+      }
+
+      function makeSkyTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 0, 512);
+        grad.addColorStop(0, '#2bb8f0');
+        grad.addColorStop(0.42, '#5ad0f7');
+        grad.addColorStop(0.76, '#b8efff');
+        grad.addColorStop(1, '#e8fbff');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Soft painted cloud bands
+        const rng = mulberry32(314);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+        for (let i = 0; i < 22; i++) {
+          const cx = rng() * 512;
+          const cy = 110 + rng() * 230;
+          const puffs = 3 + ((rng() * 4) | 0);
+          for (let p = 0; p < puffs; p++) {
+            const rx = 20 + rng() * 34;
+            const ry = 10 + rng() * 14;
+            ctx.beginPath();
+            ctx.ellipse(cx + (p - puffs * 0.5) * 20, cy + (rng() - 0.5) * 8, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeGuardMaskTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#18181b';
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Subtle mesh texture
+        ctx.fillStyle = 'rgba(255,255,255,0.04)';
+        for (let y = 0; y < 256; y += 8) {
+          for (let x = 0; x < 256; x += 8) {
+            ctx.fillRect(x, y, 2, 2);
+          }
+        }
+
+        // Crisp white square icon on visor (matching reference guards)
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 18;
+        ctx.strokeRect(72, 74, 112, 108);
+
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeDollFaceTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        // Fair stylized doll skin
+        ctx.fillStyle = '#f8e6dc';
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Soft blush cheeks
+        ctx.fillStyle = 'rgba(244, 128, 128, 0.34)';
+        ctx.beginPath();
+        ctx.ellipse(66, 152, 26, 16, 0, 0, Math.PI * 2);
+        ctx.ellipse(190, 152, 26, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dark doll bangs across top
+        ctx.fillStyle = '#141418';
+        ctx.beginPath();
+        ctx.rect(0, 0, 256, 72);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(46, 72, 26, 0, Math.PI);
+        ctx.arc(98, 74, 24, 0, Math.PI);
+        ctx.arc(154, 74, 24, 0, Math.PI);
+        ctx.arc(208, 72, 26, 0, Math.PI);
+        ctx.fill();
+
+        // Expressive doll brows
+        ctx.strokeStyle = '#18181b';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(58, 102);
+        ctx.quadraticCurveTo(84, 92, 106, 102);
+        ctx.moveTo(150, 102);
+        ctx.quadraticCurveTo(172, 92, 198, 102);
+        ctx.stroke();
+
+        // Large staring eyes
+        [84, 172].forEach((ex) => {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(ex, 126, 22, 16, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#1a1a1f';
+          ctx.lineWidth = 3.5;
+          ctx.stroke();
+
+          ctx.fillStyle = '#18181b';
+          ctx.beginPath();
+          ctx.arc(ex, 126, 10.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ex + 3.5, 122, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Subtle nose
+        ctx.fillStyle = 'rgba(205, 152, 134, 0.7)';
+        ctx.beginPath();
+        ctx.ellipse(128, 154, 7, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Red doll lips
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath();
+        ctx.moveTo(104, 182);
+        ctx.quadraticCurveTo(128, 170, 152, 182);
+        ctx.quadraticCurveTo(128, 200, 104, 182);
+        ctx.fill();
+
+        return new THREE.CanvasTexture(c);
+      }
+
+      const numberTexCache = new Map();
+      function getNumberPatchTexture(num) {
+        if (numberTexCache.has(num)) return numberTexCache.get(num);
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#096a52';
+        ctx.fillRect(0, 0, 256, 128);
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(8, 8, 240, 112);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '900 84px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(num).padStart(3, '0'), 128, 68);
+
+        const tex = new THREE.CanvasTexture(c);
+        numberTexCache.set(num, tex);
+        return tex;
+      }
+
+      function makePlayerArrowTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+
+        ctx.clearRect(0, 0, 256, 256);
+
+        // Soft outer emerald glow
+        ctx.save();
+        ctx.shadowColor = 'rgba(16, 240, 140, 0.85)';
+        ctx.shadowBlur = 18;
+
+        // Rounded outer white-bordered downward triangle
+        ctx.beginPath();
+        ctx.moveTo(42, 46);
+        ctx.lineTo(214, 46);
+        ctx.lineTo(128, 214);
+        ctx.closePath();
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 28;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = '#18e07c';
+        ctx.fill();
+        ctx.restore();
+
+        // Inner white triangle accent (matching reference video!)
+        ctx.beginPath();
+        ctx.moveTo(96, 92);
+        ctx.lineTo(160, 92);
+        ctx.lineTo(128, 154);
+        ctx.closePath();
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.fillStyle = '#ecfdf5';
+        ctx.fill();
+
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeWarningTriangleTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 256, 256);
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(250, 204, 21, 0.85)';
+        ctx.shadowBlur = 16;
+
+        // Rounded triangle: bright yellow outline with vivid crimson/magenta center (matching frame_07!)
+        ctx.beginPath();
+        ctx.moveTo(128, 32);
+        ctx.lineTo(226, 212);
+        ctx.lineTo(30, 212);
+        ctx.closePath();
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 28;
+        ctx.strokeStyle = '#facc15';
+        ctx.stroke();
+
+        ctx.fillStyle = '#c0185a';
+        ctx.fill();
+        ctx.restore();
+
+        // Inner bright exclamation mark
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.roundRect(116, 90, 24, 68, 10);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(128, 182, 13, 0, Math.PI * 2);
+        ctx.fill();
+
+        return new THREE.CanvasTexture(c);
+      }
+
+      // Dynamic LED Timer on Tree Trunk
+      const treeTimerCanvas = document.createElement('canvas');
+      treeTimerCanvas.width = 512;
+      treeTimerCanvas.height = 224;
+      const treeTimerCtx = treeTimerCanvas.getContext('2d');
+      const treeTimerTex = new THREE.CanvasTexture(treeTimerCanvas);
+      let lastTreeClockText = '';
+
+      function updateTreeTimer(text, urgent = false) {
+        if (text === lastTreeClockText && !urgent) return;
+        lastTreeClockText = text;
+        const ctx = treeTimerCtx;
+        ctx.fillStyle = '#18181b';
+        ctx.fillRect(0, 0, 512, 224);
+
+        ctx.strokeStyle = '#3f3f46';
+        ctx.lineWidth = 14;
+        ctx.strokeRect(10, 10, 492, 204);
+
+        // Faint LED grid backing
+        ctx.fillStyle = 'rgba(255, 45, 45, 0.08)';
+        for (let y = 26; y < 198; y += 14) {
+          for (let x = 26; x < 486; x += 14) {
+            ctx.fillRect(x, y, 4, 4);
+          }
+        }
+
+        ctx.save();
+        ctx.font = '900 132px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = urgent ? '#ff1e38' : '#ef1828';
+        ctx.shadowBlur = urgent ? 34 : 22;
+        ctx.fillStyle = urgent ? '#ff4d5e' : '#ff1f2d';
+        ctx.fillText(text, 256, 118);
+        ctx.restore();
+
+        treeTimerTex.needsUpdate = true;
+      }
+
+      // ============================================================
+      // 7. THREE.JS SCENE SETUP
+      // ============================================================
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#56cef7');
+      scene.fog = new THREE.Fog('#9ce6fc', 78, 175);
+
+      const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.2, 260);
+      camera.position.set(0, 7.2, 13.5);
+
+      // Sunny bright daytime lighting
+      const hemiLight = new THREE.HemisphereLight('#d8f4ff', '#d4b756', 0.92);
+      hemiLight.position.set(0, 50, 0);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight('#fffbe8', 0.92);
+      sunLight.position.set(22, 46, 26);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
+      sunLight.shadow.camera.near = 5;
+      sunLight.shadow.camera.far = 140;
+      const sc = 46;
+      sunLight.shadow.camera.left = -sc;
+      sunLight.shadow.camera.right = sc;
+      sunLight.shadow.camera.top = sc;
+      sunLight.shadow.camera.bottom = -sc;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+
+      const rimLight = new THREE.DirectionalLight('#8ce1ff', 0.35);
+      rimLight.position.set(-20, 14, -35);
+      scene.add(rimLight);
+
+      // Shared Textures & Reusable Materials
+      const sandTex = makeSandTexture();
+      const wheatTex = makeWheatWallTexture();
+      const skyTex = makeSkyTexture();
+      const guardMaskTex = makeGuardMaskTexture();
+      const dollFaceTex = makeDollFaceTexture();
+      const playerArrowTex = makePlayerArrowTexture();
+      const warningTriangleTex = makeWarningTriangleTexture();
+
+      // Sky backdrop curved plane behind the entire arena
+      const skyWall = new THREE.Mesh(
+        new THREE.PlaneGeometry(280, 130),
+        new THREE.MeshBasicMaterial({ map: skyTex, fog: false })
+      );
+      skyWall.position.set(0, 48, -110);
+      scene.add(skyWall);
+
+      // 3D drifting fluffy clouds
+      const clouds = [];
+      const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.92, fog: false });
+      function buildClouds() {
+        const rng = mulberry32(77);
+        for (let i = 0; i < 12; i++) {
+          const g = new THREE.Group();
+          const puffs = 3 + ((rng() * 3) | 0);
+          for (let p = 0; p < puffs; p++) {
+            const s = 2.6 + rng() * 2.8;
+            const puff = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 8), cloudMat);
+            puff.position.set((p - puffs * 0.5) * 3.1, (rng() - 0.5) * 1.1, (rng() - 0.5) * 1.2);
+            puff.scale.set(1.45, 0.58, 0.7);
+            g.add(puff);
+          }
+          g.position.set((rng() - 0.5) * 140, 26 + rng() * 26, -78 - rng() * 24);
+          g.userData.speed = 0.55 + rng() * 0.95;
+          scene.add(g);
+          clouds.push(g);
+        }
+      }
+      buildClouds();
+
+      // Arena Floor (smoothly shifts sandy yellow -> vivid crimson RED during RED LIGHT)
+      const SAND_COLOR = new THREE.Color('#fbf4a0');
+      const RED_COLOR = new THREE.Color('#e60c18');
+      const floorMat = new THREE.MeshStandardMaterial({
+        map: sandTex,
+        color: SAND_COLOR.clone(),
+        roughness: 0.96,
+        metalness: 0.0,
+        emissive: new THREE.Color('#000000'),
+        emissiveIntensity: 0
+      });
+      const floorWidth = 110;
+      const floorLength = 190;
+      const arenaFloor = new THREE.Mesh(new THREE.PlaneGeometry(floorWidth, floorLength), floorMat);
+      arenaFloor.rotation.x = -Math.PI / 2;
+      arenaFloor.position.set(0, 0, -48);
+      arenaFloor.receiveShadow = true;
+      scene.add(arenaFloor);
+
+      // Side containment walls (golden wheat walls far left/right so wide screens never see empty void)
+      const wheatMat = new THREE.MeshStandardMaterial({
+        map: wheatTex,
+        roughness: 0.9,
+        metalness: 0
+      });
+
+      const backWheatWall = new THREE.Mesh(new THREE.PlaneGeometry(180, 12.5), wheatMat);
+      backWheatWall.position.set(0, 6.25, -62);
+      scene.add(backWheatWall);
+
+      const leftWheatWall = new THREE.Mesh(new THREE.PlaneGeometry(160, 12.5), wheatMat);
+      leftWheatWall.rotation.y = Math.PI / 2;
+      leftWheatWall.position.set(-46, 6.25, -18);
+      scene.add(leftWheatWall);
+
+      const rightWheatWall = new THREE.Mesh(new THREE.PlaneGeometry(160, 12.5), wheatMat);
+      rightWheatWall.rotation.y = -Math.PI / 2;
+      rightWheatWall.position.set(46, 6.25, -18);
+      scene.add(rightWheatWall);
+
+      // Distant soft green tree-line mounds right above the golden wheat wall (matches video!)
+      const bushGroup = new THREE.Group();
+      const bushMat = new THREE.MeshLambertMaterial({ color: '#709e4e' });
+      const bushLightMat = new THREE.MeshLambertMaterial({ color: '#8ab45c' });
+      function buildHorizonBushes() {
+        const rng = mulberry32(2024);
+        for (let x = -72; x <= 72; x += 4.5 + rng() * 2.5) {
+          const r = 2.1 + rng() * 2.6;
+          const m = new THREE.Mesh(new THREE.SphereGeometry(r, 9, 7), rng() > 0.4 ? bushMat : bushLightMat);
+          m.scale.set(1.45, 0.72 + rng() * 0.4, 0.7);
+          m.position.set(x, 12.2 + rng() * 0.9, -64.5);
+          bushGroup.add(m);
+        }
+        scene.add(bushGroup);
+      }
+      buildHorizonBushes();
+
+      // Finish line strip (crisp bright red line across the field)
+      const finishLineMat = new THREE.MeshBasicMaterial({ color: '#e11d28' });
+      const finishLine = new THREE.Mesh(new THREE.PlaneGeometry(92, 0.55), finishLineMat);
+      finishLine.rotation.x = -Math.PI / 2;
+      finishLine.position.set(0, 0.03, -54);
+      scene.add(finishLine);
+
+      // Subtle white-bordered edge accent along the finish line so it reads crisply on red floor too
+      const finishAccent = new THREE.Mesh(
+        new THREE.PlaneGeometry(92, 0.85),
+        new THREE.MeshBasicMaterial({ color: '#fff8dc', transparent: true, opacity: 0.7 })
+      );
+      finishAccent.rotation.x = -Math.PI / 2;
+      finishAccent.position.set(0, 0.02, -54);
+      scene.add(finishAccent);
+
+      // Subtle start line behind starting pack
+      const startLine = new THREE.Mesh(
+        new THREE.PlaneGeometry(60, 0.28),
+        new THREE.MeshBasicMaterial({ color: '#e8d778', transparent: true, opacity: 0.65 })
+      );
+      startLine.rotation.x = -Math.PI / 2;
+      startLine.position.set(0, 0.02, 2.2);
+      scene.add(startLine);
+
+      // ============================================================
+      // 8. FINISH LANDMARK GROUP (Tree + LED Timer + Doll + 8 Guards)
+      // ============================================================
+      const landmarkGroup = new THREE.Group();
+      scene.add(landmarkGroup);
+
+      // Stylized Bare Brown Tree (gnarled wide spreading branches like video!)
+      function buildBareTree() {
+        const tree = new THREE.Group();
+        const barkMat = new THREE.MeshStandardMaterial({
+          color: '#6b4423',
+          roughness: 0.94,
+          metalness: 0.0
+        });
+        const darkBarkMat = new THREE.MeshStandardMaterial({
+          color: '#4e2f16',
+          roughness: 0.96,
+          metalness: 0.0
+        });
+
+        // Flared wide base trunk
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 3.0, 10.5, 10), barkMat);
+        trunk.position.y = 5.25;
+        trunk.castShadow = true;
+        trunk.receiveShadow = true;
+        tree.add(trunk);
+
+        // Recursive organic crooked branch builder using tapered tubes
+        function addBranch(points, rStart, rEnd, mat = barkMat) {
+          const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+          const segs = 10;
+          const radial = 7;
+          const geo = new THREE.TubeGeometry(curve, segs, 1, radial, false);
+          const pos = geo.attributes.position;
+          const v = new THREE.Vector3();
+          const c = new THREE.Vector3();
+          for (let i = 0; i <= segs; i++) {
+            const t = i / segs;
+            const r = rStart + (rEnd - rStart) * t;
+            curve.getPointAt(t, c);
+            for (let j = 0; j <= radial; j++) {
+              const idx = i * (radial + 1) + j;
+              v.fromBufferAttribute(pos, idx).sub(c).multiplyScalar(r).add(c);
+              pos.setXYZ(idx, v.x, v.y, v.z);
+            }
+          }
+          geo.computeVertexNormals();
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.castShadow = true;
+          tree.add(mesh);
+        }
+
+        // Major wide limbs spreading across the blue sky
+        const mainBranches = [
+          // Left outer sweeping bough
+          [[-0.8, 8.6, 0.0], [-4.8, 10.4, 0.3], [-8.8, 11.9, -0.4], [-11.5, 15.2, -0.2]],
+          // Left upper crooked limb
+          [[-0.9, 9.6, -0.2], [-3.8, 13.6, 0.2], [-6.8, 16.4, -0.3], [-9.2, 20.4, 0.1]],
+          // Center-left tall limb
+          [[-0.4, 10.2, 0.1], [-1.8, 14.5, -0.2], [-3.4, 18.8, 0.3], [-4.2, 23.2, 0.0]],
+          // Center crown limb
+          [[0.1, 10.0, 0.0], [0.5, 14.8, -0.3], [-0.4, 19.6, 0.1], [0.8, 24.4, 0.0]],
+          // Center-right tall limb
+          [[0.6, 10.0, 0.1], [2.4, 14.2, 0.2], [4.6, 18.2, -0.2], [5.8, 22.8, 0.0]],
+          // Right upper crooked limb
+          [[1.0, 9.4, -0.1], [4.2, 12.6, 0.3], [7.6, 15.8, -0.2], [10.4, 19.8, 0.1]],
+          // Right outer sweeping bough
+          [[1.1, 8.4, 0.2], [5.2, 10.0, -0.2], [9.0, 12.2, 0.3], [11.8, 14.8, 0.0]]
+        ];
+
+        mainBranches.forEach((pts, i) => {
+          addBranch(pts, 0.72, 0.14, i % 2 === 0 ? barkMat : darkBarkMat);
+        });
+
+        // Secondary crooked twigs for unmistakable bare-tree silhouette
+        const twigs = [
+          [[-4.8, 10.4, 0.3], [-6.2, 12.5, 0.6], [-5.2, 14.6, 0.4]],
+          [[-8.8, 11.9, -0.4], [-10.8, 11.4, -0.7], [-12.6, 12.8, -0.4]],
+          [[-6.8, 16.4, -0.3], [-8.8, 16.8, -0.1], [-10.2, 18.0, 0.2]],
+          [[-3.8, 13.6, 0.2], [-2.8, 16.2, 0.4], [-1.9, 17.8, 0.2]],
+          [[-3.4, 18.8, 0.3], [-5.4, 20.6, 0.1], [-6.6, 22.4, -0.2]],
+          [[-1.8, 14.5, -0.2], [-4.1, 16.0, 0.3]],
+          [[0.5, 14.8, -0.3], [2.8, 16.9, 0.2], [3.6, 19.4, 0.1]],
+          [[2.4, 14.2, 0.2], [4.8, 14.8, -0.4], [6.6, 16.4, -0.2]],
+          [[4.6, 18.2, -0.2], [7.2, 19.8, 0.2], [8.6, 21.8, 0.0]],
+          [[5.2, 10.0, -0.2], [6.8, 12.4, 0.4], [6.2, 14.4, 0.2]],
+          [[7.6, 15.8, -0.2], [9.8, 15.0, 0.1], [11.6, 16.6, -0.2]],
+          [[9.0, 12.2, 0.3], [11.8, 12.6, -0.1], [13.2, 13.8, 0.1]],
+          [[-0.4, 19.6, 0.1], [-2.1, 21.6, -0.2], [-2.8, 23.4, 0.1]],
+          [[5.8, 22.8, 0.0], [7.1, 24.4, -0.1]],
+          [[-4.2, 23.2, 0.0], [-5.8, 24.6, 0.2]]
+        ];
+        twigs.forEach((pts) => addBranch(pts, 0.28, 0.07, darkBarkMat));
+
+        // Mounted LED countdown timer board right in the middle trunk fork (like video!)
+        const boardGroup = new THREE.Group();
+        const housing = new THREE.Mesh(
+          new THREE.BoxGeometry(6.8, 3.0, 0.65),
+          new THREE.MeshStandardMaterial({ color: '#1f2329', roughness: 0.55, metalness: 0.25 })
+        );
+        boardGroup.add(housing);
+
+        const screen = new THREE.Mesh(
+          new THREE.PlaneGeometry(6.2, 2.55),
+          new THREE.MeshBasicMaterial({ map: treeTimerTex })
+        );
+        screen.position.z = 0.34;
+        boardGroup.add(screen);
+
+        boardGroup.position.set(0, 10.2, 1.35);
+        tree.add(boardGroup);
+
+        tree.position.set(0, 0, -2.6);
+        return tree;
+      }
+
+      const bareTree = buildBareTree();
+      landmarkGroup.add(bareTree);
+
+      // Giant Stylized Doll (Orange Dress, Yellow Shirt, White Socks, Twin Pigtails)
+      function buildGiantDoll() {
+        const root = new THREE.Group();
+        const skinMat = new THREE.MeshStandardMaterial({ color: '#f6e1d5', roughness: 0.68 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: '#17171c', roughness: 0.55 });
+        const shirtMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.65 });
+        const dressMat = new THREE.MeshStandardMaterial({ color: '#e66418', roughness: 0.62 });
+        const sockMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.8 });
+        const shoeMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.45 });
+        const tieMat = new THREE.MeshStandardMaterial({ color: '#7c3aed', roughness: 0.6 });
+
+        // Note: Doll's FRONT faces +Z (toward the crowd). Facing tree = rotation.y = Math.PI
+        // Legs
+        [-0.75, 0.75].forEach((lx) => {
+          const leg = new THREE.Group();
+          leg.position.set(lx, 0, 0);
+
+          const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.46, 1.35), shoeMat);
+          shoe.position.set(0, 0.23, 0.16);
+          shoe.castShadow = true;
+          leg.add(shoe);
+
+          const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 2.0, 12), sockMat);
+          sock.position.y = 1.4;
+          sock.castShadow = true;
+          leg.add(sock);
+
+          const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.42, 1.15, 12), skinMat);
+          thigh.position.y = 2.95;
+          thigh.castShadow = true;
+          leg.add(thigh);
+
+          root.add(leg);
+        });
+
+        // Torso & Pinafore Dress (slightly flared cone-like skirt + straps)
+        const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.72, 2.65, 16), dressMat);
+        skirt.position.y = 4.55;
+        skirt.castShadow = true;
+        root.add(skirt);
+
+        const torsoShirt = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 1.06, 1.75, 14), shirtMat);
+        torsoShirt.position.y = 6.2;
+        torsoShirt.castShadow = true;
+        root.add(torsoShirt);
+
+        // Orange bib front & back + straps
+        const bibFront = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.35, 0.36), dressMat);
+        bibFront.position.set(0, 5.95, 0.85);
+        root.add(bibFront);
+
+        const bibBack = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.35, 0.32), dressMat);
+        bibBack.position.set(0, 5.95, -0.82);
+        root.add(bibBack);
+
+        [-0.58, 0.58].forEach((sx) => {
+          const strap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 1.92), dressMat);
+          strap.position.set(sx, 6.72, 0);
+          root.add(strap);
+        });
+
+        // White collar ring
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.14, 8, 18), sockMat);
+        collar.rotation.x = Math.PI / 2;
+        collar.position.y = 7.05;
+        root.add(collar);
+
+        // Arms slightly flared outward like reference video
+        [-1.32, 1.32].forEach((ax, idx) => {
+          const armPivot = new THREE.Group();
+          armPivot.position.set(ax, 6.72, 0);
+          armPivot.rotation.z = idx === 0 ? -0.34 : 0.34;
+
+          const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 1.05, 10), shirtMat);
+          sleeve.position.y = -0.35;
+          sleeve.castShadow = true;
+          armPivot.add(sleeve);
+
+          const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.25, 2.15, 10), skinMat);
+          arm.position.y = -1.78;
+          arm.castShadow = true;
+          armPivot.add(arm);
+
+          const hand = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 10), skinMat);
+          hand.position.y = -2.92;
+          armPivot.add(hand);
+
+          root.add(armPivot);
+        });
+
+        // Neck & Head Group (head turns even snappier with body!)
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 7.25, 0);
+
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.6, 10), skinMat);
+        neck.position.y = 0.2;
+        headGroup.add(neck);
+
+        const headSphere = new THREE.Mesh(new THREE.SphereGeometry(1.18, 22, 18), skinMat);
+        headSphere.position.y = 1.32;
+        headSphere.scale.set(1.0, 1.06, 0.96);
+        headSphere.castShadow = true;
+        headGroup.add(headSphere);
+
+        // Face plate curved gently onto the front (+Z)
+        const facePlane = new THREE.Mesh(
+          new THREE.SphereGeometry(1.195, 20, 16, -Math.PI * 0.32 + Math.PI * 0.5, Math.PI * 0.64, Math.PI * 0.22, Math.PI * 0.56),
+          new THREE.MeshBasicMaterial({ map: dollFaceTex })
+        );
+        facePlane.position.y = 1.32;
+        facePlane.scale.set(1.0, 1.06, 0.96);
+        facePlane.rotation.y = Math.PI * 0.0;
+        // SphereGeometry phi=0 starts on +X; rotate so center maps to +Z cleanly
+        facePlane.rotation.y = 0;
+        // Let's use a crisp flat-slightly-curved decal oriented facing +Z instead for exact UV alignment:
+        headGroup.remove(facePlane);
+
+        const faceDecal = new THREE.Mesh(
+          new THREE.CircleGeometry(1.04, 24),
+          new THREE.MeshBasicMaterial({ map: dollFaceTex })
+        );
+        faceDecal.position.set(0, 1.28, 1.06);
+        faceDecal.scale.set(1.0, 1.04, 1);
+        headGroup.add(faceDecal);
+
+        // Back bob hair dome
+        const hairDome = new THREE.Mesh(
+          new THREE.SphereGeometry(1.26, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.68),
+          hairMat
+        );
+        hairDome.position.set(0, 1.38, -0.06);
+        hairDome.castShadow = true;
+        headGroup.add(hairDome);
+
+        // Back hair skirt/bob flap so she reads cleanly when facing the tree!
+        const bobBack = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.34, 1.35, 16), hairMat);
+        bobBack.position.set(0, 0.92, -0.22);
+        bobBack.scale.set(1.02, 1.0, 0.85);
+        bobBack.castShadow = true;
+        headGroup.add(bobBack);
+
+        // Twin pigtails with purple hair ties
+        [-1.32, 1.32].forEach((px, idx) => {
+          const tie = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.08, 8, 12), tieMat);
+          tie.position.set(px * 0.94, 0.92, -0.22);
+          tie.rotation.y = Math.PI / 2;
+          headGroup.add(tie);
+
+          const tail = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.35, 10), hairMat);
+          tail.position.set(px * 1.06, 0.62, -0.24);
+          tail.rotation.z = idx === 0 ? -2.65 : 2.65;
+          headGroup.add(tail);
+        });
+
+        root.add(headGroup);
+        root.position.set(0, 0, -0.75);
+        root.userData.headGroup = headGroup;
+        // Start facing AWAY (toward tree = Math.PI)
+        root.rotation.y = Math.PI;
+        return root;
+      }
+
+      const doll = buildGiantDoll();
+      landmarkGroup.add(doll);
+
+      // Row of 8 Pink-Suited Guards flanking the Doll along the Finish Line
+      const guards = [];
+      function buildGuards() {
+        const suitMat = new THREE.MeshStandardMaterial({ color: '#e11d74', roughness: 0.65 });
+        const darkMat = new THREE.MeshStandardMaterial({ color: '#18181b', roughness: 0.55 });
+        const visorMat = new THREE.MeshBasicMaterial({ map: guardMaskTex });
+        const positions = [-14.5, -10.8, -7.2, -3.9, 3.9, 7.2, 10.8, 14.5];
+
+        positions.forEach((gx, i) => {
+          const g = new THREE.Group();
+          // Legs
+          [-0.22, 0.22].forEach((lx) => {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 1.25, 8), suitMat);
+            leg.position.set(lx, 0.66, 0);
+            leg.castShadow = true;
+            g.add(leg);
+            const boot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.42), darkMat);
+            boot.position.set(lx, 0.1, 0.06);
+            g.add(boot);
+          });
+          // Torso
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 1.4, 10), suitMat);
+          body.position.y = 1.92;
+          body.castShadow = true;
+          g.add(body);
+          // Belt
+          const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.41, 0.18, 10), darkMat);
+          belt.position.y = 1.45;
+          g.add(belt);
+          // Arms held at ready
+          [-0.5, 0.5].forEach((ax, ai) => {
+            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 1.15, 8), suitMat);
+            arm.position.set(ax, 1.9, 0.12);
+            arm.rotation.x = -0.35;
+            arm.rotation.z = ai === 0 ? 0.15 : -0.15;
+            g.add(arm);
+          });
+          // Hooded head + crisp white-square black visor facing crowd (+Z)
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 10), suitMat);
+          head.position.y = 3.05;
+          head.castShadow = true;
+          g.add(head);
+
+          const mask = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), visorMat);
+          mask.position.set(0, 3.04, 0.41);
+          g.add(mask);
+
+          // Tiny blaster silhouette strapped diagonally
+          const strap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.22), darkMat);
+          strap.position.set(0.08, 1.85, 0.39);
+          strap.rotation.z = 0.85;
+          g.add(strap);
+
+          g.position.set(gx, 0, -0.4);
+          g.scale.setScalar(1.06);
+          g.userData.phase = i * 0.9;
+          landmarkGroup.add(g);
+          guards.push(g);
+        });
+      }
+      buildGuards();
+
+      // ============================================================
+      // 9. STYLIZED RUNNER CHARACTER FACTORY (Player + Crowd NPCs)
+      // ============================================================
+      const runnerSharedGeo = {
+        head: new THREE.SphereGeometry(0.62, 16, 14),
+        ear: new THREE.SphereGeometry(0.14, 8, 8),
+        torso: new THREE.CylinderGeometry(0.46, 0.48, 1.18, 12),
+        hips: new THREE.SphereGeometry(0.47, 10, 8),
+        arm: new THREE.CylinderGeometry(0.135, 0.115, 0.78, 8),
+        hand: new THREE.SphereGeometry(0.13, 8, 8),
+        thigh: new THREE.CylinderGeometry(0.175, 0.155, 0.56, 8),
+        shin: new THREE.CylinderGeometry(0.145, 0.125, 0.52, 8),
+        shoe: new THREE.BoxGeometry(0.27, 0.18, 0.44),
+        stripeArm: new THREE.BoxGeometry(0.055, 0.72, 0.08),
+        stripeLeg: new THREE.BoxGeometry(0.055, 0.50, 0.09),
+        patch: new THREE.PlaneGeometry(0.62, 0.34),
+        neck: new THREE.CylinderGeometry(0.20, 0.22, 0.26, 8)
+      };
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: '#f4dfd2', roughness: 0.72 });
+      const tracksuitMat = new THREE.MeshStandardMaterial({ color: '#0d8f6e', roughness: 0.65 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.55 });
+      const redHairMat = new THREE.MeshStandardMaterial({ color: '#e60f19', roughness: 0.48 });
+
+      function createRunner(number, isPlayer = false) {
+        const root = new THREE.Group();
+        const body = new THREE.Group();
+        root.add(body);
+
+        // Hips & Torso
+        const hips = new THREE.Mesh(runnerSharedGeo.hips, tracksuitMat);
+        hips.position.y = 1.05;
+        hips.scale.set(1.0, 0.65, 0.85);
+        hips.castShadow = true;
+        body.add(hips);
+
+        const torso = new THREE.Mesh(runnerSharedGeo.torso, tracksuitMat);
+        torso.position.y = 1.56;
+        torso.scale.set(1.0, 1.0, 0.78);
+        torso.castShadow = true;
+        body.add(torso);
+
+        // Back number patch (facing +Z, toward the camera!)
+        const patch = new THREE.Mesh(
+          runnerSharedGeo.patch,
+          new THREE.MeshBasicMaterial({ map: getNumberPatchTexture(number) })
+        );
+        patch.position.set(0, 1.72, 0.39);
+        body.add(patch);
+
+        // Collar stripe
+        const collar = new THREE.Mesh(runnerSharedGeo.neck, whiteMat);
+        collar.position.set(0, 2.15, 0);
+        collar.scale.set(1.25, 0.32, 1.08);
+        body.add(collar);
+
+        // Left & Right articulated arms with white tracksuit stripe
+        const leftArm = new THREE.Group();
+        leftArm.position.set(-0.52, 2.02, 0);
+        const laMesh = new THREE.Mesh(runnerSharedGeo.arm, tracksuitMat);
+        laMesh.position.y = -0.34;
+        laMesh.castShadow = true;
+        leftArm.add(laMesh);
+        const laStripe = new THREE.Mesh(runnerSharedGeo.stripeArm, whiteMat);
+        laStripe.position.set(-0.125, -0.34, 0);
+        leftArm.add(laStripe);
+        const lHand = new THREE.Mesh(runnerSharedGeo.hand, skinMat);
+        lHand.position.y = -0.74;
+        leftArm.add(lHand);
+        body.add(leftArm);
+
+        const rightArm = new THREE.Group();
+        rightArm.position.set(0.52, 2.02, 0);
+        const raMesh = new THREE.Mesh(runnerSharedGeo.arm, tracksuitMat);
+        raMesh.position.y = -0.34;
+        raMesh.castShadow = true;
+        rightArm.add(raMesh);
+        const raStripe = new THREE.Mesh(runnerSharedGeo.stripeArm, whiteMat);
+        raStripe.position.set(0.125, -0.34, 0);
+        rightArm.add(raStripe);
+        const rHand = new THREE.Mesh(runnerSharedGeo.hand, skinMat);
+        rHand.position.y = -0.74;
+        rightArm.add(rHand);
+        body.add(rightArm);
+
+        // Left & Right articulated legs (hip -> knee -> white sneaker) with white side stripe
+        function makeLeg(side) {
+          const hip = new THREE.Group();
+          hip.position.set(side * 0.24, 1.02, 0);
+
+          const thigh = new THREE.Mesh(runnerSharedGeo.thigh, tracksuitMat);
+          thigh.position.y = -0.26;
+          thigh.castShadow = true;
+          hip.add(thigh);
+
+          const ts = new THREE.Mesh(runnerSharedGeo.stripeLeg, whiteMat);
+          ts.position.set(side * 0.165, -0.25, 0);
+          hip.add(ts);
+
+          const knee = new THREE.Group();
+          knee.position.y = -0.52;
+          const shin = new THREE.Mesh(runnerSharedGeo.shin, tracksuitMat);
+          shin.position.y = -0.24;
+          shin.castShadow = true;
+          knee.add(shin);
+
+          const ss = new THREE.Mesh(runnerSharedGeo.stripeLeg, whiteMat);
+          ss.position.set(side * 0.135, -0.23, 0);
+          knee.add(ss);
+
+          const shoe = new THREE.Mesh(runnerSharedGeo.shoe, whiteMat);
+          shoe.position.set(0, -0.50, -0.07); // running forward toward -Z
+          shoe.castShadow = true;
+          knee.add(shoe);
+
+          hip.add(knee);
+          return { hip, knee };
+        }
+
+        const leftLeg = makeLeg(-1);
+        const rightLeg = makeLeg(1);
+        body.add(leftLeg.hip);
+        body.add(rightLeg.hip);
+
+        // Neck & Oversized Chibi Head
+        const neck = new THREE.Mesh(runnerSharedGeo.neck, skinMat);
+        neck.position.y = 2.22;
+        body.add(neck);
+
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 2.86, 0);
+        const head = new THREE.Mesh(runnerSharedGeo.head, skinMat);
+        head.scale.set(1.0, 1.04, 0.96);
+        head.castShadow = true;
+        headGroup.add(head);
+
+        [-0.60, 0.60].forEach((ex) => {
+          const ear = new THREE.Mesh(runnerSharedGeo.ear, skinMat);
+          ear.position.set(ex, -0.02, 0.04);
+          ear.scale.set(0.65, 1.0, 0.8);
+          headGroup.add(ear);
+        });
+
+        // Distinct vibrant red hair + spikes for Player (matches reference!)
+        let arrowSprite = null;
+        if (isPlayer) {
+          const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.675, 16, 14), redHairMat);
+          hairCap.position.set(0, 0.05, 0.05);
+          hairCap.scale.set(1.03, 1.06, 1.0);
+          hairCap.castShadow = true;
+          headGroup.add(hairCap);
+
+          // Layered spiky fringe around the back neck so player looks identical to video_1.mp4
+          for (let i = -3; i <= 3; i++) {
+            const spike = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.44, 6), redHairMat);
+            spike.position.set(i * 0.165, -0.46, 0.46 - Math.abs(i) * 0.055);
+            spike.rotation.x = Math.PI - 0.18;
+            spike.rotation.z = i * 0.13;
+            headGroup.add(spike);
+          }
+
+          // Side tufts
+          [-0.62, 0.62].forEach((sx, si) => {
+            const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.48, 6), redHairMat);
+            tuft.position.set(sx, -0.18, 0.12);
+            tuft.rotation.z = si === 0 ? 2.65 : -2.65;
+            headGroup.add(tuft);
+          });
+
+          // Floating glowing green downward arrow indicator
+          arrowSprite = new THREE.Sprite(
+            new THREE.SpriteMaterial({
+              map: playerArrowTex,
+              transparent: true,
+              depthTest: false,
+              depthWrite: false
+            })
+          );
+          arrowSprite.scale.set(1.22, 1.22, 1);
+          arrowSprite.position.set(0, 4.38, 0);
+          arrowSprite.renderOrder = 10;
+          root.add(arrowSprite);
+        }
+
+        body.add(headGroup);
+
+        // Warning triangle sprite (hidden except when NPC gets caught!)
+        let warnSprite = null;
+        if (!isPlayer) {
+          warnSprite = new THREE.Sprite(
+            new THREE.SpriteMaterial({
+              map: warningTriangleTex,
+              transparent: true,
+              depthTest: false,
+              depthWrite: false
+            })
+          );
+          warnSprite.scale.set(1.28, 1.28, 1);
+          warnSprite.position.set(0, 4.15, 0);
+          warnSprite.visible = false;
+          warnSprite.renderOrder = 11;
+          root.add(warnSprite);
+        }
+
+        return {
+          root,
+          body,
+          leftArm,
+          rightArm,
+          leftLeg,
+          rightLeg,
+          headGroup,
+          arrowSprite,
+          warnSprite,
+          number,
+          isPlayer
+        };
+      }
+
+      // Dynamic character animation helpers
+      function resetPose(r) {
+        r.body.position.set(0, 0, 0);
+        r.body.rotation.set(0, 0, 0);
+        r.leftArm.rotation.set(0, 0, 0);
+        r.rightArm.rotation.set(0, 0, 0);
+        r.leftLeg.hip.rotation.set(0, 0, 0);
+        r.leftLeg.knee.rotation.set(0, 0, 0);
+        r.rightLeg.hip.rotation.set(0, 0, 0);
+        r.rightLeg.knee.rotation.set(0, 0, 0);
+        r.headGroup.rotation.set(0, 0, 0);
+      }
+
+      function applyRunPose(r, phase, intensity = 1) {
+        const s = Math.sin(phase);
+        const c = Math.cos(phase);
+        const bounce = Math.abs(s) * 0.24 * intensity;
+        r.body.position.y = bounce;
+        r.body.rotation.x = -0.14 * intensity;
+        r.body.rotation.y = s * 0.08 * intensity;
+        r.body.rotation.z = s * 0.05 * intensity;
+
+        // Expressive arms swinging opposite to legs
+        r.leftArm.rotation.x = -s * 1.05 * intensity;
+        r.leftArm.rotation.z = -0.22 - Math.abs(c) * 0.14 * intensity;
+        r.rightArm.rotation.x = s * 1.05 * intensity;
+        r.rightArm.rotation.z = 0.22 + Math.abs(c) * 0.14 * intensity;
+
+        // Bouncy knee bends
+        r.leftLeg.hip.rotation.x = s * 1.02 * intensity;
+        r.leftLeg.knee.rotation.x = Math.max(0, -s) * 1.38 * intensity + 0.12 * intensity;
+        r.rightLeg.hip.rotation.x = -s * 1.02 * intensity;
+        r.rightLeg.knee.rotation.x = Math.max(0, s) * 1.38 * intensity + 0.12 * intensity;
+
+        r.headGroup.rotation.x = 0.08 * intensity;
+        r.headGroup.rotation.z = -s * 0.06 * intensity;
+      }
+
+      function applyFreezePose(r, variant) {
+        // Fun, unmistakable frozen balance poses inspired by the reference video!
+        if (variant === 0) {
+          r.body.position.y = 0.06;
+          r.body.rotation.set(-0.08, -0.16, 0.14);
+          r.leftArm.rotation.set(0.2, 0, -1.78);
+          r.rightArm.rotation.set(-0.35, 0, 2.38);
+          r.leftLeg.hip.rotation.x = 0.42;
+          r.leftLeg.knee.rotation.x = 1.48;
+          r.rightLeg.hip.rotation.x = -0.08;
+          r.rightLeg.knee.rotation.x = 0.08;
+        } else if (variant === 1) {
+          r.body.position.y = 0.08;
+          r.body.rotation.set(-0.06, 0.18, -0.15);
+          r.leftArm.rotation.set(-0.3, 0, -2.35);
+          r.rightArm.rotation.set(0.18, 0, 1.55);
+          r.leftLeg.hip.rotation.x = -0.08;
+          r.leftLeg.knee.rotation.x = 0.08;
+          r.rightLeg.hip.rotation.x = 0.48;
+          r.rightLeg.knee.rotation.x = 1.52;
+        } else {
+          r.body.position.y = 0.0;
+          r.body.rotation.set(-0.18, 0.1, 0.06);
+          r.leftArm.rotation.set(-0.95, 0, -0.85);
+          r.rightArm.rotation.set(0.75, 0, 1.05);
+          r.leftLeg.hip.rotation.x = -0.45;
+          r.leftLeg.knee.rotation.x = 0.4;
+          r.rightLeg.hip.rotation.x = 0.55;
+          r.rightLeg.knee.rotation.x = 0.95;
+        }
+      }
+
+      // Create Player once (number 280 just like the reference video!)
+      const playerObj = createRunner(280, true);
+      scene.add(playerObj.root);
+
+      // Pool of NPC runner objects (reused cleanly across restarts & infinite levels!)
+      const npcPool = [];
+      const NPC_NUMBERS = [
+        323, 360, 681, 124, 186, 581, 768, 369, 196, 839, 465, 308,
+        112, 245, 456, 218, 392, 504, 617, 742, 811, 905, 137, 279,
+        401, 558, 633, 729, 884, 941
+      ];
+
+      function ensureNpcPool(count) {
+        while (npcPool.length < count) {
+          const idx = npcPool.length;
+          const r = createRunner(NPC_NUMBERS[idx % NPC_NUMBERS.length], false);
+          scene.add(r.root);
+          npcPool.push({
+            mesh: r,
+            active: false,
+            x: 0,
+            y: 0,
+            z: 0,
+            vx: 0,
+            vy: 0,
+            vz: 0,
+            rx: 0,
+            ry: 0,
+            rz: 0,
+            vrx: 0,
+            vry: 0,
+            vrz: 0,
+            speed: 8,
+            runPhase: 0,
+            freezeVariant: 0,
+            state: 'alive', // 'alive' | 'caught' | 'dead' | 'finished'
+            reactionTimer: 0,
+            willFailThisRed: false,
+            warnTimer: 0,
+            laneBias: 0
+          });
+        }
+      }
+
+      // Impact / Dust Puff Particles
+      const puffs = [];
+      const puffGeo = new THREE.SphereGeometry(0.28, 7, 6);
+      function spawnPuff(x, y, z, colorHex = '#fde047', count = 6) {
+        for (let i = 0; i < count; i++) {
+          const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 });
+          const m = new THREE.Mesh(puffGeo, mat);
+          m.position.set(x, y, z);
+          scene.add(m);
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 2.0 + Math.random() * 4.2;
+          puffs.push({
+            mesh: m,
+            vx: Math.cos(angle) * spd,
+            vy: 2.2 + Math.random() * 3.8,
+            vz: Math.sin(angle) * spd,
+            life: 0,
+            maxLife: 0.35 + Math.random() * 0.25
+          });
+        }
+      }
+
+      function clearPuffs() {
+        for (let i = 0; i < puffs.length; i++) {
+          scene.remove(puffs[i].mesh);
+          puffs[i].mesh.material.dispose();
+        }
+        puffs.length = 0;
+      }
+
+      // ============================================================
+      // 10. GAME STATE, INPUT & PHASE MACHINE
+      // ============================================================
+      let cfg = getLevelConfig(SaveStore.data.level);
+      let gameState = 'playing'; // 'playing' | 'won' | 'lost_caught' | 'lost_time'
+      let hasStarted = false;    // Waits for player's first hold so nobody dies on page load
+      let lightPhase = 'green';  // 'green' | 'turning' | 'red'
+      let phaseTimer = 0;
+      let redGraceTimer = 0;
+      let redDangerActive = false;
+      let redBlend = 0;          // 0 = sunny sand floor, 1 = bright crimson RED floor
+      let dollAngle = Math.PI;   // Math.PI = facing tree, 0 = facing crowd
+      let dollTargetAngle = Math.PI;
+      let timeRemaining = 45;
+      let elapsedRunTime = 0;
+      let lastUrgentSecond = -1;
+      let cameraShake = 0;
+      let winOrbitTime = 0;
+      let globalClock = 0;
+      let hintHidden = false;
+
+      // Player physics state
+      const player = {
+        x: 0,
+        y: 0,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        rx: 0,
+        ry: 0,
+        rz: 0,
+        speed: 8.5,
+        runPhase: 0,
+        freezeVariant: 0,
+        isFrozen: false
+      };
+
+      // Controls state (Mouse / Touch / Keyboard)
+      const input = {
+        pointerDown: false,
+        pointerId: null,
+        lastPointerX: 0,
+        dragVelocityX: 0,
+        keyRun: false,
+        keyLeft: false,
+        keyRight: false
+      };
+
+      function isRunPressed() {
+        return input.pointerDown || input.keyRun;
+      }
+
+      function updateLightBadge() {
+        hudLightBadge.classList.remove('badge-green', 'badge-red', 'badge-warn');
+        if (lightPhase === 'green') {
+          hudLightBadge.classList.add('badge-green');
+          hudLightText.textContent = 'GREEN LIGHT';
+        } else if (lightPhase === 'turning') {
+          hudLightBadge.classList.add('badge-warn');
+          hudLightText.textContent = 'STOP!';
+        } else {
+          hudLightBadge.classList.add('badge-red');
+          hudLightText.textContent = 'RED LIGHT';
+        }
+      }
+
+      function hideEndModal() {
+        endModal.classList.add('hidden');
+        endModal.classList.remove('flex');
+      }
+
+      function showEndModal(mode, elapsed) {
+        endModal.classList.remove('hidden');
+        endModal.classList.add('flex');
+        // Restart pop animation cleanly
+        endCard.classList.remove('modal-pop');
+        void endCard.offsetWidth;
+        endCard.classList.add('modal-pop');
+
+        if (mode === 'won') {
+          const best = SaveStore.recordWin(cfg.level, elapsed);
+          endIcon.className = 'w-14 h-14 mx-auto mb-3.5 rounded-2xl flex items-center justify-center text-white shadow-lg bg-gradient-to-br from-emerald-400 to-teal-600';
+          endIcon.innerHTML = `<svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
+          endTitle.textContent = 'LEVEL PASSED';
+          endSubtitle.textContent = `Level ${cfg.level} cleared — ready for Level ${cfg.level + 1}?`;
+          endStatTime.textContent = formatExactTime(elapsed);
+          endStatBest.textContent = formatExactTime(best);
+          endCta.textContent = 'Next Level';
+          endCta.className = 'mt-5 w-full rounded-2xl py-3.5 px-5 text-base font-extrabold tracking-wide text-white uppercase cursor-pointer cta-green';
+          confetti.burst(150);
+          sound.playWin();
+        } else {
+          const isTimeUp = mode === 'lost_time';
+          endIcon.className = 'w-14 h-14 mx-auto mb-3.5 rounded-2xl flex items-center justify-center text-white shadow-lg bg-gradient-to-br from-rose-500 to-red-700';
+          endIcon.innerHTML = isTimeUp
+            ? `<svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>`
+            : `<svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+          endTitle.textContent = isTimeUp ? 'TIME UP' : 'ELIMINATED';
+          endSubtitle.textContent = isTimeUp ? 'The clock hit 0:00 before you crossed.' : 'You moved during Red Light!';
+          const pct = Math.min(99, Math.max(0, Math.round((-player.z / cfg.courseLength) * 100)));
+          endStatTime.textContent = `${pct}%`;
+          endStatBest.textContent = SaveStore.data.bestTime ? formatExactTime(SaveStore.data.bestTime) : '--';
+          endCta.textContent = 'Try Again';
+          endCta.className = 'mt-5 w-full rounded-2xl py-3.5 px-5 text-base font-extrabold tracking-wide text-white uppercase cursor-pointer cta-red';
+        }
+      }
+
+      function nextGreenDuration(rng = Math.random) {
+        if (rng() < cfg.fakeoutChance) {
+          return 0.95 + rng() * 0.45;
+        }
+        return cfg.greenMin + rng() * (cfg.greenMax - cfg.greenMin);
+      }
+
+      function nextRedDuration(rng = Math.random) {
+        return cfg.redMin + rng() * (cfg.redMax - cfg.redMin);
+      }
+
+      function startLevel(levelNumber) {
+        cfg = getLevelConfig(levelNumber);
+        SaveStore.setLevel(cfg.level);
+        hudLevel.textContent = `LEVEL ${cfg.level}`;
+
+        // Reset finish landmarks to this level's course length
+        finishLine.position.z = cfg.finishZ;
+        finishAccent.position.z = cfg.finishZ;
+        landmarkGroup.position.z = cfg.finishZ - 1.3;
+        backWheatWall.position.z = cfg.finishZ - 8.2;
+        bushGroup.position.z = cfg.finishZ - cfg.finishZ; // keep offset relative to initial -64.5
+        bushGroup.position.z = (cfg.finishZ - 10.5) - (-64.5);
+        skyWall.position.z = cfg.finishZ - 58;
+
+        // Reset game state
+        gameState = 'playing';
+        hasStarted = false;
+        hintHidden = false;
+        controlHint.style.opacity = '1';
+        lightPhase = 'green';
+        phaseTimer = nextGreenDuration();
+        redGraceTimer = 0;
+        redDangerActive = false;
+        redBlend = 0;
+        dollAngle = Math.PI;
+        dollTargetAngle = Math.PI;
+        doll.rotation.y = dollAngle;
+        timeRemaining = cfg.timerSec;
+        elapsedRunTime = 0;
+        lastUrgentSecond = -1;
+        cameraShake = 0;
+        winOrbitTime = 0;
+
+        // Reset floor color & screen overlays
+        floorMat.color.copy(SAND_COLOR);
+        floorMat.emissive.setHex(0x000000);
+        floorMat.emissiveIntensity = 0;
+        redVignette.classList.remove('active');
+        redVignette.style.opacity = '0';
+        hitFlash.style.opacity = '0';
+
+        // Clear particles & confetti
+        confetti.clear();
+        clearPuffs();
+        hideEndModal();
+
+        // Reset timers UI
+        lastTreeClockText = '';
+        const clockStr = formatClock(timeRemaining);
+        hudTimer.textContent = clockStr;
+        updateTreeTimer(clockStr, false);
+        progressBarFill.style.width = '0%';
+        updateLightBadge();
+
+        // Reset player
+        player.x = 0;
+        player.y = 0;
+        player.z = 0;
+        player.vx = 0;
+        player.vy = 0;
+        player.vz = 0;
+        player.rx = 0;
+        player.ry = 0;
+        player.rz = 0;
+        player.speed = cfg.playerSpeed;
+        player.runPhase = 0;
+        player.freezeVariant = 0;
+        player.isFrozen = false;
+        playerObj.root.position.set(0, 0, 0);
+        playerObj.root.rotation.set(0, 0, 0);
+        playerObj.arrowSprite.visible = true;
+        resetPose(playerObj);
+
+        // Reset crowd NPCs deterministically per level
+        ensureNpcPool(cfg.npcCount);
+        const rng = mulberry32(cfg.seed);
+        const cols = 6;
+        const spreadX = 15.5;
+        for (let i = 0; i < npcPool.length; i++) {
+          const npc = npcPool[i];
+          if (i >= cfg.npcCount) {
+            npc.active = false;
+            npc.mesh.root.visible = false;
+            continue;
+          }
+          npc.active = true;
+          npc.mesh.root.visible = true;
+          npc.mesh.warnSprite.visible = false;
+          resetPose(npc.mesh);
+
+          // Place crowd in a natural lively pack around & slightly ahead of the player
+          const row = Math.floor(i / cols);
+          const col = i % cols;
+          let nx = ((col / (cols - 1)) - 0.5) * spreadX + (rng() - 0.5) * 1.6;
+          let nz = -1.6 - row * 2.15 + (rng() - 0.5) * 1.25;
+          // Keep clear sightline immediately behind/around player spawn
+          if (Math.abs(nx) < 1.35 && nz > -2.4) {
+            nx += (nx >= 0 ? 1.85 : -1.85);
+          }
+
+          npc.x = nx;
+          npc.y = 0;
+          npc.z = nz;
+          npc.vx = 0;
+          npc.vy = 0;
+          npc.vz = 0;
+          npc.rx = 0;
+          npc.ry = 0;
+          npc.rz = 0;
+          npc.vrx = 0;
+          npc.vry = 0;
+          npc.vrz = 0;
+          npc.speed = cfg.playerSpeed * (0.76 + rng() * 0.34);
+          npc.runPhase = rng() * Math.PI * 2;
+          npc.freezeVariant = (rng() * 3) | 0;
+          npc.state = 'alive';
+          npc.reactionTimer = 0;
+          npc.willFailThisRed = false;
+          npc.warnTimer = 0;
+          npc.laneBias = (rng() - 0.5) * 0.6;
+
+          npc.mesh.root.position.set(nx, 0, nz);
+          npc.mesh.root.rotation.set(0, 0, 0);
+        }
+
+        // Clear held inputs on restart only if it was an automatic modal transition
+        input.dragVelocityX = 0;
+        positionCameraImmediate();
+      }
+
+      function enterTurningPhase() {
+        lightPhase = 'turning';
+        phaseTimer = cfg.turnDuration;
+        dollTargetAngle = 0; // Turn toward crowd
+        updateLightBadge();
+        sound.playDollTurnWarn();
+      }
+
+      function enterRedPhase() {
+        lightPhase = 'red';
+        phaseTimer = nextRedDuration();
+        redGraceTimer = cfg.graceSec;
+        redDangerActive = false;
+        updateLightBadge();
+        sound.playRedLight();
+
+        // Player gets a fresh funny freeze pose each red light
+        player.freezeVariant = (player.freezeVariant + 1 + ((Math.random() * 2) | 0)) % 3;
+
+        // Assign NPC reaction behavior for this red light
+        let failCandidates = 0;
+        for (let i = 0; i < npcPool.length; i++) {
+          const npc = npcPool[i];
+          if (!npc.active || npc.state !== 'alive') continue;
+          npc.freezeVariant = (Math.random() * 3) | 0;
+          const roll = Math.random();
+          if (roll < cfg.npcFailRate && failCandidates < 4) {
+            // Dramatic NPC failure with yellow ! warning and tumble
+            npc.willFailThisRed = true;
+            npc.reactionTimer = 0.22 + Math.random() * 0.58;
+            failCandidates++;
+          } else {
+            npc.willFailThisRed = false;
+            npc.reactionTimer = 0.08 + Math.random() * 0.22;
+          }
+        }
+      }
+
+      function enterGreenPhase() {
+        lightPhase = 'green';
+        phaseTimer = nextGreenDuration();
+        redDangerActive = false;
+        dollTargetAngle = Math.PI; // Turn away toward tree
+        player.isFrozen = false;
+        updateLightBadge();
+        sound.playGreenLight();
+      }
+
+      function eliminatePlayer(reason) {
+        if (gameState !== 'playing') return;
+        gameState = reason;
+        redVignette.classList.remove('active');
+        hitFlash.style.opacity = '0.9';
+        setTimeout(() => { hitFlash.style.opacity = '0'; }, 240);
+        cameraShake = 0.65;
+        sound.playPlayerEliminate();
+
+        // Knockback tumble launch for dramatic feedback
+        player.vy = 6.2;
+        player.vz = 4.6;
+        player.vx = (Math.random() - 0.5) * 4.0;
+        spawnPuff(player.x, 1.5, player.z, '#ff334b', 12);
+        spawnPuff(player.x, 1.2, player.z, '#fde047', 6);
+        playerObj.arrowSprite.visible = false;
+
+        // Release inputs
+        input.pointerDown = false;
+        input.keyRun = false;
+
+        // Slight delay so player sees the punchy elimination animation before modal pops
+        setTimeout(() => {
+          if (gameState === reason) {
+            showEndModal(reason, elapsedRunTime);
+          }
+        }, 560);
+      }
+
+      function triggerWin() {
+        if (gameState !== 'playing') return;
+        gameState = 'won';
+        redVignette.classList.remove('active');
+        redBlend = 0;
+        dollTargetAngle = Math.PI;
+        input.pointerDown = false;
+        input.keyRun = false;
+        winOrbitTime = 0;
+        spawnPuff(player.x, 1.6, player.z, '#10b981', 14);
+        showEndModal('won', elapsedRunTime);
+      }
+
+      // ============================================================
+      // 11. EVENT LISTENERS (Responsive Touch, Mouse & Keyboard)
+      // ============================================================
+      function handleFirstMove() {
+        if (!hasStarted && gameState === 'playing') {
+          hasStarted = true;
+          sound.ensure();
+          sound.playGreenLight();
+          if (!hintHidden) {
+            hintHidden = true;
+            controlHint.style.opacity = '0';
+          }
+        }
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+        if (gameState !== 'playing') return;
+        sound.ensure();
+        input.pointerDown = true;
+        input.pointerId = e.pointerId;
+        input.lastPointerX = e.clientX;
+        input.dragVelocityX = 0;
+        handleFirstMove();
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!input.pointerDown || e.pointerId !== input.pointerId) return;
+        const dx = e.clientX - input.lastPointerX;
+        input.lastPointerX = e.clientX;
+        // Convert horizontal drag into smooth lateral steering velocity
+        input.dragVelocityX = THREE.MathUtils.clamp(dx * 0.42, -10.5, 10.5);
+      });
+
+      function releasePointer(e) {
+        if (input.pointerId !== null && e.pointerId !== undefined && e.pointerId !== input.pointerId) return;
+        if (input.pointerDown && gameState === 'playing' && lightPhase !== 'green') {
+          sound.playFreezeClick();
+        }
+        input.pointerDown = false;
+        input.pointerId = null;
+        input.dragVelocityX = 0;
+      }
+
+      canvas.addEventListener('pointerup', releasePointer);
+      canvas.addEventListener('pointercancel', releasePointer);
+      window.addEventListener('blur', () => {
+        input.pointerDown = false;
+        input.keyRun = false;
+        input.keyLeft = false;
+        input.keyRight = false;
+        input.dragVelocityX = 0;
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          e.preventDefault();
+          if (gameState === 'playing') {
+            if (!input.keyRun) sound.ensure();
+            input.keyRun = true;
+            handleFirstMove();
+          } else if (e.code === 'Space' || e.code === 'Enter') {
+            endCta.click();
+          }
+        } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          input.keyLeft = true;
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          input.keyRight = true;
+        } else if (e.code === 'KeyR') {
+          startLevel(cfg.level);
+        } else if (e.code === 'KeyM') {
+          toggleSound();
+        }
+      }, { passive: false });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          if (input.keyRun && gameState === 'playing' && lightPhase !== 'green') {
+            sound.playFreezeClick();
+          }
+          input.keyRun = false;
+        } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          input.keyLeft = false;
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          input.keyRight = false;
+        }
+      });
+
+      function toggleSound() {
+        sound.setEnabled(!sound.enabled);
+        SaveStore.setSound(sound.enabled);
+        syncSoundIcon();
+        if (sound.enabled) sound.playFreezeClick();
+      }
+
+      btnRestart.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sound.ensure();
+        startLevel(cfg.level);
+      });
+
+      btnSound.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleSound();
+      });
+
+      endCta.addEventListener('click', () => {
+        sound.ensure();
+        if (gameState === 'won') {
+          startLevel(cfg.level + 1);
+        } else {
+          startLevel(cfg.level);
+        }
+      });
+
+      // Prevent unwanted mobile scrolling/zooming gestures
+      document.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+      }, { passive: false });
+
+      // ============================================================
+      // 12. RESPONSIVE CAMERA & RESIZE HANDLING
+      // ============================================================
+      function handleResize() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const aspect = w / Math.max(1, h);
+        camera.aspect = aspect;
+        // Portrait phones need a slightly taller FOV so player, crowd, doll, tree & red line all frame cleanly
+        camera.fov = aspect < 0.72 ? 62 : aspect < 1.0 ? 57 : 50;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+        confetti.resize();
+      }
+
+      window.addEventListener('resize', handleResize);
+      handleResize();
+
+      function positionCameraImmediate() {
+        const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        const backDist = aspect < 0.75 ? 11.4 : 10.6;
+        const camY = aspect < 0.75 ? 6.9 : 6.4;
+        camera.position.set(player.x * 0.45, camY, player.z + backDist);
+        const lookZ = Math.min(player.z - 22, cfg.finishZ - 2);
+        camera.lookAt(player.x * 0.35, 3.8, lookZ);
+      }
+
+      // ============================================================
+      // 13. MAIN SIMULATION & RENDER LOOP (Locked Smooth 60fps)
+      // ============================================================
+      const tempColor = new THREE.Color();
+      let lastFrameTime = performance.now();
+
+      function update(dt) {
+        globalClock += dt;
+
+        // Ambient drifting clouds
+        for (let i = 0; i < clouds.length; i++) {
+          const c = clouds[i];
+          c.position.x += c.userData.speed * dt;
+          if (c.position.x > 86) c.position.x = -86;
+        }
+
+        // Subtle guard idle breathing
+        for (let i = 0; i < guards.length; i++) {
+          const g = guards[i];
+          g.position.y = Math.sin(globalClock * 2.1 + g.userData.phase) * 0.03;
+        }
+
+        // Update floating green player arrow indicator
+        if (playerObj.arrowSprite.visible) {
+          playerObj.arrowSprite.position.y = 4.35 + Math.sin(globalClock * 5.8) * 0.19;
+        }
+
+        // Update impact dust puffs
+        for (let i = puffs.length - 1; i >= 0; i--) {
+          const p = puffs[i];
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            scene.remove(p.mesh);
+            p.mesh.material.dispose();
+            puffs.splice(i, 1);
+            continue;
+          }
+          p.vy -= 9.8 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          const t = p.life / p.maxLife;
+          p.mesh.scale.setScalar(1 + t * 0.9);
+          p.mesh.material.opacity = (1 - t) * 0.85;
+        }
+
+        // Smooth doll rotation toward target angle
+        const turnSpeed = lightPhase === 'green' ? 6.5 : (1.0 / cfg.turnDuration) * Math.PI * 1.15;
+        const angleDiff = dollTargetAngle - dollAngle;
+        if (Math.abs(angleDiff) <= turnSpeed * dt) {
+          dollAngle = dollTargetAngle;
+        } else {
+          dollAngle += Math.sign(angleDiff) * turnSpeed * dt;
+        }
+        doll.rotation.y = dollAngle;
+        // Head leads slightly for lifelike mechanical doll snap
+        doll.userData.headGroup.rotation.y = THREE.MathUtils.clamp((dollTargetAngle - dollAngle) * 0.35, -0.45, 0.45);
+
+        // Smooth arena floor color transition (sandy yellow -> vivid crimson RED during RED LIGHT)
+        const targetRed = (lightPhase === 'red' && gameState === 'playing') ? 1 : (lightPhase === 'turning' && gameState === 'playing') ? 0.32 : 0;
+        const blendRate = targetRed > redBlend ? 9.5 : 6.2;
+        redBlend += (targetRed - redBlend) * Math.min(1, blendRate * dt);
+        tempColor.copy(SAND_COLOR).lerp(RED_COLOR, redBlend);
+        floorMat.color.copy(tempColor);
+
+        if (lightPhase === 'red' && gameState === 'playing') {
+          const pulse = 0.08 + 0.07 * Math.sin(globalClock * 11.0);
+          floorMat.emissive.set('#c40014');
+          floorMat.emissiveIntensity = pulse;
+          redVignette.classList.add('active');
+        } else {
+          floorMat.emissive.set('#000000');
+          floorMat.emissiveIntensity = 0;
+          redVignette.classList.remove('active');
+          redVignette.style.opacity = '0';
+        }
+
+        // Active gameplay simulation
+        if (gameState === 'playing') {
+          if (hasStarted) {
+            // Countdown Timer
+            timeRemaining -= dt;
+            elapsedRunTime += dt;
+            const clockStr = formatClock(timeRemaining);
+            hudTimer.textContent = clockStr;
+            const urgent = timeRemaining <= 10.0;
+            updateTreeTimer(clockStr, urgent);
+            if (urgent) {
+              const secInt = Math.ceil(timeRemaining);
+              if (secInt !== lastUrgentSecond && secInt > 0) {
+                lastUrgentSecond = secInt;
+                sound.playUrgentTick();
+              }
+            }
+            if (timeRemaining <= 0) {
+              timeRemaining = 0;
+              hudTimer.textContent = '0:00';
+              updateTreeTimer('0:00', true);
+              eliminatePlayer('lost_time');
+              return;
+            }
+
+            // Light Phase State Machine
+            phaseTimer -= dt;
+            if (lightPhase === 'green' && phaseTimer <= 0) {
+              enterTurningPhase();
+            } else if (lightPhase === 'turning' && phaseTimer <= 0) {
+              enterRedPhase();
+            } else if (lightPhase === 'red') {
+              if (redGraceTimer > 0) {
+                redGraceTimer -= dt;
+                if (redGraceTimer <= 0) {
+                  redDangerActive = true;
+                }
+              }
+              if (phaseTimer <= 0) {
+                enterGreenPhase();
+              }
+            }
+          }
+
+          // Player movement
+          const running = isRunPressed();
+          let steerX = 0;
+          if (input.keyLeft) steerX -= 6.8;
+          if (input.keyRight) steerX += 6.8;
+          if (Math.abs(input.dragVelocityX) > 0.05) {
+            steerX += input.dragVelocityX;
+            input.dragVelocityX *= Math.pow(0.06, dt);
+          }
+
+          const movingInput = running || Math.abs(steerX) > 0.85;
+
+          if (hasStarted && redDangerActive && lightPhase === 'red' && movingInput) {
+            // Player caught moving during RED LIGHT!
+            eliminatePlayer('lost_caught');
+            return;
+          }
+
+          if (running) {
+            player.isFrozen = false;
+            player.z -= player.speed * dt;
+            player.x += steerX * dt;
+            player.runPhase += dt * 13.8;
+            applyRunPose(playerObj, player.runPhase, 1);
+            sound.playFootstep();
+          } else {
+            // Release to freeze instantly!
+            if (lightPhase === 'red' || lightPhase === 'turning') {
+              player.isFrozen = true;
+              applyFreezePose(playerObj, player.freezeVariant);
+            } else {
+              // Subtle poised ready idle on Green Light when standing still
+              resetPose(playerObj);
+              playerObj.body.position.y = Math.sin(globalClock * 4.2) * 0.03;
+              playerObj.leftArm.rotation.z = -0.18;
+              playerObj.rightArm.rotation.z = 0.18;
+              if (Math.abs(steerX) > 0.5) {
+                player.x += steerX * 0.55 * dt;
+              }
+            }
+          }
+
+          // Keep player inside arena corridor
+          player.x = THREE.MathUtils.clamp(player.x, -19.5, 19.5);
+          playerObj.root.position.set(player.x, 0, player.z);
+          playerObj.root.rotation.y = THREE.MathUtils.clamp(-steerX * 0.035, -0.25, 0.25);
+
+          // Update progress bar
+          const progress = THREE.MathUtils.clamp(-player.z / cfg.courseLength, 0, 1);
+          progressBarFill.style.width = `${(progress * 100).toFixed(1)}%`;
+
+          // Check Finish Line victory!
+          if (player.z <= cfg.finishZ) {
+            player.z = cfg.finishZ;
+            triggerWin();
+          }
+        } else if (gameState === 'lost_caught' || gameState === 'lost_time') {
+          // Player knockback tumble physics on elimination
+          player.vy -= 21 * dt;
+          player.x += player.vx * dt;
+          player.y += player.vy * dt;
+          player.z += player.vz * dt;
+          player.rx -= 6.5 * dt;
+          player.rz += 3.2 * dt;
+          if (player.y <= 0.36) {
+            player.y = 0.36;
+            player.vy = -player.vy * 0.32;
+            player.vx *= 0.65;
+            player.vz *= 0.65;
+            player.rx = -Math.PI * 0.48;
+            player.rz *= 0.7;
+          }
+          playerObj.root.position.set(player.x, player.y, player.z);
+          playerObj.root.rotation.set(player.rx, player.ry, player.rz);
+        } else if (gameState === 'won') {
+          // Celebratory victory hops across the finish line!
+          winOrbitTime += dt;
+          player.runPhase += dt * 10.5;
+          resetPose(playerObj);
+          playerObj.body.position.y = Math.abs(Math.sin(winOrbitTime * 6.5)) * 0.65;
+          playerObj.leftArm.rotation.z = -2.45 + Math.sin(winOrbitTime * 8) * 0.2;
+          playerObj.rightArm.rotation.z = 2.45 - Math.sin(winOrbitTime * 8) * 0.2;
+          playerObj.root.rotation.y = Math.PI + Math.sin(winOrbitTime * 2.2) * 0.28;
+          playerObj.root.position.set(player.x, 0, cfg.finishZ - 1.15);
+        }
+
+        // Update NPC Crowd AI & Tumble Physics
+        for (let i = 0; i < npcPool.length; i++) {
+          const npc = npcPool[i];
+          if (!npc.active) continue;
+
+          if (npc.state === 'alive') {
+            if (!hasStarted) {
+              resetPose(npc.mesh);
+              npc.mesh.body.position.y = Math.sin(globalClock * 3.8 + npc.runPhase) * 0.03;
+            } else if (lightPhase === 'green' || lightPhase === 'turning') {
+              const spdMul = lightPhase === 'turning' ? 0.52 : 1.0;
+              npc.z -= npc.speed * spdMul * dt;
+              npc.x += npc.laneBias * dt;
+              npc.x = THREE.MathUtils.clamp(npc.x, -21, 21);
+              npc.runPhase += dt * (10.5 + (npc.speed * 0.4));
+              applyRunPose(npc.mesh, npc.runPhase, spdMul);
+
+              if (npc.z <= cfg.finishZ - 0.6 - (i % 4) * 0.5) {
+                npc.state = 'finished';
+                resetPose(npc.mesh);
+              }
+            } else if (lightPhase === 'red') {
+              if (npc.willFailThisRed) {
+                npc.reactionTimer -= dt;
+                // Keep running foolishly until caught!
+                npc.z -= npc.speed * 0.85 * dt;
+                npc.runPhase += dt * 13.0;
+                applyRunPose(npc.mesh, npc.runPhase, 0.95);
+                if (npc.reactionTimer <= 0) {
+                  // Trigger yellow ! warning & elimination tumble!
+                  npc.state = 'caught';
+                  npc.warnTimer = 0.26;
+                  npc.mesh.warnSprite.visible = true;
+                  sound.playNpcEliminate();
+                }
+              } else if (npc.reactionTimer > 0) {
+                npc.reactionTimer -= dt;
+                npc.z -= npc.speed * 0.45 * dt;
+                npc.runPhase += dt * 9.0;
+                applyRunPose(npc.mesh, npc.runPhase, 0.6);
+              } else {
+                applyFreezePose(npc.mesh, npc.freezeVariant);
+              }
+            }
+
+            // Soft lateral push-out so player & crowd weave smoothly without harsh snagging
+            if (gameState === 'playing' && npc.state === 'alive') {
+              const dx = player.x - npc.x;
+              const dz = player.z - npc.z;
+              const distSq = dx * dx + dz * dz;
+              const minDist = 1.08;
+              if (distSq < minDist * minDist && distSq > 0.0001) {
+                const dist = Math.sqrt(distSq);
+                const push = (minDist - dist) * 0.42;
+                const nx = dx / dist;
+                const nz = dz / dist;
+                npc.x -= nx * push * 0.72;
+                npc.z -= nz * push * 0.35;
+                if (running) {
+                  player.x += nx * push * 0.28;
+                }
+              }
+            }
+
+            npc.mesh.root.position.set(npc.x, npc.y, npc.z);
+          } else if (npc.state === 'caught') {
+            npc.warnTimer -= dt;
+            // Brief dramatic warning triangle bounce before tumbling sideways/backwards
+            npc.mesh.warnSprite.scale.setScalar(1.28 + Math.sin(globalClock * 24) * 0.12);
+            npc.z -= npc.speed * 0.35 * dt;
+            npc.mesh.root.position.set(npc.x, 0, npc.z);
+            if (npc.warnTimer <= 0) {
+              npc.state = 'dead';
+              npc.mesh.warnSprite.visible = false;
+              npc.vy = 5.4 + Math.random() * 2.5;
+              npc.vx = (Math.random() - 0.5) * 6.5;
+              npc.vz = 2.4 + Math.random() * 3.8;
+              npc.vrx = (Math.random() > 0.5 ? 1 : -1) * (5 + Math.random() * 4);
+              npc.vrz = (Math.random() > 0.5 ? 1 : -1) * (5 + Math.random() * 5);
+              spawnPuff(npc.x, 1.4, npc.z, '#facc15', 6);
+            }
+          } else if (npc.state === 'dead') {
+            // Smooth gravity ragdoll tumble onto the arena floor
+            npc.vy -= 22 * dt;
+            npc.x += npc.vx * dt;
+            npc.y += npc.vy * dt;
+            npc.z += npc.vz * dt;
+            npc.rx += npc.vrx * dt;
+            npc.rz += npc.vrz * dt;
+
+            if (npc.y <= 0.38) {
+              npc.y = 0.38;
+              npc.vy = -npc.vy * 0.3;
+              if (Math.abs(npc.vy) < 0.7) npc.vy = 0;
+              npc.vx *= 0.78;
+              npc.vz *= 0.78;
+              npc.vrx *= 0.65;
+              npc.vrz *= 0.65;
+              // Settle cleanly lying flat
+              npc.rx = THREE.MathUtils.lerp(npc.rx, Math.PI * 0.48, 8 * dt);
+            }
+
+            npc.mesh.root.position.set(npc.x, npc.y, npc.z);
+            npc.mesh.root.rotation.set(npc.rx, npc.ry, npc.rz);
+          } else if (npc.state === 'finished') {
+            // Happy hop behind the finish line
+            npc.mesh.body.position.y = Math.abs(Math.sin(globalClock * 6 + npc.runPhase)) * 0.25;
+            npc.mesh.leftArm.rotation.z = -2.35;
+            npc.mesh.rightArm.rotation.z = 2.35;
+            npc.mesh.root.position.set(npc.x, 0, npc.z);
+          }
+        }
+
+        // Smooth responsive camera tracking (portrait & landscape friendly!)
+        const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        if (gameState === 'won') {
+          const tx = player.x + Math.sin(winOrbitTime * 0.6) * 5.2;
+          const tz = cfg.finishZ + 9.2;
+          camera.position.lerp(new THREE.Vector3(tx, 5.4, tz), Math.min(1, 3.2 * dt));
+          camera.lookAt(player.x * 0.5, 2.8, cfg.finishZ - 1.5);
+        } else {
+          const backDist = aspect < 0.75 ? 11.4 : 10.6;
+          const camY = aspect < 0.75 ? 6.9 : 6.4;
+          const desiredX = player.x * 0.46;
+          const desiredZ = player.z + backDist;
+          camera.position.x += (desiredX - camera.position.x) * Math.min(1, 6.0 * dt);
+          camera.position.y += (camY - camera.position.y) * Math.min(1, 6.0 * dt);
+          camera.position.z += (desiredZ - camera.position.z) * Math.min(1, 7.2 * dt);
+
+          // Micro screen shake on elimination
+          if (cameraShake > 0.005) {
+            camera.position.x += (Math.random() - 0.5) * cameraShake;
+            camera.position.y += (Math.random() - 0.5) * cameraShake;
+            cameraShake *= Math.pow(0.02, dt);
+          } else {
+            cameraShake = 0;
+          }
+
+          const lookZ = Math.min(player.z - 22, cfg.finishZ - 2);
+          camera.lookAt(player.x * 0.34, 3.85, lookZ);
+        }
+
+        // Update confetti overlay if active
+        confetti.update(dt);
+      }
+
+      function loop(now) {
+        requestAnimationFrame(loop);
+        const rawDt = (now - lastFrameTime) * 0.001;
+        lastFrameTime = now;
+        const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+        update(dt);
+        renderer.render(scene, camera);
+      }
+
+      // Initialize saved level and start!
+      startLevel(SaveStore.data.level);
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Long Neck Ring Runner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #8fd3ff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      touch-action: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .text-outline {
+      color: #ffffff;
+      font-weight: 900;
+      -webkit-text-stroke: 2.5px #1e293b;
+      paint-order: stroke fill;
+      text-shadow: 0 3px 0 #1e293b, 0 5px 10px rgba(15, 23, 42, 0.25);
+    }
+
+    .text-outline-sm {
+      color: #ffffff;
+      font-weight: 900;
+      -webkit-text-stroke: 1.8px #1e293b;
+      paint-order: stroke fill;
+      text-shadow: 0 2px 0 #1e293b;
+    }
+
+    .text-outline-fever {
+      color: #ffffff;
+      font-weight: 900;
+      -webkit-text-stroke: 2.5px #4c1d95;
+      paint-order: stroke fill;
+      text-shadow: 0 3px 0 #4c1d95, 0 0 18px rgba(216, 180, 254, 0.95);
+    }
+
+    /* Tapered vertical Fever gauge matching reference */
+    .fever-shell {
+      position: relative;
+      width: 58px;
+      height: 152px;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.22));
+    }
+
+    .fever-trapezoid-border {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      clip-path: polygon(4% 0%, 96% 0%, 82% 100%, 18% 100%);
+      border-radius: 6px;
+    }
+
+    .fever-trapezoid-inner {
+      position: absolute;
+      inset: 3.5px;
+      background: rgba(58, 58, 64, 0.88);
+      clip-path: polygon(4% 0%, 96% 0%, 82% 100%, 18% 100%);
+      overflow: hidden;
+    }
+
+    .fever-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 0%;
+      background: linear-gradient(to top, #16c72e 0%, #7ee22c 35%, #ffe600 68%, #ff7a00 88%, #ff2e00 100%);
+      transition: height 0.08s linear;
+    }
+
+    .fever-fill::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    .fever-pulse {
+      animation: feverPulse 0.42s ease-in-out infinite alternate;
+    }
+
+    @keyframes feverPulse {
+      from { transform: scale(1); filter: drop-shadow(0 0 6px rgba(255, 160, 0, 0.8)); }
+      to { transform: scale(1.06); filter: drop-shadow(0 0 16px rgba(255, 80, 200, 0.95)); }
+    }
+
+    .flame-wobble {
+      animation: flameWobble 0.9s ease-in-out infinite alternate;
+      transform-origin: center bottom;
+    }
+
+    @keyframes flameWobble {
+      from { transform: scale(1) rotate(-3deg); }
+      to { transform: scale(1.08) rotate(3deg); }
+    }
+
+    /* Checkered flag CSS pattern */
+    .checkered-flag {
+      background-image:
+        linear-gradient(45deg, #111 25%, transparent 25%),
+        linear-gradient(-45deg, #111 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #111 75%),
+        linear-gradient(-45deg, transparent 75%, #111 75%);
+      background-size: 10px 10px;
+      background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+      background-color: #ffffff;
+    }
+
+    /* Swipe hand hint on start */
+    @keyframes swipeHand {
+      0%, 100% { transform: translateX(-46px); }
+      50% { transform: translateX(46px); }
+    }
+
+    .swipe-hand-anim {
+      animation: swipeHand 1.5s ease-in-out infinite;
+    }
+
+    /* Speed lines overlay during Zipline & Fever */
+    #speed-lines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      overflow: hidden;
+      z-index: 5;
+    }
+
+    #speed-lines.active {
+      opacity: 1;
+    }
+
+    #speed-lines::before {
+      content: "";
+      position: absolute;
+      inset: -15%;
+      background:
+        repeating-conic-gradient(
+          from 0deg at 50% 50%,
+          rgba(255, 255, 255, 0) 0deg 6deg,
+          rgba(255, 255, 255, 0.38) 6deg 8.5deg,
+          rgba(255, 255, 255, 0) 8.5deg 15deg
+        );
+      -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 46%, black 78%);
+      mask-image: radial-gradient(circle at 50% 50%, transparent 46%, black 78%);
+      animation: speedSpin 0.28s linear infinite;
+    }
+
+    @keyframes speedSpin {
+      0% { transform: scale(1) rotate(0deg); }
+      50% { transform: scale(1.06) rotate(4deg); }
+      100% { transform: scale(1) rotate(8deg); }
+    }
+
+    /* Floating popups */
+    .popup-item {
+      position: fixed;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+      will-change: transform, opacity;
+      z-index: 25;
+    }
+
+    @keyframes popBanner {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.45); }
+      18% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+      32% { transform: translate(-50%, -50%) scale(1); }
+      82% { opacity: 1; transform: translate(-50%, -62%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -78%) scale(0.92); }
+    }
+
+    .fever-banner-anim {
+      animation: popBanner 1.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes overlayFadeIn {
+      from { opacity: 0; transform: scale(0.94); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .overlay-in {
+      animation: overlayFadeIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @media (max-width: 480px) {
+      .fever-shell {
+        width: 48px;
+        height: 128px;
+      }
+      #fever-label {
+        font-size: 11px;
+      }
+    }
+    @media (max-height: 460px) {
+      .fever-shell {
+        width: 42px;
+        height: 108px;
+      }
+      #hud-top {
+        padding-top: 8px;
+      }
+      #ring-counter {
+        font-size: 30px;
+        margin-top: 2px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Radial Speed Lines -->
+  <div id="speed-lines"></div>
+
+  <!-- Floating popups container -->
+  <div id="popups-layer" class="fixed inset-0 pointer-events-none z-20 overflow-hidden"></div>
+
+  <!-- Center Fever Mode! popup -->
+  <div id="fever-banner" class="hidden fixed left-1/2 top-[23%] pointer-events-none z-30">
+    <div class="text-outline-fever text-4xl sm:text-5xl tracking-wide">Fever Mode!</div>
+  </div>
+
+  <!-- MINIMAL HUD (Strictly matching video_1.mp4) -->
+  <div id="hud-top" class="fixed top-0 left-0 right-0 z-10 pointer-events-none pt-3 sm:pt-4 px-3 sm:px-5 flex flex-col items-center">
+    <div class="relative w-full max-w-[460px] flex items-center justify-center">
+      <!-- Center Level Badge + Progress Bar + Checkered Flag -->
+      <div class="flex items-center">
+        <div id="level-badge" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-b from-[#ffb434] to-[#f4820a] border-[3px] border-white shadow-md flex items-center justify-center text-white font-black text-xl sm:text-2xl z-10">
+          1
+        </div>
+        <div class="relative -ml-1.5 flex items-center">
+          <div class="w-32 sm:w-44 h-4 sm:h-[18px] bg-white/95 rounded-full p-[3px] shadow-md border border-slate-300/60 overflow-hidden">
+            <div class="w-full h-full bg-[#3f3f46] rounded-full overflow-hidden">
+              <div id="progress-fill" class="h-full bg-gradient-to-r from-[#56d928] to-[#8bf02f] rounded-full transition-all duration-75" style="width: 0%;"></div>
+            </div>
+          </div>
+          <!-- Checkered finish icon at right end -->
+          <div class="w-6 h-8 sm:w-7 sm:h-9 -ml-2 rounded-sm border-2 border-white shadow-md checkered-flag"></div>
+        </div>
+      </div>
+
+      <!-- Top Right Key Pill Badge (0/3) -->
+      <div id="key-badge" class="fixed right-3 sm:right-5 top-3.5 sm:top-4 bg-white/95 rounded-full px-3 sm:px-3.5 py-1 sm:py-1.5 shadow-md flex items-center gap-1.5 border border-slate-200/80">
+        <svg class="w-5 h-5 sm:w-6 sm:h-6 -rotate-45 drop-shadow-sm" viewBox="0 0 24 24" fill="none">
+          <circle cx="8" cy="12" r="4.5" fill="#fbbf24" stroke="#b45309" stroke-width="1.8"/>
+          <circle cx="7.2" cy="12" r="1.4" fill="#ffffff"/>
+          <path d="M12.5 12H21M17.5 12V16M20 12V15" stroke="#d97706" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M12.5 12H20.5" stroke="#fcd34d" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+        <span id="key-counter" class="text-slate-800 font-black text-sm sm:text-base tracking-tight">0/3</span>
+      </div>
+    </div>
+
+    <!-- Bold white numeric ring counter below progress bar -->
+    <div id="ring-counter" class="text-outline text-[40px] sm:text-[48px] leading-none mt-1.5 sm:mt-2 tracking-tight">0</div>
+  </div>
+
+  <!-- Left side vertical tapered FEVER meter -->
+  <div id="fever-widget" class="fixed left-2 sm:left-4 top-[44%] -translate-y-1/2 z-10 pointer-events-none flex flex-col items-center">
+    <div id="fever-flame" class="flame-wobble -mb-1.5 z-10">
+      <svg class="w-10 h-10 sm:w-12 sm:h-12 drop-shadow" viewBox="0 0 48 48" fill="none">
+        <path d="M24 4C24 4 30 11 30 18C32 16 34 13 34 11C39 17 41 24 40 31C39 39 32 44 24 44C15 44 8 38 8 29C8 22 12 16 17 12C17 16 18 19 20 21C19 14 21 9 24 4Z" fill="#ff9e6d" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M25 18C25 18 32 25 32 32C32 37 28 40 24 40C19 40 16 36 16 31C16 26 20 22 25 18Z" fill="#ff6b35"/>
+      </svg>
+    </div>
+    <div id="fever-label" class="text-outline-sm text-[12px] sm:text-[13px] tracking-wider -mt-1 mb-0.5 z-10">FEVER</div>
+    <div id="fever-shell" class="fever-shell">
+      <div class="fever-trapezoid-border"></div>
+      <div class="fever-trapezoid-inner">
+        <div id="fever-fill" class="fever-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimal swipe-to-start hint matching video 0:00 -->
+  <div id="swipe-hint" class="fixed bottom-[12%] sm:bottom-[14%] left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center">
+    <div class="relative w-52 h-14 flex items-center justify-center">
+      <!-- Double-headed horizontal arrow -->
+      <svg class="w-48 h-10 drop-shadow-md" viewBox="0 0 200 40" fill="none">
+        <path d="M26 20H174" stroke="#1e293b" stroke-width="9" stroke-linecap="round"/>
+        <path d="M26 20H174" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M30 8L12 20L30 32Z" fill="#ffffff" stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M170 8L188 20L170 32Z" fill="#ffffff" stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"/>
+      </svg>
+      <!-- Animated pointing hand -->
+      <div class="swipe-hand-anim absolute top-4">
+        <svg class="w-12 h-12 drop-shadow-lg" viewBox="0 0 48 48" fill="none">
+          <path d="M20 8C20 6 22 4.5 24 4.5C26 4.5 28 6 28 8V22H30.5C32.2 22 33.5 23.2 33.5 25V24.5C35.2 24.5 36.5 25.8 36.5 27.5V27C38.2 27 39.5 28.2 39.5 30V35C39.5 40.5 35 44 29 44H22C17.5 44 14 41.2 12.2 37L8.5 28.5C7.6 26.6 8.5 24.4 10.4 23.5C12.3 22.6 14.5 23.4 15.5 25.2L18 29V8H20Z" fill="#ffffff" stroke="#1e293b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- End-of-Level Overlay: STRICTLY minimal (Pass / Fail) -->
+  <div id="overlay-pass" class="hidden fixed inset-0 z-40 flex flex-col items-center justify-center pointer-events-auto bg-slate-900/20 backdrop-blur-[1.5px]">
+    <div class="overlay-in flex flex-col items-center gap-6 px-6">
+      <div class="text-outline text-5xl sm:text-6xl tracking-tight text-center">Level Passed</div>
+      <button id="btn-next" class="px-10 py-4 rounded-2xl bg-gradient-to-b from-[#4ade80] to-[#16a34a] border-[4px] border-white text-white font-black text-2xl sm:text-3xl shadow-[0_6px_0_#14532d,0_12px_24px_rgba(0,0,0,0.3)] active:translate-y-1 active:shadow-[0_2px_0_#14532d] transition cursor-pointer">
+        Next Level
+      </button>
+    </div>
+  </div>
+
+  <div id="overlay-fail" class="hidden fixed inset-0 z-40 flex flex-col items-center justify-center pointer-events-auto bg-slate-900/25 backdrop-blur-[2px]">
+    <div class="overlay-in flex flex-col items-center gap-6 px-6">
+      <button id="btn-retry" class="px-11 py-4 rounded-2xl bg-gradient-to-b from-[#fb923c] to-[#ea580c] border-[4px] border-white text-white font-black text-2xl sm:text-3xl shadow-[0_6px_0_#9a3412,0_12px_24px_rgba(0,0,0,0.32)] active:translate-y-1 active:shadow-[0_2px_0_#9a3412] transition cursor-pointer">
+        Try Again
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // ============================================================
+      // CONSTANTS & COLOR PALETTE
+      // ============================================================
+      const TRACK_WIDTH = 7.4;
+      const HALF_TRACK = TRACK_WIDTH * 0.5;
+      const PLAYER_BOUND_X = HALF_TRACK - 0.55;
+      const RING_STEP_Y = 0.235;
+      const STAIRS_MULTIPLIERS = [5.3, 9.6, 13.9, 18.2, 22.5];
+
+      const GAME_COLORS = {
+        blue:   { hex: 0x1692ff, emissive: 0x052c55, css: "#1692ff", light: 0x60b8ff },
+        orange: { hex: 0xff8c1a, emissive: 0x4a2000, css: "#ff8c1a", light: 0xffb866 },
+        green:  { hex: 0x22c55e, emissive: 0x053a18, css: "#22c55e", light: 0x6ee79c },
+      };
+      const COLOR_KEYS = ["blue", "orange", "green"];
+
+      const STATE = {
+        WAITING: "WAITING",
+        RUNNING: "RUNNING",
+        ZIPLINE: "ZIPLINE",
+        STAIRS: "STAIRS",
+        COMPARE: "COMPARE",
+        PASSED: "PASSED",
+        FAILED: "FAILED",
+      };
+
+      // ============================================================
+      // PROCEDURAL WEB AUDIO (No external files)
+      // ============================================================
+      class SoundFX {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+          this.lastRingTime = 0;
+        }
+        unlock() {
+          if (!this.enabled) return;
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === "suspended") {
+              this.ctx.resume().catch(() => {});
+            }
+          } catch (_) {}
+        }
+        tone(freq, dur, type = "sine", vol = 0.08, slideTo = null) {
+          if (!this.ctx || this.ctx.state !== "running") return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (slideTo !== null) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + dur);
+            }
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + dur + 0.02);
+          } catch (_) {}
+        }
+        ringMatch(combo) {
+          const now = performance.now();
+          if (now - this.lastRingTime < 45) return;
+          this.lastRingTime = now;
+          const base = 440 * Math.pow(1.045, Math.min(combo, 18));
+          this.tone(base, 0.11, "triangle", 0.09, base * 1.18);
+        }
+        ringMiss() {
+          this.tone(180, 0.14, "sawtooth", 0.06, 95);
+        }
+        gem() {
+          this.tone(740, 0.09, "sine", 0.07, 1120);
+        }
+        key() {
+          this.tone(660, 0.12, "triangle", 0.1);
+          setTimeout(() => this.tone(880, 0.14, "triangle", 0.1), 70);
+          setTimeout(() => this.tone(1320, 0.22, "sine", 0.09), 140);
+        }
+        gate() {
+          this.tone(360, 0.16, "sine", 0.08, 620);
+        }
+        fever() {
+          [523, 659, 784, 1046].forEach((f, i) => {
+            setTimeout(() => this.tone(f, 0.22, "triangle", 0.1), i * 65);
+          });
+        }
+        hit() {
+          this.tone(135, 0.2, "square", 0.09, 55);
+        }
+        zipline() {
+          this.tone(320, 0.18, "sine", 0.07, 560);
+        }
+        step(i) {
+          const f = 440 + i * 110;
+          this.tone(f, 0.18, "triangle", 0.1, f * 1.12);
+        }
+        win() {
+          [523, 659, 784, 1046, 1318].forEach((f, i) => {
+            setTimeout(() => this.tone(f, 0.28, "triangle", 0.09), i * 80);
+          });
+        }
+        fail() {
+          this.tone(260, 0.22, "sawtooth", 0.08, 120);
+          setTimeout(() => this.tone(190, 0.35, "sawtooth", 0.07, 90), 160);
+        }
+      }
+      const sfx = new SoundFX();
+
+      // ============================================================
+      // PROCEDURAL TEXTURE FACTORY
+      // ============================================================
+      function createWaterCausticTexture() {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+
+        // Vibrant base pool blue
+        ctx.fillStyle = "#2692f5";
+        ctx.fillRect(0, 0, size, size);
+
+        // Soft inner shade polygons
+        const pts = [];
+        const grid = 4;
+        const cell = size / grid;
+        let seed = 42;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) % 4294967296;
+          return seed / 4294967296;
+        };
+        for (let gy = 0; gy < grid; gy++) {
+          for (let gx = 0; gx < grid; gx++) {
+            pts.push({
+              x: (gx + 0.15 + rand() * 0.7) * cell,
+              y: (gy + 0.15 + rand() * 0.7) * cell,
+            });
+          }
+        }
+
+        // Voronoi edge caustic lines (tileable!)
+        const img = ctx.getImageData(0, 0, size, size);
+        const data = img.data;
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            let d1 = 1e9, d2 = 1e9;
+            for (let i = 0; i < pts.length; i++) {
+              let dx = Math.abs(x - pts[i].x);
+              let dy = Math.abs(y - pts[i].y);
+              if (dx > size * 0.5) dx = size - dx;
+              if (dy > size * 0.5) dy = size - dy;
+              const d = Math.sqrt(dx * dx + dy * dy);
+              if (d < d1) { d2 = d1; d1 = d; }
+              else if (d < d2) { d2 = d; }
+            }
+            const edge = d2 - d1;
+            const idx = (y * size + x) * 4;
+            if (edge < 4.8) {
+              // Crisp white-cyan stylized foam/caustic web
+              const a = Math.min(1, (4.8 - edge) / 2.2);
+              data[idx] = Math.round(38 + (248 - 38) * a);
+              data[idx + 1] = Math.round(146 + (253 - 146) * a);
+              data[idx + 2] = Math.round(245 + (255 - 245) * a);
+              data[idx + 3] = 255;
+            } else if (edge < 9.5) {
+              const b = (9.5 - edge) / 4.7;
+              data[idx] = Math.round(38 + 45 * b);
+              data[idx + 1] = Math.round(146 + 48 * b);
+              data[idx + 2] = Math.round(245 + 10 * b);
+              data[idx + 3] = 255;
+            } else {
+              // Deep-to-bright subtle pool tone
+              const depth = Math.min(1, d1 / 38);
+              data[idx] = Math.round(46 - 16 * depth);
+              data[idx + 1] = Math.round(154 - 22 * depth);
+              data[idx + 2] = Math.round(252 - 12 * depth);
+              data[idx + 3] = 255;
+            }
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1.2, 2.2);
+        return tex;
+      }
+
+      function createCheckeredTexture() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 256;
+        canvas.height = 128;
+        const ctx = canvas.getContext("2d");
+        const cols = 10, rows = 4;
+        const cw = canvas.width / cols;
+        const ch = canvas.height / rows;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            ctx.fillStyle = (r + c) % 2 === 0 ? "#18181b" : "#ffffff";
+            ctx.fillRect(c * cw, r * ch, cw, ch);
+          }
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function drawRoundedRectPath(ctx, x, y, w, h, r) {
+        const rad = Math.min(r, w * 0.5, h * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.lineTo(x + w - rad, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+        ctx.lineTo(x + w, y + h - rad);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+        ctx.lineTo(x + rad, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+        ctx.lineTo(x, y + rad);
+        ctx.quadraticCurveTo(x, y, x + rad, y);
+        ctx.closePath();
+      }
+
+      function createBrickTexture() {
+        const size = 128;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#e05046";
+        ctx.fillRect(0, 0, size, size);
+        // Glossy beveled coral cube face
+        const pad = 6;
+        const grad = ctx.createLinearGradient(0, 0, size, size);
+        grad.addColorStop(0, "#ff877c");
+        grad.addColorStop(0.5, "#f76b5e");
+        grad.addColorStop(1, "#ea574b");
+        ctx.fillStyle = grad;
+        drawRoundedRectPath(ctx, pad, pad, size - pad * 2, size - pad * 2, 16);
+        ctx.fill();
+        // Top highlight rim
+        ctx.strokeStyle = "rgba(255,255,255,0.32)";
+        ctx.lineWidth = 4;
+        drawRoundedRectPath(ctx, pad + 4, pad + 4, size - (pad + 4) * 2, size - (pad + 4) * 2, 12);
+        ctx.stroke();
+
+        const tex = new THREE.CanvasTexture(canvas);
+        return tex;
+      }
+
+      function createGateCurtainTexture(cssColor) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 128;
+        canvas.height = 256;
+        const ctx = canvas.getContext("2d");
+        const grad = ctx.createLinearGradient(0, canvas.height, 0, 0);
+        grad.addColorStop(0, cssColor + "cc");
+        grad.addColorStop(0.45, cssColor + "66");
+        grad.addColorStop(1, cssColor + "00");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Soft vertical energy streaks
+        for (let i = 0; i < 16; i++) {
+          const x = i * 8 + Math.random() * 4;
+          const w = 1.5 + Math.random() * 3;
+          const sg = ctx.createLinearGradient(0, canvas.height, 0, 0);
+          sg.addColorStop(0, "rgba(255,255,255,0.55)");
+          sg.addColorStop(0.6, "rgba(255,255,255,0.18)");
+          sg.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = sg;
+          ctx.fillRect(x, 0, w, canvas.height);
+        }
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      function createMultiplierLabelTexture(text) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 256;
+        canvas.height = 80;
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, 256, 80);
+        ctx.font = "900 58px Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = "#2b1636";
+        ctx.lineJoin = "round";
+        ctx.strokeText(text, 128, 42);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(text, 128, 42);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function createNumberSpriteTexture(numStr) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 160;
+        canvas.height = 160;
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, 160, 160);
+        ctx.font = "900 108px Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = 16;
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineJoin = "round";
+        ctx.strokeText(numStr, 80, 86);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(numStr, 80, 86);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function createSkyGradientTexture(topHex, midHex, botHex) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 64;
+        canvas.height = 256;
+        const ctx = canvas.getContext("2d");
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, topHex);
+        grad.addColorStop(0.55, midHex);
+        grad.addColorStop(1, botHex);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 64, 256);
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      function createSparkleTexture() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, 64, 64);
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        const cx = 32, cy = 32;
+        ctx.moveTo(cx, 4);
+        ctx.quadraticCurveTo(cx + 4, cy - 4, 60, cy);
+        ctx.quadraticCurveTo(cx + 4, cy + 4, cx, 60);
+        ctx.quadraticCurveTo(cx - 4, cy + 4, 4, cy);
+        ctx.quadraticCurveTo(cx - 4, cy - 4, cx, 4);
+        ctx.fill();
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      function createGiraffeTexture() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#f2c166";
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = "#9d5c28";
+        let s = 13;
+        const r = () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
+        for (let i = 0; i < 24; i++) {
+          ctx.beginPath();
+          const x = r() * 128, y = r() * 128;
+          ctx.ellipse(x, y, 7 + r() * 8, 5 + r() * 7, r() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      // ============================================================
+      // DOM REFERENCES
+      // ============================================================
+      const container = document.getElementById("game-container");
+      const hudTop = document.getElementById("hud-top");
+      const levelBadge = document.getElementById("level-badge");
+      const progressFill = document.getElementById("progress-fill");
+      const ringCounterEl = document.getElementById("ring-counter");
+      const keyCounterEl = document.getElementById("key-counter");
+      const feverWidget = document.getElementById("fever-widget");
+      const feverShell = document.getElementById("fever-shell");
+      const feverFillEl = document.getElementById("fever-fill");
+      const feverBanner = document.getElementById("fever-banner");
+      const swipeHint = document.getElementById("swipe-hint");
+      const speedLines = document.getElementById("speed-lines");
+      const popupsLayer = document.getElementById("popups-layer");
+      const overlayPass = document.getElementById("overlay-pass");
+      const overlayFail = document.getElementById("overlay-fail");
+      const btnNext = document.getElementById("btn-next");
+      const btnRetry = document.getElementById("btn-retry");
+
+      // ============================================================
+      // THREE.JS SCENE SETUP
+      // ============================================================
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const NORMAL_SKY_COLOR = new THREE.Color(0x9bd7ff);
+      const FEVER_SKY_COLOR = new THREE.Color(0xa674ff);
+      const NORMAL_FOG_COLOR = new THREE.Color(0xc2e9ff);
+      const FEVER_FOG_COLOR = new THREE.Color(0xbfa0ff);
+      const NORMAL_RAIL_COLOR = new THREE.Color(0xff9f1a);
+      const FEVER_RAIL_COLOR = new THREE.Color(0x18e0ff);
+      const NORMAL_CITY_COLOR = new THREE.Color(0x7ac7f8);
+      const FEVER_CITY_COLOR = new THREE.Color(0x945ef0);
+
+      scene.background = NORMAL_SKY_COLOR.clone();
+      scene.fog = new THREE.Fog(NORMAL_FOG_COLOR.clone(), 55, 195);
+
+      const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 320);
+
+      // Soft Bright Daylight Lighting
+      const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0xcbe8ff, 0.92);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+      dirLight.position.set(18, 36, 18);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      dirLight.shadow.camera.near = 2;
+      dirLight.shadow.camera.far = 140;
+      const d = 22;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+      scene.add(dirLight.target);
+
+      const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.35);
+      rimLight.position.set(-14, 16, -24);
+      scene.add(rimLight);
+
+      // Shared procedural textures
+      const waterTex = createWaterCausticTexture();
+      const checkeredTex = createCheckeredTexture();
+      const brickTex = createBrickTexture();
+      const sparkleTex = createSparkleTexture();
+      const giraffeTex = createGiraffeTexture();
+      const gateTextures = {
+        blue: createGateCurtainTexture("#1692ff"),
+        orange: createGateCurtainTexture("#ff8c1a"),
+        green: createGateCurtainTexture("#22c55e"),
+      };
+
+      // Shared materials
+      const trackMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.24,
+        metalness: 0.04,
+      });
+      const railMat = new THREE.MeshStandardMaterial({
+        color: NORMAL_RAIL_COLOR.clone(),
+        roughness: 0.25,
+        metalness: 0.08,
+      });
+      const trackUnderMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        roughness: 0.6,
+        metalness: 0.02,
+      });
+      const waterMat = new THREE.MeshStandardMaterial({
+        map: waterTex,
+        color: 0xffffff,
+        roughness: 0.14,
+        metalness: 0.08,
+        emissive: 0x0b3a66,
+        emissiveIntensity: 0.22,
+      });
+      const brickMat = new THREE.MeshStandardMaterial({
+        map: brickTex,
+        roughness: 0.28,
+        metalness: 0.06,
+      });
+      const yellowPoleMat = new THREE.MeshStandardMaterial({
+        color: 0xffc117,
+        roughness: 0.26,
+        metalness: 0.1,
+      });
+      const redArmMat = new THREE.MeshStandardMaterial({
+        color: 0xff5f52,
+        roughness: 0.26,
+        metalness: 0.08,
+      });
+      const gemMat = new THREE.MeshStandardMaterial({
+        color: 0xa855f7,
+        emissive: 0x581c87,
+        emissiveIntensity: 0.35,
+        roughness: 0.1,
+        metalness: 0.22,
+      });
+      const keyMat = new THREE.MeshStandardMaterial({
+        color: 0xffcf26,
+        emissive: 0x995800,
+        emissiveIntensity: 0.28,
+        roughness: 0.16,
+        metalness: 0.55,
+      });
+      const cityMat = new THREE.MeshBasicMaterial({
+        color: NORMAL_CITY_COLOR.clone(),
+        transparent: true,
+        opacity: 0.42,
+        fog: true,
+      });
+      const zipRailMat = new THREE.MeshStandardMaterial({
+        color: 0xffbe1f,
+        emissive: 0x553300,
+        emissiveIntensity: 0.18,
+        roughness: 0.22,
+        metalness: 0.18,
+      });
+      const zipPurpleMat = new THREE.MeshStandardMaterial({
+        color: 0xa855f7,
+        emissive: 0x4c1d95,
+        emissiveIntensity: 0.25,
+        roughness: 0.2,
+        metalness: 0.15,
+      });
+      const ringMaterials = {
+        blue: new THREE.MeshStandardMaterial({ color: GAME_COLORS.blue.hex, roughness: 0.18, metalness: 0.12 }),
+        orange: new THREE.MeshStandardMaterial({ color: GAME_COLORS.orange.hex, roughness: 0.18, metalness: 0.12 }),
+        green: new THREE.MeshStandardMaterial({ color: GAME_COLORS.green.hex, roughness: 0.18, metalness: 0.12 }),
+      };
+
+      // Shared geometries
+      const pickupRingGeo = new THREE.TorusGeometry(0.46, 0.145, 14, 24);
+      const stackRingGeo = new THREE.TorusGeometry(0.36, 0.145, 12, 22);
+      stackRingGeo.rotateX(Math.PI / 2);
+      stackRingGeo.scale(1.06, 0.78, 1.06);
+      const gemGeo = new THREE.OctahedronGeometry(0.46, 0);
+      gemGeo.scale(0.82, 1.16, 0.82);
+      const brickGeo = new THREE.BoxGeometry(1.42, 1.24, 1.05);
+
+      // ============================================================
+      // CITY SKYLINE (Distant soft silhouetted buildings)
+      // ============================================================
+      const cityGroup = new THREE.Group();
+      scene.add(cityGroup);
+      const skylineBackdrop = new THREE.Group();
+      scene.add(skylineBackdrop);
+
+      function buildCitySkyline() {
+        cityGroup.clear();
+        skylineBackdrop.clear();
+        let seed = 109;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) % 4294967296;
+          return seed / 4294967296;
+        };
+        const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+        for (let z = -620; z <= 40; z += 20) {
+          for (const side of [-1, 1]) {
+            const count = 2 + Math.floor(rand() * 2);
+            for (let i = 0; i < count; i++) {
+              const w = 10 + rand() * 14;
+              const h = 22 + rand() * 58;
+              const d = 10 + rand() * 14;
+              const b = new THREE.Mesh(boxGeo, cityMat);
+              b.scale.set(w, h, d);
+              b.position.set(
+                side * (26 + i * 16 + rand() * 18),
+                h * 0.5 - 28,
+                z + rand() * 14
+              );
+              cityGroup.add(b);
+              if (rand() > 0.65) {
+                const spire = new THREE.Mesh(boxGeo, cityMat);
+                spire.scale.set(w * 0.25, 10 + rand() * 12, d * 0.25);
+                spire.position.set(b.position.x, b.position.y + h * 0.5 + 4, b.position.z);
+                cityGroup.add(spire);
+              }
+            }
+          }
+        }
+        // Distant backdrop horizon towers that track player Z smoothly
+        for (let x = -120; x <= 120; x += 16) {
+          const w = 12 + rand() * 16;
+          const h = 30 + rand() * 68;
+          const b = new THREE.Mesh(boxGeo, cityMat);
+          b.scale.set(w, h, 14);
+          b.position.set(x + rand() * 6, h * 0.5 - 28, -220 - rand() * 35);
+          skylineBackdrop.add(b);
+        }
+      }
+      buildCitySkyline();
+
+      // ============================================================
+      // PLAYER MODEL (Glossy solid humanoid + baseball cap + spring stack)
+      // ============================================================
+      const playerBodyMat = new THREE.MeshStandardMaterial({
+        color: GAME_COLORS.blue.hex,
+        roughness: 0.2,
+        metalness: 0.08,
+      });
+      const whiteBadgeMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.3,
+      });
+      const eyeDarkMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+
+      const playerRoot = new THREE.Group();
+      scene.add(playerRoot);
+
+      // Runner body pivot (swings on zipline, tilts when steering)
+      const runnerPivot = new THREE.Group();
+      playerRoot.add(runnerPivot);
+
+      // Torso
+      const torsoMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.92, 16), playerBodyMat);
+      torsoMesh.position.set(0, 1.32, 0);
+      torsoMesh.castShadow = true;
+      runnerPivot.add(torsoMesh);
+
+      // Rounded shoulders cap
+      const shouldersMesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 12), playerBodyMat);
+      shouldersMesh.position.set(0, 1.72, 0);
+      shouldersMesh.scale.set(1.12, 0.65, 0.86);
+      shouldersMesh.castShadow = true;
+      runnerPivot.add(shouldersMesh);
+
+      // Tiny white back emblem/backpack straps matching video_1.mp4!
+      const strapGeo = new THREE.SphereGeometry(0.11, 10, 8);
+      const strapL = new THREE.Mesh(strapGeo, whiteBadgeMat);
+      strapL.position.set(-0.1, 1.54, 0.29);
+      strapL.scale.set(0.75, 1.1, 0.45);
+      runnerPivot.add(strapL);
+      const strapR = new THREE.Mesh(strapGeo, whiteBadgeMat);
+      strapR.position.set(0.1, 1.54, 0.29);
+      strapR.scale.set(0.75, 1.1, 0.45);
+      runnerPivot.add(strapR);
+      const packBase = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.24, 0.12), whiteBadgeMat);
+      packBase.position.set(0, 1.34, 0.29);
+      runnerPivot.add(packBase);
+
+      // Arms
+      function createLimb(rTop, rBot, len) {
+        const g = new THREE.Group();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, len, 12), playerBodyMat);
+        m.position.y = -len * 0.5;
+        m.castShadow = true;
+        g.add(m);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(rBot, 10, 10), playerBodyMat);
+        cap.position.y = -len;
+        cap.castShadow = true;
+        g.add(cap);
+        return g;
+      }
+
+      const leftArm = createLimb(0.12, 0.10, 0.72);
+      leftArm.position.set(-0.42, 1.66, 0);
+      runnerPivot.add(leftArm);
+
+      const rightArm = createLimb(0.12, 0.10, 0.72);
+      rightArm.position.set(0.42, 1.66, 0);
+      runnerPivot.add(rightArm);
+
+      // Legs
+      const leftLeg = createLimb(0.15, 0.11, 0.9);
+      leftLeg.position.set(-0.18, 0.94, 0);
+      runnerPivot.add(leftLeg);
+
+      const rightLeg = createLimb(0.15, 0.11, 0.9);
+      rightLeg.position.set(0.18, 0.94, 0);
+      runnerPivot.add(rightLeg);
+
+      // Iconic sleek tapered running trail cone behind leg (subtle speed-streak matching video_1.mp4!)
+      const trailCone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.14, 1.65, 10),
+        playerBodyMat
+      );
+      trailCone.rotation.x = Math.PI * 0.5;
+      trailCone.position.set(-0.12, 0.25, 0.88);
+      trailCone.scale.set(0.85, 1, 0.45);
+      runnerPivot.add(trailCone);
+
+      // Head group (sits right on top of the neck ring stack!)
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.95, 0);
+      runnerPivot.add(headGroup);
+
+      const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.41, 20, 18), playerBodyMat);
+      headSphere.position.y = 0.28;
+      headSphere.castShadow = true;
+      headGroup.add(headSphere);
+
+      // Cute Baseball Cap / Visor (matching video_1.mp4!)
+      const capDome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.435, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.54),
+        playerBodyMat
+      );
+      capDome.position.y = 0.30;
+      capDome.castShadow = true;
+      headGroup.add(capDome);
+
+      const capBrim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.42, 0.08, 18, 1, false, Math.PI * 0.65, Math.PI * 0.7),
+        playerBodyMat
+      );
+      capBrim.position.set(0, 0.33, -0.14);
+      capBrim.scale.set(0.95, 1, 1.48);
+      capBrim.rotation.x = -0.12;
+      capBrim.castShadow = true;
+      headGroup.add(capBrim);
+
+      // Minimal cute eyes (visible from front & side in comparison scene)
+      const eyeGeo = new THREE.SphereGeometry(0.055, 8, 8);
+      const eyeL = new THREE.Mesh(eyeGeo, eyeDarkMat);
+      eyeL.position.set(-0.14, 0.27, -0.37);
+      headGroup.add(eyeL);
+      const eyeR = new THREE.Mesh(eyeGeo, eyeDarkMat);
+      eyeR.position.set(0.14, 0.27, -0.37);
+      headGroup.add(eyeR);
+
+      // White collar ring right under the head
+      const neckInnerCylinder = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.21, 0.22, 1, 12),
+        playerBodyMat
+      );
+      neckInnerCylinder.position.y = 1.85;
+      neckInnerCylinder.visible = false;
+      runnerPivot.add(neckInnerCylinder);
+
+      // Zipline purple sling (attached when ziplining)
+      const activeSling = new THREE.Group();
+      activeSling.visible = false;
+      const pulleySphere = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 14), zipPurpleMat);
+      activeSling.add(pulleySphere);
+      const slingLoop = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.068, 10, 22), zipPurpleMat);
+      slingLoop.position.set(0, -1.75, 0);
+      activeSling.add(slingLoop);
+      const ropeL = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 1.0, 8), zipPurpleMat);
+      ropeL.position.set(-0.22, -0.9, 0);
+      activeSling.add(ropeL);
+      const ropeR = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 1.0, 8), zipPurpleMat);
+      ropeR.position.set(0.22, -0.9, 0);
+      activeSling.add(ropeR);
+      scene.add(activeSling);
+
+      // Stacked Neck Rings Pool (smooth spring-chain sway!)
+      const MAX_VISIBLE_RINGS = 160;
+      const stackRingPool = [];
+      const stackContainer = new THREE.Group();
+      runnerPivot.add(stackContainer);
+      for (let i = 0; i < MAX_VISIBLE_RINGS; i++) {
+        const mesh = new THREE.Mesh(stackRingGeo, playerBodyMat);
+        mesh.visible = false;
+        mesh.castShadow = true;
+        mesh.receiveShadow = false;
+        stackContainer.add(mesh);
+        stackRingPool.push(mesh);
+      }
+
+      // ============================================================
+      // WORLD GROUPS & DYNAMIC ARRAYS
+      // ============================================================
+      const levelGroup = new THREE.Group();
+      scene.add(levelGroup);
+
+      const compareGroup = new THREE.Group();
+      compareGroup.visible = false;
+      scene.add(compareGroup);
+
+      const fxGroup = new THREE.Group();
+      scene.add(fxGroup);
+
+      let trackSegments = [];   // { startZ, endZ, y } (z goes negative forward!)
+      let ziplines = [];        // { startZ, endZ, y, pulleyMesh, railMesh, active, grabbed, startX }
+      let collectibles = [];    // { type: 'ring'|'gem'|'key', color, mesh, x, y, z, taken, bobPhase }
+      let colorGates = [];      // { z, minX, maxX, color, triggered, barMesh, curtainMesh }
+      let brickWalls = [];      // { z, minX, maxX, hit, meshes, y }
+      let poleHazards = [];     // { z, side, armY, armLen, baseRot, swing, swingSpeed, swingAmp, phase, armPivot, hit, y }
+      let stairsSteps = [];     // { z, y, mult, signMesh, topMesh, triggered, stepIndex }
+      let finishLineZ = -180;
+      let stairsStartZ = -184;
+      let stairsEndZ = -205;
+      let particles = [];
+      let confetti = [];
+      let popups = [];
+      let comparePedestals = []; // { height, group, targetX, x, labelSprite }
+
+      // ============================================================
+      // GOLDEN KEY MESH BUILDER
+      // ============================================================
+      function createKeyMesh() {
+        const g = new THREE.Group();
+        const bow = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.11, 10, 18), keyMat);
+        bow.position.x = -0.34;
+        g.add(bow);
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.92, 10), keyMat);
+        shaft.rotation.z = Math.PI / 2;
+        shaft.position.x = 0.28;
+        g.add(shaft);
+        const tooth1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.12), keyMat);
+        tooth1.position.set(0.45, -0.16, 0);
+        g.add(tooth1);
+        const tooth2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.12), keyMat);
+        tooth2.position.set(0.66, -0.2, 0);
+        g.add(tooth2);
+        g.rotation.z = 0.48;
+        g.scale.setScalar(1.22);
+        return g;
+      }
+
+      // ============================================================
+      // FLUFFY CLOUD & ANIMAL SILHOUETTES FOR END COMPARISON
+      // ============================================================
+      function createCloudPedestal() {
+        const g = new THREE.Group();
+        const cloudMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.72,
+          metalness: 0.0,
+        });
+        const puffs = [
+          [0, 0, 0, 1.5, 0.72, 1.1],
+          [-1.15, -0.12, 0.15, 0.95, 0.56, 0.85],
+          [1.18, -0.1, -0.1, 1.0, 0.6, 0.85],
+          [-0.45, 0.12, 0.4, 0.85, 0.5, 0.75],
+          [0.5, 0.15, 0.35, 0.9, 0.52, 0.75],
+        ];
+        for (const [x, y, z, sx, sy, sz] of puffs) {
+          const m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), cloudMat);
+          m.position.set(x, y, z);
+          m.scale.set(sx, sy, sz);
+          g.add(m);
+        }
+        return g;
+      }
+
+      function createGiraffeModel() {
+        const g = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ map: giraffeTex, roughness: 0.55 });
+        const hornMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.6 });
+        // Legs
+        for (const [lx, lz] of [[-0.42, 0.35], [0.42, 0.35], [-0.42, -0.35], [0.42, -0.35]]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 2.2, 8), mat);
+          leg.position.set(lx, 1.1, lz);
+          g.add(leg);
+        }
+        // Body
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 1.45), mat);
+        body.position.set(0, 2.45, 0);
+        g.add(body);
+        // Long neck
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.36, 3.8, 10), mat);
+        neck.position.set(0.0, 4.65, -0.45);
+        neck.rotation.x = -0.14;
+        g.add(neck);
+        // Head
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.54, 0.92), mat);
+        head.position.set(0, 6.65, -0.78);
+        g.add(head);
+        // Ossicones / ears
+        for (const sx of [-0.18, 0.18]) {
+          const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.38, 6), hornMat);
+          horn.position.set(sx, 7.05, -0.68);
+          g.add(horn);
+        }
+        g.rotation.y = Math.PI * 0.25;
+        g.scale.setScalar(0.86);
+        return g;
+      }
+
+      function createTRexModel() {
+        const g = new THREE.Group();
+        const greenMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.45 });
+        const bellyMat = new THREE.MeshStandardMaterial({ color: 0xe6dc9d, roughness: 0.55 });
+        // Legs
+        for (const lx of [-0.72, 0.72]) {
+          const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.58, 1.5, 0.85), greenMat);
+          thigh.position.set(lx, 1.65, 0.2);
+          g.add(thigh);
+          const shin = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.1, 0.48), greenMat);
+          shin.position.set(lx, 0.65, 0.05);
+          g.add(shin);
+          const foot = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.28, 0.88), greenMat);
+          foot.position.set(lx, 0.14, -0.15);
+          g.add(foot);
+        }
+        // Body
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.2, 1.9), greenMat);
+        body.position.set(0, 2.85, 0);
+        g.add(body);
+        const belly = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.65, 0.3), bellyMat);
+        belly.position.set(0, 2.7, -0.92);
+        g.add(belly);
+        // Tail
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.68, 2.8, 8), greenMat);
+        tail.rotation.x = Math.PI * 0.52;
+        tail.position.set(0, 2.45, 2.05);
+        g.add(tail);
+        // Tiny arms
+        for (const sx of [-0.95, 0.95]) {
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.78), greenMat);
+          arm.position.set(sx, 3.05, -0.95);
+          g.add(arm);
+        }
+        // Head
+        const head = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.05, 1.85), greenMat);
+        head.position.set(0, 4.45, -0.55);
+        g.add(head);
+        const jaw = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 1.48), bellyMat);
+        jaw.position.set(0, 3.72, -0.5);
+        jaw.rotation.x = 0.22;
+        g.add(jaw);
+        // Teeth
+        const toothMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        for (let i = -2; i <= 2; i++) {
+          const t = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 4), toothMat);
+          t.rotation.x = Math.PI;
+          t.position.set(i * 0.22, 3.92, -1.28);
+          g.add(t);
+        }
+        // Eyes
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+        for (const sx of [-0.74, 0.74]) {
+          const e = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), eyeMat);
+          e.position.set(sx, 4.65, -0.9);
+          g.add(e);
+        }
+        g.rotation.y = -0.3;
+        g.scale.setScalar(1.06);
+        return g;
+      }
+
+      function createMoaiModel() {
+        const g = new THREE.Group();
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x94bfd1, roughness: 0.78, metalness: 0.04 });
+        const darkStone = new THREE.MeshStandardMaterial({ color: 0x678da0, roughness: 0.85 });
+        const base = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.7, 2.8), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 }));
+        base.position.y = 0.35;
+        g.add(base);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(2.75, 4.5, 2.4), stoneMat);
+        head.position.set(0, 2.85, 0);
+        g.add(head);
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.72, 0.68), stoneMat);
+        brow.position.set(0, 4.15, -1.18);
+        g.add(brow);
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.85, 0.88), stoneMat);
+        nose.position.set(0, 3.05, -1.32);
+        g.add(nose);
+        // Deep eyes
+        for (const sx of [-0.62, 0.62]) {
+          const eye = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.42, 0.25), darkStone);
+          eye.position.set(sx, 3.62, -1.16);
+          g.add(eye);
+        }
+        // Mouth
+        const mouth = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.28, 0.28), darkStone);
+        mouth.position.set(0, 1.82, -1.18);
+        g.add(mouth);
+        // Ears
+        for (const sx of [-1.45, 1.45]) {
+          const ear = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.65, 0.56), stoneMat);
+          ear.position.set(sx, 3.05, 0.15);
+          g.add(ear);
+        }
+        g.scale.setScalar(1.12);
+        return g;
+      }
+
+      function createCompareStage(endZ) {
+        compareGroup.clear();
+        comparePedestals = [];
+        const baseY = 0;
+
+        // Clean wide white ground strip for the comparison photo scene
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(80, 1.5, 22), floorMat);
+        floor.position.set(22, baseY - 0.75, endZ);
+        floor.receiveShadow = true;
+        compareGroup.add(floor);
+
+        const railLine = new THREE.Mesh(new THREE.BoxGeometry(80, 0.28, 0.35), railMat);
+        railLine.position.set(22, baseY + 0.08, endZ - 2.2);
+        compareGroup.add(railLine);
+
+        const specs = [
+          { num: "4", x: 5.2, y: 1.5, model: createGiraffeModel() },
+          { num: "6", x: 11.4, y: 2.3, model: createTRexModel() },
+          { num: "9", x: 18.2, y: 3.1, model: createMoaiModel() },
+        ];
+
+        specs.forEach((sp, idx) => {
+          const pg = new THREE.Group();
+          pg.position.set(sp.x, baseY + sp.y, endZ - 0.6);
+
+          const cloud = createCloudPedestal();
+          cloud.scale.setScalar(idx === 2 ? 1.45 : idx === 1 ? 1.25 : 1.05);
+          pg.add(cloud);
+
+          sp.model.position.y = 0.2;
+          // Face camera (+Z side)
+          sp.model.rotation.y += Math.PI;
+          pg.add(sp.model);
+
+          // Bold white outlined height number hovering above each creature
+          const numTex = createNumberSpriteTexture(sp.num);
+          const numSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: numTex, transparent: true }));
+          const topH = idx === 0 ? 7.6 : idx === 1 ? 7.2 : 7.8;
+          numSprite.position.set(0, topH, 0.2);
+          numSprite.scale.set(2.3, 2.3, 1);
+          pg.add(numSprite);
+
+          compareGroup.add(pg);
+          comparePedestals.push(pg);
+        });
+      }
+
+      // ============================================================
+      // LEVEL GENERATION (5 handcrafted parametric + endless scaling)
+      // ============================================================
+      function clearLevel() {
+        levelGroup.clear();
+        fxGroup.clear();
+        popupsLayer.innerHTML = "";
+        trackSegments = [];
+        ziplines = [];
+        collectibles = [];
+        colorGates = [];
+        brickWalls = [];
+        poleHazards = [];
+        stairsSteps = [];
+        particles = [];
+        confetti = [];
+        popups = [];
+        activeSling.visible = false;
+      }
+
+      function addTrackSegment(startZ, endZ, y = 0) {
+        const len = Math.abs(endZ - startZ);
+        const centerZ = (startZ + endZ) * 0.5;
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(TRACK_WIDTH, 0.9, len), trackMat);
+        deck.position.set(0, y - 0.45, centerZ);
+        deck.receiveShadow = true;
+        levelGroup.add(deck);
+
+        // Under-skirt bevel for sleek floating look
+        const under = new THREE.Mesh(new THREE.BoxGeometry(TRACK_WIDTH - 0.55, 0.55, len), trackUnderMat);
+        under.position.set(0, y - 1.1, centerZ);
+        levelGroup.add(under);
+
+        // Thin yellow/orange glossy raised side rails
+        const railGeo = new THREE.BoxGeometry(0.28, 0.44, len);
+        for (const side of [-1, 1]) {
+          const rail = new THREE.Mesh(railGeo, railMat);
+          rail.position.set(side * (HALF_TRACK - 0.14), y + 0.18, centerZ);
+          rail.castShadow = true;
+          rail.receiveShadow = true;
+          levelGroup.add(rail);
+        }
+
+        trackSegments.push({ startZ, endZ, y });
+      }
+
+      function addWaterPatch(zStart, length, y = 0) {
+        const w = TRACK_WIDTH - 0.56;
+        const patch = new THREE.Mesh(new THREE.PlaneGeometry(w, length), waterMat);
+        patch.rotation.x = -Math.PI * 0.5;
+        patch.position.set(0, y + 0.025, zStart - length * 0.5);
+        patch.receiveShadow = true;
+        levelGroup.add(patch);
+      }
+
+      function addRing(x, y, z, color) {
+        const mesh = new THREE.Mesh(pickupRingGeo, ringMaterials[color]);
+        mesh.position.set(x, y + 0.56, z);
+        // Upright rings aligned down the track like rolling hoops (matching video_1.mp4!)
+        mesh.rotation.y = Math.PI * 0.5;
+        mesh.castShadow = true;
+        levelGroup.add(mesh);
+        collectibles.push({ type: "ring", color, mesh, x, y: y + 0.56, z, taken: false, bobPhase: z * 0.25 });
+      }
+
+      function addRingLine(startZ, count, spacing, xStart, xEnd, y, color) {
+        for (let i = 0; i < count; i++) {
+          const t = count > 1 ? i / (count - 1) : 0;
+          const x = xStart + (xEnd - xStart) * t;
+          addRing(x, y, startZ - i * spacing, color);
+        }
+      }
+
+      function addRingArc(startZ, count, spacing, ampX, offsetX, y, color) {
+        for (let i = 0; i < count; i++) {
+          const t = count > 1 ? i / (count - 1) : 0;
+          const x = offsetX + Math.sin(t * Math.PI) * ampX;
+          addRing(Math.max(-PLAYER_BOUND_X, Math.min(PLAYER_BOUND_X, x)), y, startZ - i * spacing, color);
+        }
+      }
+
+      function addGem(x, y, z) {
+        const mesh = new THREE.Mesh(gemGeo, gemMat);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true;
+        levelGroup.add(mesh);
+        collectibles.push({ type: "gem", mesh, x, y, z, taken: false, bobPhase: Math.random() * Math.PI * 2 });
+      }
+
+      function addKey(x, y, z) {
+        const mesh = createKeyMesh();
+        mesh.position.set(x, y, z);
+        levelGroup.add(mesh);
+        collectibles.push({ type: "key", mesh, x, y, z, taken: false, bobPhase: Math.random() * Math.PI * 2 });
+      }
+
+      function addColorGate(z, lanes, y = 0) {
+        // lanes: array of { minX, maxX, color }
+        for (const lane of lanes) {
+          const w = lane.maxX - lane.minX;
+          const cx = (lane.minX + lane.maxX) * 0.5;
+          const mat = new THREE.MeshStandardMaterial({
+            color: GAME_COLORS[lane.color].hex,
+            emissive: GAME_COLORS[lane.color].emissive,
+            emissiveIntensity: 0.25,
+            roughness: 0.22,
+          });
+          // Rounded threshold bar on floor
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(w - 0.14, 0.28, 0.55), mat);
+          bar.position.set(cx, y + 0.14, z);
+          bar.castShadow = true;
+          levelGroup.add(bar);
+
+          // Glowing translucent curtain
+          const curtainMat = new THREE.MeshBasicMaterial({
+            map: gateTextures[lane.color],
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+          const curtain = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.14, 3.6), curtainMat);
+          curtain.position.set(cx, y + 1.85, z);
+          levelGroup.add(curtain);
+
+          colorGates.push({ z, minX: lane.minX, maxX: lane.maxX, color: lane.color, triggered: false, barMesh: bar, curtainMesh: curtain });
+        }
+      }
+
+      function addBrickWall(z, openCols, rows = 4, y = 0) {
+        // 5 columns spanning TRACK_WIDTH
+        const cols = 5;
+        const colW = (TRACK_WIDTH - 0.5) / cols;
+        for (let c = 0; c < cols; c++) {
+          if (openCols.includes(c)) continue;
+          const cx = -HALF_TRACK + 0.25 + colW * (c + 0.5);
+          const colMeshes = [];
+          for (let r = 0; r < rows; r++) {
+            const m = new THREE.Mesh(brickGeo, brickMat);
+            m.scale.set(colW / 1.42, 1.0, 1.0);
+            m.position.set(cx, y + 0.62 + r * 1.24, z);
+            m.castShadow = true;
+            m.receiveShadow = true;
+            levelGroup.add(m);
+            colMeshes.push(m);
+          }
+          brickWalls.push({
+            z,
+            minX: cx - colW * 0.5 + 0.12,
+            maxX: cx + colW * 0.5 - 0.12,
+            hit: false,
+            meshes: colMeshes,
+            y,
+          });
+        }
+      }
+
+      function addPoleHazard(z, side, armY = 2.6, armLen = 3.1, swing = false, y = 0) {
+        // side: -1 left edge, +1 right edge
+        const poleX = side * (HALF_TRACK - 0.26);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 6.4, 12), yellowPoleMat);
+        pole.position.set(poleX, y + 3.2, z);
+        pole.castShadow = true;
+        levelGroup.add(pole);
+
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), yellowPoleMat);
+        cap.position.set(poleX, y + 6.4, z);
+        levelGroup.add(cap);
+
+        const armPivot = new THREE.Group();
+        armPivot.position.set(poleX, y + armY, z);
+        levelGroup.add(armPivot);
+
+        const dir = -side; // points inward across track
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, armLen, 12), redArmMat);
+        arm.rotation.z = Math.PI * 0.5;
+        arm.position.set(dir * armLen * 0.5, 0, 0);
+        arm.castShadow = true;
+        armPivot.add(arm);
+
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), redArmMat);
+        tip.position.set(dir * armLen, 0, 0);
+        armPivot.add(tip);
+
+        // Optional lower secondary red arm for classic video look
+        const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, armLen * 0.9, 12), redArmMat);
+        arm2.rotation.z = Math.PI * 0.5;
+        arm2.position.set(dir * armLen * 0.45, 1.35, 0);
+        arm2.castShadow = true;
+        armPivot.add(arm2);
+
+        const tip2 = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), redArmMat);
+        tip2.position.set(dir * armLen * 0.9, 1.35, 0);
+        armPivot.add(tip2);
+
+        poleHazards.push({
+          z,
+          side,
+          poleX,
+          armLen,
+          armPivot,
+          swing,
+          swingSpeed: 2.0 + Math.random() * 0.7,
+          swingAmp: 0.72,
+          phase: Math.random() * Math.PI * 2,
+          hit: false,
+          y,
+        });
+      }
+
+      function addZipline(startZ, gapLen, y = 0, gemsCount = 6) {
+        const endZ = startZ - gapLen;
+        const railHeight = 7.4;
+
+        // Overhead yellow/cyan rail cable across gap
+        const railMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.18, gapLen + 4.5, 12),
+          zipRailMat
+        );
+        railMesh.rotation.x = Math.PI * 0.5;
+        railMesh.position.set(0, y + railHeight, (startZ + endZ) * 0.5);
+        railMesh.castShadow = true;
+        levelGroup.add(railMesh);
+
+        // Floating purple pulley waiting at start
+        const waitPulley = new THREE.Group();
+        const sph = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), zipPurpleMat);
+        waitPulley.add(sph);
+        const loop = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.07, 10, 20), zipPurpleMat);
+        loop.position.y = -1.75;
+        waitPulley.add(loop);
+        const l1 = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 1.72, 8), zipPurpleMat);
+        l1.position.set(-0.22, -0.9, 0); l1.rotation.z = -0.22; waitPulley.add(l1);
+        const l2 = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 1.72, 8), zipPurpleMat);
+        l2.position.set(0.22, -0.9, 0); l2.rotation.z = 0.22; waitPulley.add(l2);
+        waitPulley.position.set(0, y + railHeight, startZ - 1.2);
+        levelGroup.add(waitPulley);
+
+        // Trail of purple gems floating across the gap!
+        for (let i = 0; i < gemsCount; i++) {
+          const t = (i + 0.8) / (gemsCount + 0.8);
+          const gz = startZ - t * gapLen;
+          const gx = Math.sin(t * Math.PI * 1.4) * 1.65;
+          const gy = y + 2.6 + Math.sin(t * Math.PI) * 0.9;
+          addGem(gx, gy, gz);
+        }
+
+        ziplines.push({
+          startZ,
+          endZ,
+          y,
+          railY: y + railHeight,
+          waitPulley,
+          railMesh,
+          grabbed: false,
+        });
+      }
+
+      function addFinishAndStairs(z, y = 0) {
+        finishLineZ = z;
+        // Checkered finish mat across the track
+        const mat = new THREE.MeshStandardMaterial({ map: checkeredTex, roughness: 0.3 });
+        const checkPlane = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_WIDTH - 0.56, 3.2), mat);
+        checkPlane.rotation.x = -Math.PI * 0.5;
+        checkPlane.position.set(0, y + 0.03, z);
+        checkPlane.receiveShadow = true;
+        levelGroup.add(checkPlane);
+
+        // Small gray edge spotlight cones lining finish line (like video_1.mp4 0:52!)
+        const coneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45 });
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 3; i++) {
+            const c = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.42, 10), coneMat);
+            c.position.set(side * (HALF_TRACK - 0.45), y + 0.22, z + 1.1 - i * 1.15);
+            levelGroup.add(c);
+          }
+        }
+
+        // Ascending pink/purple multiplier staircase
+        stairsStartZ = z - 3.6;
+        const stepDepth = 4.0;
+        const stepHeight = 1.65;
+        const stepColors = [0xf4a8db, 0xe879f9, 0xd946ef, 0xc026d3, 0xa855f7];
+        const postMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+        const pinkSignMat = new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.25 });
+
+        for (let i = 0; i < STAIRS_MULTIPLIERS.length; i++) {
+          const mult = STAIRS_MULTIPLIERS[i];
+          const sz = stairsStartZ - i * stepDepth;
+          const sy = y + i * stepHeight;
+
+          const stepMat = new THREE.MeshStandardMaterial({
+            color: stepColors[i],
+            roughness: 0.26,
+            metalness: 0.06,
+          });
+          const block = new THREE.Mesh(new THREE.BoxGeometry(TRACK_WIDTH - 0.56, stepHeight + 3.0, stepDepth), stepMat);
+          block.position.set(0, sy - (stepHeight + 3.0) * 0.5 + stepHeight, sz - stepDepth * 0.5);
+          block.receiveShadow = true;
+          levelGroup.add(block);
+
+          // Bold white label on the front face of each riser (like video_1.mp4!)
+          const lblTex = createMultiplierLabelTexture(`x${mult.toFixed(1).replace(".", ",")}`);
+          const faceLbl = new THREE.Mesh(
+            new THREE.PlaneGeometry(3.8, 1.1),
+            new THREE.MeshBasicMaterial({ map: lblTex, transparent: true })
+          );
+          faceLbl.position.set(0, sy + stepHeight * 0.52, sz + 0.04);
+          levelGroup.add(faceLbl);
+
+          // Dark vertical side posts holding angled pink multiplier tags
+          for (const side of [-1, 1]) {
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.8, 0.32), postMat);
+            post.position.set(side * (HALF_TRACK - 0.14), sy + stepHeight + 1.4, sz - 0.8);
+            levelGroup.add(post);
+
+            const board = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.72, 0.14), pinkSignMat);
+            board.position.set(side * (HALF_TRACK - 1.15), sy + stepHeight + 2.55, sz - 0.78);
+            board.rotation.y = side * 0.45;
+            levelGroup.add(board);
+
+            const bLbl = new THREE.Mesh(
+              new THREE.PlaneGeometry(1.9, 0.6),
+              new THREE.MeshBasicMaterial({ map: lblTex, transparent: true })
+            );
+            bLbl.position.set(side * (HALF_TRACK - 1.15), sy + stepHeight + 2.55, sz - 0.69);
+            bLbl.rotation.y = side * 0.45;
+            levelGroup.add(bLbl);
+          }
+
+          stairsSteps.push({
+            z: sz,
+            endZ: sz - stepDepth,
+            y: sy + stepHeight,
+            mult,
+            stepIndex: i,
+            triggered: false,
+          });
+        }
+        stairsEndZ = stairsStartZ - STAIRS_MULTIPLIERS.length * stepDepth;
+
+        // Top celebration platform behind staircase
+        addTrackSegment(stairsEndZ + 2, stairsEndZ - 14, y + STAIRS_MULTIPLIERS.length * stepHeight);
+      }
+
+      // Parametric Level Builder (5 handcrafted progressive levels + endless scaling)
+      function buildLevel(levelNum) {
+        clearLevel();
+        const difficulty = levelNum - 1;
+        // 5 handcrafted blueprints + procedural variation for level 6+
+        const numSegments = Math.min(2 + Math.floor(difficulty * 0.55), 5);
+        const startGap = 2.0;
+
+        let cursorZ = 6;
+        let currentColor = "blue";
+        let keysPlaced = 0;
+
+        // Track opening safe runway with an introductory line of matching blue rings!
+        const firstRunLen = 34;
+        addTrackSegment(cursorZ, cursorZ - firstRunLen, 0);
+        addRingLine(-7, 6, 2.2, 0, 0, 0, "blue");
+
+        // Triple-lane choice (orange, green, blue) right after like video_1.mp4!
+        addRingLine(-21, 5, 2.1, -2.2, -2.2, 0, "orange");
+        addRingLine(-21, 5, 2.1, 0, 0, 0, "green");
+        addRingLine(-21, 5, 2.1, 2.2, 2.2, 0, "blue");
+
+        cursorZ -= firstRunLen;
+
+        // Segment generator patterns
+        const patterns = [
+          // Level 1 style: water + gem + brick wall + pole + zipline
+          () => {
+            const len = 56;
+            const segEnd = cursorZ - len;
+            addTrackSegment(cursorZ, segEnd, 0);
+
+            // Split color gate
+            const nextC = COLOR_KEYS[(COLOR_KEYS.indexOf(currentColor) + 1) % 3];
+            const altC = COLOR_KEYS[(COLOR_KEYS.indexOf(currentColor) + 2) % 3];
+            addColorGate(cursorZ - 4, [
+              { minX: -HALF_TRACK + 0.3, maxX: 0, color: nextC },
+              { minX: 0, maxX: HALF_TRACK - 0.3, color: altC },
+            ]);
+            currentColor = nextC;
+
+            // Water pool with caustic lines + diamond gems!
+            addWaterPatch(cursorZ - 8, 16, 0);
+            for (let i = 0; i < 4; i++) {
+              addGem((i % 2 === 0 ? -0.9 : 0.9), 2.1, cursorZ - 11 - i * 3.4);
+            }
+
+            // S-curve matching rings + decoys
+            addRingArc(cursorZ - 26, 7, 2.0, 2.1, -0.4, 0, currentColor);
+            addRingLine(cursorZ - 28, 4, 2.2, 2.3, 2.3, 0, altC);
+
+            // Brick wall with clear open gap
+            const openGap = levelNum % 2 === 1 ? [2, 3] : [1, 2];
+            addBrickWall(cursorZ - 44, openGap, 4, 0);
+            for (const col of openGap) {
+              const colX = -HALF_TRACK + 0.25 + ((TRACK_WIDTH - 0.5) / 5) * (col + 0.5);
+              addGem(colX, 2.2, cursorZ - 44);
+            }
+
+            // Golden Key #1
+            if (keysPlaced < 3) {
+              addKey(levelNum % 2 === 1 ? -2.0 : 2.0, 2.35, cursorZ - 50);
+              keysPlaced++;
+            }
+
+            cursorZ = segEnd;
+          },
+
+          // Zipline rope-swing gap + landing platform with pole hazards
+          () => {
+            const gapLen = 28 + Math.min(difficulty * 2.5, 10);
+            addZipline(cursorZ, gapLen, 0, 6 + Math.min(difficulty, 3));
+            cursorZ -= gapLen;
+
+            const landLen = 48 + Math.min(difficulty * 4, 18);
+            const segEnd = cursorZ - landLen;
+            addTrackSegment(cursorZ, segEnd, 0);
+
+            // Full-width or split color gate on landing
+            const nextC = COLOR_KEYS[(COLOR_KEYS.indexOf(currentColor) + 1) % 3];
+            const otherC = COLOR_KEYS[(COLOR_KEYS.indexOf(currentColor) + 2) % 3];
+            addColorGate(cursorZ - 5, [
+              { minX: -HALF_TRACK + 0.3, maxX: 0, color: nextC },
+              { minX: 0, maxX: HALF_TRACK - 0.3, color: otherC },
+            ]);
+            currentColor = nextC;
+
+            // Yellow poles with red arms flanking the track
+            const swingOn = levelNum >= 2;
+            addPoleHazard(cursorZ - 16, -1, 2.4, 3.0, swingOn, 0);
+            addRingLine(cursorZ - 12, 6, 2.1, 1.8, 1.8, 0, currentColor);
+            addRingLine(cursorZ - 12, 5, 2.3, -1.9, -1.9, 0, otherC);
+
+            if (keysPlaced < 3) {
+              addKey(-1.4, 2.4, cursorZ - 26);
+              keysPlaced++;
+            }
+
+            addPoleHazard(cursorZ - 32, 1, 2.4, 3.0, swingOn && levelNum >= 3, 0);
+            addRingArc(cursorZ - 29, 7, 2.1, -2.0, 0.2, 0, currentColor);
+
+            // Water splash strip near end
+            addWaterPatch(cursorZ - 40, 12, 0);
+            addGem(-1.2, 2.1, cursorZ - 43);
+            addGem(0, 2.6, cursorZ - 46);
+            addGem(1.2, 2.1, cursorZ - 49);
+
+            cursorZ = segEnd;
+          },
+
+          // High-speed weave & brick maze
+          () => {
+            const len = 54;
+            const segEnd = cursorZ - len;
+            addTrackSegment(cursorZ, segEnd, 0);
+
+            const nextC = COLOR_KEYS[(COLOR_KEYS.indexOf(currentColor) + 2) % 3];
+            const decoyC = COLOR_KEYS[(COLOR_KEYS.indexOf(currentColor) + 1) % 3];
+            addColorGate(cursorZ - 4, [{ minX: -HALF_TRACK + 0.3, maxX: HALF_TRACK - 0.3, color: nextC }]);
+            currentColor = nextC;
+
+            addRingLine(cursorZ - 9, 5, 2.1, -2.1, 0, 0, currentColor);
+            addRingLine(cursorZ - 9, 5, 2.1, 2.1, 2.1, 0, decoyC);
+
+            addBrickWall(cursorZ - 21, [0, 1], 4, 0);
+            addRingLine(cursorZ - 24, 5, 2.0, -1.9, 1.9, 0, currentColor);
+            addPoleHazard(cursorZ - 33, -1, 2.5, 2.9, levelNum >= 3, 0);
+
+            if (keysPlaced < 3) {
+              addKey(2.0, 2.4, cursorZ - 37);
+              keysPlaced++;
+            }
+
+            addBrickWall(cursorZ - 44, [3, 4], 4, 0);
+            addGem(1.8, 2.2, cursorZ - 44);
+            addGem(1.8, 3.6, cursorZ - 44);
+
+            cursorZ = segEnd;
+          },
+        ];
+
+        // Handcrafted progression per level
+        if (levelNum === 1) {
+          patterns[0]();
+          patterns[1]();
+        } else if (levelNum === 2) {
+          patterns[0]();
+          patterns[1]();
+          patterns[2]();
+        } else if (levelNum === 3) {
+          patterns[0]();
+          patterns[1]();
+          patterns[2]();
+          patterns[1]();
+        } else {
+          const count = 3 + Math.min(Math.floor((levelNum - 2) * 0.6), 3);
+          for (let i = 0; i < count; i++) {
+            patterns[(i + levelNum) % patterns.length]();
+          }
+        }
+
+        // Final approach runway with triple ring bonus + finish gate
+        const endRunLen = 30;
+        addTrackSegment(cursorZ, cursorZ - endRunLen, 0);
+        addRingLine(cursorZ - 5, 6, 2.0, 0, 0, 0, currentColor);
+        addRingLine(cursorZ - 5, 4, 2.2, -2.2, -2.2, 0, COLOR_KEYS[(COLOR_KEYS.indexOf(currentColor) + 1) % 3]);
+        addRingLine(cursorZ - 5, 4, 2.2, 2.2, 2.2, 0, COLOR_KEYS[(COLOR_KEYS.indexOf(currentColor) + 2) % 3]);
+        if (keysPlaced < 3) {
+          addKey(0, 2.4, cursorZ - 16);
+          keysPlaced++;
+        }
+        addBrickWall(cursorZ - 21, [1, 2, 3], 4, 0);
+        addGem(-0.9, 2.2, cursorZ - 21);
+        addGem(0.9, 2.2, cursorZ - 21);
+
+        cursorZ -= endRunLen;
+        addFinishAndStairs(cursorZ - startGap, 0);
+
+        // Build side-view comparison animals behind staircase
+        createCompareStage(stairsEndZ - 8);
+      }
+
+      // ============================================================
+      // PARTICLES, CONFETTI & FLOATING HTML POPUPS
+      // ============================================================
+      function spawnRingBurst(pos, cssColor, count = 10) {
+        const mat = new THREE.SpriteMaterial({
+          map: sparkleTex,
+          color: new THREE.Color(cssColor),
+          transparent: true,
+          opacity: 1,
+          depthWrite: false,
+        });
+        for (let i = 0; i < count; i++) {
+          const sp = new THREE.Sprite(mat.clone());
+          sp.position.copy(pos);
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 2.2 + Math.random() * 3.8;
+          sp.scale.setScalar(0.32 + Math.random() * 0.28);
+          fxGroup.add(sp);
+          particles.push({
+            mesh: sp,
+            vx: Math.cos(angle) * spd,
+            vy: 1.5 + Math.random() * 3.2,
+            vz: Math.sin(angle) * spd,
+            life: 0.42 + Math.random() * 0.22,
+            maxLife: 0.55,
+          });
+        }
+      }
+
+      function spawnConfettiBurst(centerPos, count = 52) {
+        const palette = [0xff4d6d, 0xffd60a, 0x22c55e, 0x3b82f6, 0xf472b6, 0xa855f7, 0xff8c1a];
+        const geo = new THREE.PlaneGeometry(0.28, 0.46);
+        for (let i = 0; i < count; i++) {
+          const mat = new THREE.MeshBasicMaterial({
+            color: palette[i % palette.length],
+            side: THREE.DoubleSide,
+          });
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(
+            centerPos.x + (Math.random() - 0.5) * 6.5,
+            centerPos.y + 1.2 + Math.random() * 2.5,
+            centerPos.z + (Math.random() - 0.5) * 3.0
+          );
+          fxGroup.add(m);
+          confetti.push({
+            mesh: m,
+            vx: (Math.random() - 0.5) * 9.5,
+            vy: 5.5 + Math.random() * 8.5,
+            vz: (Math.random() - 0.5) * 6.5,
+            rx: (Math.random() - 0.5) * 14,
+            ry: (Math.random() - 0.5) * 14,
+            rz: (Math.random() - 0.5) * 14,
+            life: 2.2 + Math.random() * 1.4,
+          });
+        }
+      }
+
+      function spawnWorldPopup(text, worldPos, colorClass = "text-outline-sm", sizePx = 26, risePx = 68, dur = 0.68) {
+        const el = document.createElement("div");
+        el.className = `popup-item ${colorClass}`;
+        el.textContent = text;
+        el.style.fontSize = `${sizePx}px`;
+        popupsLayer.appendChild(el);
+        popups.push({
+          el,
+          worldPos: worldPos.clone(),
+          elapsed: 0,
+          dur,
+          risePx,
+        });
+      }
+
+      const tmpVec = new THREE.Vector3();
+      function updatePopups(dt) {
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const p = popups[i];
+          p.elapsed += dt;
+          if (p.elapsed >= p.dur) {
+            p.el.remove();
+            popups.splice(i, 1);
+            continue;
+          }
+          const t = p.elapsed / p.dur;
+          tmpVec.copy(p.worldPos).project(camera);
+          const sx = (tmpVec.x * 0.5 + 0.5) * window.innerWidth;
+          const sy = (-tmpVec.y * 0.5 + 0.5) * window.innerHeight - t * p.risePx;
+          p.el.style.left = `${sx}px`;
+          p.el.style.top = `${sy}px`;
+          p.el.style.opacity = String(t < 0.7 ? 1 : (1 - t) / 0.3);
+          const sc = t < 0.16 ? 0.6 + (t / 0.16) * 0.55 : 1.0;
+          p.el.style.transform = `translate(-50%, -50%) scale(${sc.toFixed(2)})`;
+        }
+      }
+
+      // ============================================================
+      // GAME STATE
+      // ============================================================
+      let gameState = STATE.WAITING;
+      let currentLevel = 1;
+      let playerX = 0;
+      let targetX = 0;
+      let playerY = 0;
+      let playerZ = 0;
+      let playerVelX = 0;
+      let playerColor = "blue";
+      let ringCount = 0;
+      let visualRingCount = 0;
+      let keysCollected = 0;
+      let gemsCollected = 0;
+      let fever = 0;          // 0..100
+      let isFever = false;
+      let feverTimer = 0;
+      let feverColorBlend = 0;
+      let runTime = 0;
+      let combo = 0;
+      let activeZipline = null;
+      let zipProgress = 0;
+      let zipSwingX = 0;
+      let zipSwingVel = 0;
+      let hitShake = 0;
+      let hitFlash = 0;
+      let stairReachedIdx = -1;
+      let stairMaxAllowedIdx = 4;
+      let compareTimer = 0;
+      let compareScoreShown = false;
+      let rainbowHue = 0;
+      let neckSwayHistory = new Float32Array(MAX_VISIBLE_RINGS);
+      let currentMultiplier = 1;
+
+      function setPlayerColor(colorKey) {
+        playerColor = colorKey;
+        if (!isFever) {
+          playerBodyMat.color.setHex(GAME_COLORS[colorKey].hex);
+        }
+      }
+
+      function updateHUD() {
+        levelBadge.textContent = String(currentLevel);
+        ringCounterEl.textContent = String(Math.max(0, Math.floor(ringCount)));
+        keyCounterEl.textContent = `${keysCollected}/3`;
+
+        const totalDist = Math.max(1, -finishLineZ);
+        const prog = Math.max(0, Math.min(1, -playerZ / totalDist));
+        progressFill.style.width = `${(prog * 100).toFixed(1)}%`;
+
+        const feverPct = isFever ? (feverTimer / 5.5) * 100 : fever;
+        feverFillEl.style.height = `${Math.max(0, Math.min(100, feverPct)).toFixed(1)}%`;
+        feverShell.classList.toggle("fever-pulse", isFever);
+      }
+
+      function triggerFeverMode() {
+        isFever = true;
+        feverTimer = 5.5;
+        fever = 100;
+        sfx.fever();
+        feverBanner.classList.remove("hidden");
+        // Retrigger animation
+        feverBanner.firstElementChild.classList.remove("fever-banner-anim");
+        void feverBanner.firstElementChild.offsetWidth;
+        feverBanner.firstElementChild.classList.add("fever-banner-anim");
+        setTimeout(() => {
+          if (!isFever) feverBanner.classList.add("hidden");
+        }, 1800);
+        spawnRingBurst(new THREE.Vector3(playerX, playerY + 2.4 + Math.min(ringCount, 30) * RING_STEP_Y, playerZ), "#fde047", 18);
+      }
+
+      function startLevel(lvl) {
+        currentLevel = lvl;
+        gameState = STATE.WAITING;
+        playerX = 0;
+        targetX = 0;
+        playerY = 0;
+        playerZ = 0;
+        playerVelX = 0;
+        ringCount = 0;
+        visualRingCount = 0;
+        keysCollected = 0;
+        gemsCollected = 0;
+        fever = 0;
+        isFever = false;
+        feverTimer = 0;
+        combo = 0;
+        activeZipline = null;
+        hitShake = 0;
+        hitFlash = 0;
+        stairReachedIdx = -1;
+        compareTimer = 0;
+        compareScoreShown = false;
+        neckSwayHistory.fill(0);
+        setPlayerColor("blue");
+
+        buildLevel(currentLevel);
+        compareGroup.visible = false;
+        levelGroup.visible = true;
+        playerRoot.visible = true;
+        playerRoot.position.set(0, 0, 0);
+        runnerPivot.rotation.set(0, 0, 0);
+        runnerPivot.position.set(0, 0, 0);
+
+        hudTop.classList.remove("hidden");
+        feverWidget.classList.remove("hidden");
+        swipeHint.classList.remove("hidden");
+        feverBanner.classList.add("hidden");
+        overlayPass.classList.add("hidden");
+        overlayFail.classList.add("hidden");
+        speedLines.classList.remove("active");
+        updateHUD();
+      }
+
+      function beginRun() {
+        if (gameState !== STATE.WAITING) return;
+        sfx.unlock();
+        gameState = STATE.RUNNING;
+        swipeHint.classList.add("hidden");
+      }
+
+      // ============================================================
+      // INPUT CONTROLS (Touch drag, Mouse drag, A/D, Arrow keys)
+      // ============================================================
+      let isDragging = false;
+      let lastPointerX = 0;
+      const keysPressed = { left: false, right: false };
+
+      function getDragSensitivity() {
+        const w = Math.max(320, window.innerWidth);
+        return (TRACK_WIDTH * 1.18) / Math.min(w, 540);
+      }
+
+      renderer.domElement.addEventListener("pointerdown", (e) => {
+        if (gameState === STATE.PASSED || gameState === STATE.FAILED) return;
+        sfx.unlock();
+        isDragging = true;
+        lastPointerX = e.clientX;
+        if (gameState === STATE.WAITING) beginRun();
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - lastPointerX;
+        lastPointerX = e.clientX;
+        const sens = getDragSensitivity();
+        targetX = Math.max(-PLAYER_BOUND_X, Math.min(PLAYER_BOUND_X, targetX + dx * sens));
+      });
+
+      window.addEventListener("pointerup", () => { isDragging = false; });
+      window.addEventListener("pointercancel", () => { isDragging = false; });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+          keysPressed.left = true;
+          if (gameState === STATE.WAITING) beginRun();
+        }
+        if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+          keysPressed.right = true;
+          if (gameState === STATE.WAITING) beginRun();
+        }
+        if ((e.key === "Enter" || e.key === " ") && gameState === STATE.PASSED) {
+          startLevel(currentLevel + 1);
+        }
+        if ((e.key === "Enter" || e.key === " ") && gameState === STATE.FAILED) {
+          startLevel(currentLevel);
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keysPressed.left = false;
+        if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keysPressed.right = false;
+      });
+
+      btnNext.addEventListener("click", () => {
+        sfx.unlock();
+        startLevel(currentLevel + 1);
+      });
+      btnRetry.addEventListener("click", () => {
+        sfx.unlock();
+        startLevel(currentLevel);
+      });
+
+      // ============================================================
+      // RESPONSIVE RESIZE
+      // ============================================================
+      function handleResize() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        camera.aspect = w / h;
+        // Adjust FOV gently so portrait phones see the full track width cleanly
+        if (camera.aspect < 0.72) {
+          camera.fov = 66;
+        } else if (camera.aspect < 1.0) {
+          camera.fov = 60;
+        } else {
+          camera.fov = 54;
+        }
+        camera.updateProjectionMatrix();
+      }
+      window.addEventListener("resize", handleResize);
+      handleResize();
+
+      // ============================================================
+      // DAMAGE / FAIL HELPER
+      // ============================================================
+      function applyObstacleHit(lossAmount, hitPos) {
+        if (isFever) {
+          // Invulnerable sparkle smash during Fever Mode!
+          spawnRingBurst(hitPos, "#facc15", 10);
+          return;
+        }
+        sfx.hit();
+        hitShake = 0.38;
+        hitFlash = 0.28;
+        combo = 0;
+
+        if (ringCount <= 0) {
+          gameState = STATE.FAILED;
+          sfx.fail();
+          speedLines.classList.remove("active");
+          overlayFail.classList.remove("hidden");
+          return;
+        }
+        const lost = Math.min(ringCount, lossAmount);
+        ringCount -= lost;
+        spawnWorldPopup(`-${lost}`, hitPos, "text-outline-sm text-red-400", 28, 60, 0.7);
+        spawnRingBurst(hitPos, "#ff5f52", 12);
+
+        if (ringCount <= 0 && lossAmount >= 4) {
+          gameState = STATE.FAILED;
+          sfx.fail();
+          speedLines.classList.remove("active");
+          overlayFail.classList.remove("hidden");
+        }
+      }
+
+      // ============================================================
+      // MAIN UPDATE LOOP
+      // ============================================================
+      let lastTime = performance.now();
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
+        lastTime = now;
+        runTime += dt;
+
+        // Animate caustic water ripples continuously!
+        waterTex.offset.y -= dt * 0.22;
+        waterTex.offset.x = Math.sin(runTime * 0.7) * 0.04;
+
+        // Fever color transition (sky, fog, rails, city buildings)
+        const targetBlend = isFever ? 1 : 0;
+        feverColorBlend += (targetBlend - feverColorBlend) * Math.min(1, dt * 4.5);
+        scene.background.lerpColors(NORMAL_SKY_COLOR, FEVER_SKY_COLOR, feverColorBlend);
+        scene.fog.color.lerpColors(NORMAL_FOG_COLOR, FEVER_FOG_COLOR, feverColorBlend);
+        railMat.color.lerpColors(NORMAL_RAIL_COLOR, FEVER_RAIL_COLOR, feverColorBlend);
+        cityMat.color.lerpColors(NORMAL_CITY_COLOR, FEVER_CITY_COLOR, feverColorBlend);
+        zipRailMat.color.setHex(isFever ? 0x18e0ff : 0xffbe1f);
+
+        if (isFever) {
+          rainbowHue = (rainbowHue + dt * 1.1) % 1;
+          playerBodyMat.color.setHSL((rainbowHue + 0.22) % 1, 0.88, 0.56);
+          if (gameState === STATE.RUNNING || gameState === STATE.ZIPLINE) {
+            feverTimer -= dt;
+            if (feverTimer <= 0) {
+              isFever = false;
+              fever = 0;
+              feverBanner.classList.add("hidden");
+              playerBodyMat.color.setHex(GAME_COLORS[playerColor].hex);
+            }
+          }
+        } else if (hitFlash > 0) {
+          hitFlash -= dt;
+          playerBodyMat.color.setHex(hitFlash > 0.14 ? 0xffffff : 0xff4d4d);
+          if (hitFlash <= 0) playerBodyMat.color.setHex(GAME_COLORS[playerColor].hex);
+        }
+
+        // Keyboard steering
+        const keySpeed = 9.5;
+        if (keysPressed.left) targetX -= keySpeed * dt;
+        if (keysPressed.right) targetX += keySpeed * dt;
+        targetX = Math.max(-PLAYER_BOUND_X, Math.min(PLAYER_BOUND_X, targetX));
+
+        // Base forward speed scales gently with level
+        const baseSpeed = 14.5 + Math.min(currentLevel - 1, 6) * 0.85;
+        const speed = isFever ? baseSpeed * 1.38 : baseSpeed;
+
+        // Swinging pole arm hazards
+        for (const p of poleHazards) {
+          if (p.swing) {
+            p.armPivot.rotation.y = Math.sin(runTime * p.swingSpeed + p.phase) * p.swingAmp;
+          }
+        }
+
+        // Bob/rotate collectibles
+        for (const c of collectibles) {
+          if (c.taken) continue;
+          if (c.type === "gem") {
+            c.mesh.rotation.y += dt * 2.4;
+            c.mesh.position.y = c.y + Math.sin(runTime * 3.4 + c.bobPhase) * 0.16;
+          } else if (c.type === "key") {
+            c.mesh.rotation.y += dt * 2.2;
+            c.mesh.position.y = c.y + Math.sin(runTime * 2.8 + c.bobPhase) * 0.18;
+          } else if (c.type === "ring") {
+            c.mesh.position.y = c.y + Math.sin(runTime * 3.0 + c.bobPhase) * 0.04;
+          }
+        }
+
+        // State machine
+        if (gameState === STATE.WAITING) {
+          // Gentle idle breathing
+          runnerPivot.rotation.y = 0;
+          leftArm.rotation.x = Math.sin(runTime * 3) * 0.08;
+          rightArm.rotation.x = -Math.sin(runTime * 3) * 0.08;
+          leftLeg.rotation.x = 0.12;
+          rightLeg.rotation.x = -0.12;
+          speedLines.classList.remove("active");
+        } else if (gameState === STATE.RUNNING) {
+          playerZ -= speed * dt;
+          const prevX = playerX;
+          playerX += (targetX - playerX) * Math.min(1, dt * 13);
+          playerVelX = (playerX - prevX) / dt;
+
+          // Subtle energetic run cycle
+          const stride = runTime * (isFever ? 22 : 16.5);
+          leftArm.rotation.x = Math.sin(stride) * 0.85;
+          rightArm.rotation.x = -Math.sin(stride) * 0.85;
+          leftLeg.rotation.x = -Math.sin(stride) * 0.72;
+          rightLeg.rotation.x = Math.sin(stride) * 0.72;
+          runnerPivot.position.y = Math.abs(Math.sin(stride)) * 0.09;
+          runnerPivot.rotation.z = THREE.MathUtils.clamp(-playerVelX * 0.025, -0.22, 0.22);
+          runnerPivot.rotation.x = 0.06;
+          trailCone.visible = true;
+
+          speedLines.classList.toggle("active", isFever);
+
+          // Enter zipline check
+          for (const z of ziplines) {
+            if (!z.grabbed && playerZ <= z.startZ && playerZ >= z.endZ + 1) {
+              z.grabbed = true;
+              z.waitPulley.visible = false;
+              activeZipline = z;
+              activeSling.visible = true;
+              gameState = STATE.ZIPLINE;
+              zipProgress = 0;
+              zipSwingX = playerX * 0.5;
+              zipSwingVel = playerVelX * 0.6;
+              sfx.zipline();
+              break;
+            }
+          }
+
+          // Color gate collisions
+          for (const g of colorGates) {
+            if (g.triggered) continue;
+            if (Math.abs(playerZ - g.z) < 0.75 && playerX >= g.minX && playerX <= g.maxX) {
+              g.triggered = true;
+              setPlayerColor(g.color);
+              sfx.gate();
+              spawnRingBurst(new THREE.Vector3(playerX, playerY + 2.2, g.z), GAME_COLORS[g.color].css, 14);
+              // Hide sibling gates on same z cleanly
+              for (const og of colorGates) {
+                if (Math.abs(og.z - g.z) < 0.2) og.triggered = true;
+              }
+            }
+          }
+
+          // Collectible collisions
+          for (const c of collectibles) {
+            if (c.taken) continue;
+            const dz = Math.abs(playerZ - c.z);
+            const dx = Math.abs(playerX - c.x);
+            if (c.type === "ring") {
+              const hitDz = isFever ? 1.38 : 1.08;
+              const hitDx = isFever ? 1.2 : 0.96;
+              if (dz < hitDz && dx < hitDx) {
+                c.taken = true;
+                c.mesh.visible = false;
+                if (c.color === playerColor || isFever) {
+                  ringCount++;
+                  combo++;
+                  sfx.ringMatch(combo);
+                  if (!isFever) {
+                    fever = Math.min(100, fever + 4.8);
+                    if (fever >= 100) triggerFeverMode();
+                  }
+                  const topY = playerY + 1.9 + Math.min(ringCount, 55) * RING_STEP_Y;
+                  spawnRingBurst(new THREE.Vector3(playerX, topY, playerZ), isFever ? "#fde047" : GAME_COLORS[c.color].css, 7);
+                  spawnWorldPopup("+1", new THREE.Vector3(playerX, Math.min(topY - 1.2, playerY + 3.2), playerZ), "text-outline-sm", 25, 62, 0.56);
+                } else {
+                  sfx.ringMiss();
+                  combo = 0;
+                  if (ringCount > 0) {
+                    ringCount = Math.max(0, ringCount - 1);
+                    spawnWorldPopup("-1", new THREE.Vector3(playerX, playerY + 2.8, playerZ), "text-outline-sm text-orange-300", 24, 54, 0.58);
+                  } else {
+                    applyObstacleHit(1, new THREE.Vector3(playerX, playerY + 2.0, playerZ));
+                  }
+                  spawnRingBurst(new THREE.Vector3(c.x, c.y, c.z), GAME_COLORS[c.color].css, 6);
+                }
+              }
+            } else if (c.type === "gem") {
+              if (dz < 1.35 && dx < 1.28) {
+                c.taken = true;
+                c.mesh.visible = false;
+                gemsCollected++;
+                sfx.gem();
+                if (!isFever) fever = Math.min(100, fever + 2.5);
+                spawnRingBurst(new THREE.Vector3(c.x, c.y, c.z), "#c084fc", 8);
+              }
+            } else if (c.type === "key") {
+              if (dz < 1.4 && dx < 1.3) {
+                c.taken = true;
+                c.mesh.visible = false;
+                keysCollected = Math.min(3, keysCollected + 1);
+                sfx.key();
+                spawnRingBurst(new THREE.Vector3(c.x, c.y, c.z), "#facc15", 16);
+              }
+            }
+          }
+
+          // Brick wall collisions
+          for (const w of brickWalls) {
+            if (w.hit) continue;
+            if (Math.abs(playerZ - w.z) < 0.88 && playerX >= w.minX - 0.1 && playerX <= w.maxX + 0.1) {
+              w.hit = true;
+              for (const m of w.meshes) m.visible = false;
+              spawnRingBurst(new THREE.Vector3(playerX, playerY + 2.2, w.z), "#f87171", 16);
+              spawnRingBurst(new THREE.Vector3(playerX, playerY + 3.4, w.z), "#ff9e8f", 10);
+              applyObstacleHit(5, new THREE.Vector3(playerX, playerY + 2.4, w.z));
+              if (!isFever) playerZ += 2.6; // Crisp bounce-back
+            }
+          }
+
+          // Pole arm collisions
+          for (const p of poleHazards) {
+            if (p.hit) continue;
+            if (Math.abs(playerZ - p.z) < 0.72) {
+              const armDir = -p.side * Math.cos(p.armPivot.rotation.y);
+              const tipX = p.poleX + armDir * p.armLen;
+              const minX = Math.min(p.poleX, tipX);
+              const maxX = Math.max(p.poleX, tipX);
+              if (playerX >= minX - 0.2 && playerX <= maxX + 0.2 && ringCount >= 1) {
+                p.hit = true;
+                applyObstacleHit(3, new THREE.Vector3(playerX, playerY + 2.8, p.z));
+              }
+            }
+          }
+
+          // Check finish line transition -> STAIRS!
+          if (playerZ <= finishLineZ) {
+            gameState = STATE.STAIRS;
+            activeSling.visible = false;
+            trailCone.visible = false;
+            targetX = 0;
+            stairReachedIdx = -1;
+            // Ring count determines how high up the multiplier staircase you climb
+            if (ringCount >= 40) stairMaxAllowedIdx = 4;
+            else if (ringCount >= 28) stairMaxAllowedIdx = 3;
+            else if (ringCount >= 18) stairMaxAllowedIdx = 2;
+            else if (ringCount >= 10) stairMaxAllowedIdx = 1;
+            else stairMaxAllowedIdx = 0;
+            currentMultiplier = STAIRS_MULTIPLIERS[stairMaxAllowedIdx];
+            spawnConfettiBurst(new THREE.Vector3(0, playerY + 2.2, finishLineZ - 2), 68);
+          }
+        } else if (gameState === STATE.ZIPLINE && activeZipline) {
+          speedLines.classList.add("active");
+          const gapLen = Math.abs(activeZipline.endZ - activeZipline.startZ);
+          const zipSpeed = isFever ? 27 : 21.5;
+          zipProgress += (zipSpeed * dt) / gapLen;
+          playerZ = THREE.MathUtils.lerp(activeZipline.startZ, activeZipline.endZ, Math.min(1, zipProgress));
+
+          // Pendulum horizontal steering while hanging!
+          const desiredX = THREE.MathUtils.clamp(targetX, -PLAYER_BOUND_X, PLAYER_BOUND_X);
+          const springForce = (desiredX - zipSwingX) * 18.0;
+          zipSwingVel = (zipSwingVel + springForce * dt) * Math.exp(-4.5 * dt);
+          zipSwingX = THREE.MathUtils.clamp(zipSwingX + zipSwingVel * dt, -PLAYER_BOUND_X, PLAYER_BOUND_X);
+          playerX = zipSwingX;
+
+          // Position trolley pulley on overhead rail & dynamically connect sling to player's head!
+          const headHeight = 2.0 + Math.min(ringCount, MAX_VISIBLE_RINGS) * RING_STEP_Y;
+          const desiredRailY = Math.max(activeZipline.railY, headHeight + 2.35);
+          activeZipline.railMesh.position.y += (desiredRailY - activeZipline.railMesh.position.y) * Math.min(1, dt * 10);
+          const pulleyY = activeZipline.railMesh.position.y;
+          const headWorldY = pulleyY - 1.9;
+          playerY = headWorldY - headHeight;
+
+          activeSling.position.set(0, pulleyY, playerZ);
+          activeSling.rotation.set(0, 0, 0);
+          pulleySphere.position.set(0, 0, 0);
+          // Place triangular loop right over player head and stretch ropes from center pulley!
+          const slingDx = zipSwingX;
+          const slingDy = -1.75;
+          slingLoop.position.set(slingDx, slingDy, 0);
+          const ropeLen = Math.hypot(slingDx, slingDy);
+          ropeL.scale.set(1, ropeLen, 1);
+          ropeR.scale.set(1, ropeLen, 1);
+          const baseAngL = Math.atan2(slingDx - 0.28, -slingDy);
+          const baseAngR = Math.atan2(slingDx + 0.28, -slingDy);
+          ropeL.position.set((slingDx - 0.28) * 0.5, slingDy * 0.5, 0);
+          ropeR.position.set((slingDx + 0.28) * 0.5, slingDy * 0.5, 0);
+          ropeL.rotation.z = baseAngL;
+          ropeR.rotation.z = baseAngR;
+
+          const swingAngle = Math.atan2(zipSwingX, 5.2);
+          runnerPivot.rotation.z = THREE.MathUtils.clamp(-swingAngle * 0.14, -0.1, 0.1);
+          runnerPivot.rotation.x = 0.08 + Math.sin(runTime * 5) * 0.02;
+          leftLeg.rotation.x = 0.35;
+          rightLeg.rotation.x = 0.52;
+          leftArm.rotation.x = -0.35;
+          rightArm.rotation.x = -0.35;
+          trailCone.visible = true;
+
+          // Collect gems mid-air while swinging across!
+          for (const c of collectibles) {
+            if (c.taken || c.type !== "gem") continue;
+            // Zipline gems follow player cleanly; also allow grabbing near the hanging torso/legs!
+            if (Math.abs(playerZ - c.z) < 2.3 && Math.abs(playerX - c.x) < 2.35) {
+              c.taken = true;
+              c.mesh.visible = false;
+              gemsCollected++;
+              sfx.gem();
+              spawnRingBurst(new THREE.Vector3(c.x, c.y, c.z), "#d8b4fe", 9);
+            }
+          }
+
+          if (zipProgress >= 1) {
+            activeSling.visible = false;
+            activeZipline = null;
+            playerY = 0;
+            runnerPivot.rotation.x = 0;
+            runnerPivot.rotation.z = 0;
+            gameState = STATE.RUNNING;
+          }
+        } else if (gameState === STATE.STAIRS) {
+          isFever = false;
+          speedLines.classList.remove("active");
+          playerX += (0 - playerX) * Math.min(1, dt * 8);
+          const climbSpeed = 13.5;
+          playerZ -= climbSpeed * dt;
+
+          const stride = runTime * 18;
+          leftArm.rotation.x = Math.sin(stride) * 0.7;
+          rightArm.rotation.x = -Math.sin(stride) * 0.7;
+          leftLeg.rotation.x = -Math.sin(stride) * 0.65;
+          rightLeg.rotation.x = Math.sin(stride) * 0.65;
+          runnerPivot.rotation.set(0.05, 0, 0);
+
+          let targetStepY = 0;
+          for (const st of stairsSteps) {
+            if (playerZ <= st.z && playerZ >= st.endZ) {
+              targetStepY = st.y;
+              if (!st.triggered) {
+                st.triggered = true;
+                stairReachedIdx = st.stepIndex;
+                sfx.step(st.stepIndex);
+                spawnConfettiBurst(new THREE.Vector3(0, st.y + 1.5, st.z - 1.5), 42);
+                spawnWorldPopup(
+                  `x${st.mult.toFixed(1).replace(".", ",")}`,
+                  new THREE.Vector3(playerX + 1.6, st.y + 2.4, playerZ),
+                  "text-outline-sm text-pink-300",
+                  30,
+                  52,
+                  0.85
+                );
+              }
+            }
+          }
+          if (playerZ < stairsEndZ) {
+            targetStepY = STAIRS_MULTIPLIERS.length * 1.65;
+          }
+          playerY += (targetStepY - playerY) * Math.min(1, dt * 12);
+
+          // Stop cleanly on max reached step and enter side-view height comparison!
+          const stopZ = stairsSteps[stairMaxAllowedIdx]
+            ? stairsSteps[stairMaxAllowedIdx].endZ + 1.6
+            : stairsEndZ;
+          if (playerZ <= stopZ) {
+            gameState = STATE.COMPARE;
+            compareTimer = 0;
+            compareScoreShown = false;
+            levelGroup.visible = false;
+            compareGroup.visible = true;
+            hudTop.classList.add("hidden");
+            feverWidget.classList.add("hidden");
+            playerX = 0;
+            playerY = 0;
+            playerZ = stairsEndZ - 8;
+            runnerPivot.rotation.set(0, -Math.PI * 0.42, 0); // face side-view animals on right
+            leftArm.rotation.x = 0;
+            rightArm.rotation.x = 0;
+            leftLeg.rotation.x = 0;
+            rightLeg.rotation.x = 0;
+            trailCone.visible = false;
+            sfx.win();
+            spawnConfettiBurst(new THREE.Vector3(0, 4.5, playerZ), 75);
+          }
+        } else if (gameState === STATE.COMPARE) {
+          compareTimer += dt;
+          if (compareTimer > 0.65 && !compareScoreShown) {
+            compareScoreShown = true;
+            const bonus = Math.round(Math.max(10, ringCount) * currentMultiplier + gemsCollected * 10);
+            spawnWorldPopup(`+${bonus}`, new THREE.Vector3(0, 3.8, playerZ + 0.6), "text-outline", 38, 42, 1.5);
+            spawnRingBurst(new THREE.Vector3(0, 3.5 + Math.min(ringCount, 30) * RING_STEP_Y, playerZ), "#fbbf24", 24);
+          }
+          if (compareTimer > 2.9 && overlayPass.classList.contains("hidden")) {
+            overlayPass.classList.remove("hidden");
+          }
+        }
+
+        // Update player root position
+        playerRoot.position.set(playerX, playerY, playerZ);
+
+        // Smooth visual ring stack + flexible spine sway
+        visualRingCount += (ringCount - visualRingCount) * Math.min(1, dt * 16);
+        const displayCount = Math.min(MAX_VISIBLE_RINGS, Math.round(visualRingCount));
+
+        // Propagate horizontal velocity sway up the neck stack (like flexible rubber rings!)
+        neckSwayHistory[0] = gameState === STATE.COMPARE ? 0 : -playerVelX * 0.015;
+        for (let i = MAX_VISIBLE_RINGS - 1; i >= 1; i--) {
+          neckSwayHistory[i] += (neckSwayHistory[i - 1] - neckSwayHistory[i]) * Math.min(1, dt * 18);
+        }
+
+        let accumSwayX = 0;
+        for (let i = 0; i < MAX_VISIBLE_RINGS; i++) {
+          const rm = stackRingPool[i];
+          if (i < displayCount) {
+            rm.visible = true;
+            accumSwayX += neckSwayHistory[i] * 0.42;
+            const clampedSway = THREE.MathUtils.clamp(accumSwayX, -0.75, 0.75);
+            rm.position.set(clampedSway, 1.88 + i * RING_STEP_Y, 0);
+            rm.rotation.z = THREE.MathUtils.clamp(-neckSwayHistory[i] * 0.9, -0.25, 0.25);
+          } else {
+            rm.visible = false;
+          }
+        }
+
+        // Sit head right on top of the ring stack!
+        headGroup.position.set(
+          THREE.MathUtils.clamp(accumSwayX * 0.65, -0.75, 0.75),
+          1.92 + displayCount * RING_STEP_Y,
+          0
+        );
+
+        // Move directional shadow light & horizon backdrop along with player
+        dirLight.position.set(playerX + 18, playerY + 36, playerZ + 18);
+        dirLight.target.position.set(playerX, playerY, playerZ - 12);
+        skylineBackdrop.position.z = playerZ;
+
+        // Smooth camera tracking (subtly pulls back and tilts up as neck grows taller!)
+        const stackHeight = displayCount * RING_STEP_Y;
+        const heightLift = Math.min(stackHeight * 0.52, 8.5);
+        const heightBack = Math.min(stackHeight * 0.42, 6.8);
+
+        if (gameState === STATE.COMPARE) {
+          // Side-by-side comparison pan across Giraffe (4), T-Rex (6), Moai (9)!
+          const panT = Math.min(1, compareTimer / 2.2);
+          const easeT = panT * panT * (3 - 2 * panT);
+          const camX = THREE.MathUtils.lerp(1.5, 9.6, easeT);
+          const camY = 5.2 + Math.min(stackHeight * 0.22, 3.2);
+          const camZ = playerZ + 19.5 + Math.min(stackHeight * 0.25, 5.5);
+          camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 4.5));
+          camera.lookAt(camX - 0.8, 3.9 + Math.min(stackHeight * 0.22, 2.8), playerZ);
+        } else if (gameState === STATE.ZIPLINE) {
+          const desiredCam = new THREE.Vector3(
+            playerX * 0.35,
+            playerY + 7.2 + heightLift * 0.65,
+            playerZ + 12.8 + heightBack * 0.7
+          );
+          camera.position.lerp(desiredCam, Math.min(1, dt * 6));
+          camera.lookAt(playerX * 0.35, playerY + 2.8 + heightLift * 0.45, playerZ - 10);
+        } else {
+          const shakeX = hitShake > 0 ? (Math.random() - 0.5) * hitShake * 1.4 : 0;
+          const shakeY = hitShake > 0 ? (Math.random() - 0.5) * hitShake * 1.4 : 0;
+          if (hitShake > 0) hitShake = Math.max(0, hitShake - dt * 1.6);
+
+          const aspectPush = camera.aspect < 0.75 ? 2.2 : 0;
+          const desiredCam = new THREE.Vector3(
+            playerX * 0.38 + shakeX,
+            playerY + 6.4 + heightLift + shakeY,
+            playerZ + 10.6 + heightBack + aspectPush
+          );
+          camera.position.lerp(desiredCam, Math.min(1, dt * 8));
+          camera.lookAt(
+            playerX * 0.22,
+            playerY + 1.9 + heightLift * 0.72,
+            playerZ - 12.5
+          );
+        }
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            fxGroup.remove(p.mesh);
+            p.mesh.material.dispose();
+            particles.splice(i, 1);
+            continue;
+          }
+          p.vy -= 8.5 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          const ratio = p.life / p.maxLife;
+          p.mesh.material.opacity = Math.max(0, ratio);
+          p.mesh.scale.setScalar(0.3 + ratio * 0.35);
+        }
+
+        // Update confetti strips
+        for (let i = confetti.length - 1; i >= 0; i--) {
+          const cf = confetti[i];
+          cf.life -= dt;
+          if (cf.life <= 0) {
+            fxGroup.remove(cf.mesh);
+            cf.mesh.material.dispose();
+            confetti.splice(i, 1);
+            continue;
+          }
+          cf.vy -= 10.5 * dt;
+          cf.vx *= 0.99;
+          cf.vz *= 0.99;
+          cf.mesh.position.x += cf.vx * dt;
+          cf.mesh.position.y += cf.vy * dt;
+          cf.mesh.position.z += cf.vz * dt;
+          cf.mesh.rotation.x += cf.rx * dt;
+          cf.mesh.rotation.y += cf.ry * dt;
+          cf.mesh.rotation.z += cf.rz * dt;
+        }
+
+        updatePopups(dt);
+        updateHUD();
+        renderer.render(scene, camera);
+      }
+
+      // Launch Level 1 immediately!
+      startLevel(1);
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>

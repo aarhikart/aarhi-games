@@ -1,0 +1,1937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Balloon Tower Sort 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #2f4b3b;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      touch-action: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #game-canvas.dragging {
+      cursor: grabbing;
+    }
+
+    #game-canvas.hovering-balloon {
+      cursor: pointer;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    .glass-panel {
+      background: rgba(18, 34, 26, 0.52);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.94);
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, box-shadow 0.16s ease;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      background: rgba(28, 52, 40, 0.72);
+      transform: translateY(-1px) scale(1.04);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.42;
+      pointer-events: none;
+    }
+
+    #win-overlay {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.32s ease;
+    }
+
+    #win-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #win-card {
+      transform: scale(0.86) translateY(16px);
+      transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #win-overlay.visible #win-card {
+      transform: scale(1) translateY(0);
+    }
+
+    .next-btn {
+      background: linear-gradient(135deg, #22c55e 0%, #10b981 55%, #059669 100%);
+      box-shadow: 0 10px 26px rgba(16, 185, 129, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+    }
+
+    .next-btn:hover {
+      transform: translateY(-2px) scale(1.02);
+      filter: brightness(1.06);
+    }
+
+    .next-btn:active {
+      transform: scale(0.96);
+    }
+
+    .hud-safe {
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Balloon Tower Sort 3D Game"></canvas>
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Minimal Clean Glassmorphic HUD (Zero clutter, no tutorial hand) -->
+  <header class="fixed top-0 left-0 right-0 z-20 hud-safe pointer-events-none">
+    <div class="max-w-5xl mx-auto flex items-start justify-between gap-2">
+      <!-- Top-Left: Restart & Sound -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btn-restart" class="glass-panel icon-btn" title="Restart Level" aria-label="Restart Level">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+
+        <button id="btn-sound" class="glass-panel icon-btn" title="Toggle Sound" aria-label="Toggle Sound">
+          <svg id="icon-sound-on" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="icon-sound-off" class="hidden" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Top-Center: Level Pill & Columns Counter -->
+      <div class="glass-panel rounded-full px-5 py-1.5 flex flex-col items-center leading-tight pointer-events-auto min-w-[132px]">
+        <span id="hud-level" class="text-[14px] sm:text-[15px] font-bold tracking-wider text-white">LEVEL 1</span>
+        <span id="hud-columns" class="text-[11px] font-medium tracking-wide text-emerald-200/90 mt-0.5">Columns: 11</span>
+      </div>
+
+      <!-- Top-Right: Shuffle -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btn-shuffle" class="glass-panel icon-btn" title="Shuffle Balloons" aria-label="Shuffle Balloons">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 3 21 3 21 8" />
+            <line x1="4" y1="20" x2="21" y2="3" />
+            <polyline points="21 16 21 21 16 21" />
+            <line x1="15" y1="15" x2="21" y2="21" />
+            <line x1="4" y1="4" x2="9" y2="9" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Level Passed Overlay (strictly shown when all columns are cleared) -->
+  <div id="win-overlay" class="fixed inset-0 z-40 flex items-center justify-center p-5 bg-black/35 backdrop-blur-[3px]">
+    <div id="win-card" class="glass-panel rounded-3xl px-8 py-9 w-full max-w-[320px] text-center flex flex-col items-center">
+      <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400/35 flex items-center justify-center mb-4">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+          <path d="M4 22h16" />
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+          <path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22" />
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+        </svg>
+      </div>
+      <h2 class="text-2xl font-extrabold tracking-wide text-white mb-1.5">LEVEL PASSED</h2>
+      <p id="win-subtitle" class="text-sm text-emerald-100/85 mb-7">All columns cleared!</p>
+      <button id="btn-next" class="next-btn w-full py-3.5 px-6 rounded-2xl text-white font-bold text-base tracking-wide cursor-pointer">
+        Next Level
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // CONSTANTS & EXACT PALETTE FROM REFERENCE VIDEO
+      // ============================================================
+      const STORAGE_KEY = 'balloon_tower_sort_state_v1';
+
+      const BALLOON_PALETTE = [
+        { name: 'Royal Blue',  hex: 0x0f4cf5, css: '#0f4cf5' },
+        { name: 'Sky Blue',    hex: 0x369bff, css: '#369bff' },
+        { name: 'Yellow',      hex: 0xffd508, css: '#ffd508' },
+        { name: 'Orange',      hex: 0xff6b0a, css: '#ff6b0a' },
+        { name: 'Red',         hex: 0xde141e, css: '#de141e' },
+        { name: 'Green',       hex: 0x00a850, css: '#00a850' },
+        { name: 'Olive Green', hex: 0x568410, css: '#568410' },
+        { name: 'Pink',        hex: 0xed6ed9, css: '#ed6ed9' },
+        { name: 'Purple',      hex: 0x6f1cd9, css: '#6f1cd9' },
+        { name: 'Peach',       hex: 0xf78c6d, css: '#f78c6d' },
+        { name: 'Teal',        hex: 0x06a69c, css: '#06a69c' }
+      ];
+
+      // Tight side-by-side & vertical packing matching the reference video
+      const BALLOON_TOUCH_WIDTH = 0.94;
+      const ROW_SPACING = 0.84;
+      const BASE_ROW_Y = 0.72; // Bottom knots hover right above wooden table (y = 0)
+
+      // ============================================================
+      // LOCALSTORAGE PERSISTENCE
+      // ============================================================
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { level: 1, soundEnabled: true };
+          const parsed = JSON.parse(raw);
+          const level = Number.isFinite(parsed.level) && parsed.level >= 1 ? Math.floor(parsed.level) : 1;
+          const soundEnabled = typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true;
+          return { level, soundEnabled };
+        } catch {
+          return { level: 1, soundEnabled: true };
+        }
+      }
+
+      function saveState(level, soundEnabled) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ level, soundEnabled }));
+        } catch {
+          // Ignore storage restrictions
+        }
+      }
+
+      const saved = loadState();
+      let currentLevel = saved.level;
+      let soundEnabled = saved.soundEnabled;
+
+      // ============================================================
+      // PROCEDURAL WEB AUDIO ENGINE
+      // ============================================================
+      let audioCtx = null;
+
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          audioCtx = new AudioCtx();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playSelectSound() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(530, now + 0.06);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.095);
+      }
+
+      function playDeselectSound() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(410, now);
+        osc.frequency.exponentialRampToValueAtTime(240, now + 0.065);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.075, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+
+      function playSwapSound() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(510, now + 0.075);
+        osc.frequency.exponentialRampToValueAtTime(360, now + 0.14);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.15, now + 0.016);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      }
+
+      function playBubblePop(index, total) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const ratio = index / Math.max(1, total - 1);
+        const baseFreq = 290 * Math.pow(2, ratio * 1.12);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq * 0.85, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.75, now + 0.06);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.088);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      }
+
+      function playColumnCloseSound() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          const t = now + i * 0.036;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.07, t + 0.014);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.24);
+        });
+      }
+
+      function playShuffleSound() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [300, 390, 480, 360].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const t = now + i * 0.042;
+          osc.frequency.setValueAtTime(freq, t);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.25, t + 0.048);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.085, t + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.095);
+        });
+      }
+
+      function playWinFanfare() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const t = now + i * 0.07;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.12, t + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.68);
+        });
+      }
+
+      // ============================================================
+      // DOM REFERENCES
+      // ============================================================
+      const canvas = document.getElementById('game-canvas');
+      const confettiCanvas = document.getElementById('confetti-canvas');
+      const confettiCtx = confettiCanvas.getContext('2d');
+      const hudLevel = document.getElementById('hud-level');
+      const hudColumns = document.getElementById('hud-columns');
+      const btnRestart = document.getElementById('btn-restart');
+      const btnSound = document.getElementById('btn-sound');
+      const iconSoundOn = document.getElementById('icon-sound-on');
+      const iconSoundOff = document.getElementById('icon-sound-off');
+      const btnShuffle = document.getElementById('btn-shuffle');
+      const winOverlay = document.getElementById('win-overlay');
+      const winSubtitle = document.getElementById('win-subtitle');
+      const btnNext = document.getElementById('btn-next');
+
+      function updateSoundIcon() {
+        iconSoundOn.classList.toggle('hidden', !soundEnabled);
+        iconSoundOff.classList.toggle('hidden', soundEnabled);
+      }
+
+      function updateHUD() {
+        hudLevel.textContent = `LEVEL ${currentLevel}`;
+        hudColumns.textContent = `Columns: ${columns.length}`;
+      }
+
+      updateSoundIcon();
+
+      // ============================================================
+      // THREE.JS SCENE SETUP (Crisp toon-3D glossy look matching video)
+      // ============================================================
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x2f4b3b);
+
+      const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.1, 180);
+
+      // Classic 3-point studio lighting rig for TRUE white specular highlights on glossy latex balloons
+      const hemiLight = new THREE.HemisphereLight(0xf5fbf7, 0xa8825b, 0.62);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 0.88);
+      keyLight.position.set(-5.5, 11.5, 14.0);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0xdaf7ea, 0.36);
+      rimLight.position.set(11.0, 6.5, -5.0);
+      scene.add(rimLight);
+
+      const fillLight = new THREE.DirectionalLight(0xfff4e6, 0.24);
+      fillLight.position.set(6.5, 2.5, 10.0);
+      scene.add(fillLight);
+
+      // ============================================================
+      // PROCEDURAL TEXTURES: Wood Table, Wall, Shadow Disc, Balloon Matcap
+      // ============================================================
+      function createBalloonMatcapTexture() {
+        const size = 512;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        const half = size / 2;
+
+        // 1. Deep classic rubber/latex spherical base gradient (rich depth + juicy midtones)
+        const base = ctx.createRadialGradient(half * 0.80, half * 0.72, size * 0.03, half, half, half);
+        base.addColorStop(0.00, '#ffffff');
+        base.addColorStop(0.22, '#ededed');
+        base.addColorStop(0.46, '#d0d0d0');
+        base.addColorStop(0.72, '#9c9c9c');
+        base.addColorStop(0.90, '#6a6a6a');
+        base.addColorStop(1.00, '#4d4d4d');
+        ctx.fillStyle = base;
+        ctx.fillRect(0, 0, size, size);
+
+        // 2. Subtle warm studio soft-fill dome sheen (upper-left)
+        const softFill = ctx.createRadialGradient(half * 0.68, half * 0.56, 0, half * 0.68, half * 0.56, size * 0.34);
+        softFill.addColorStop(0.0, 'rgba(255, 255, 255, 0.52)');
+        softFill.addColorStop(0.5, 'rgba(255, 255, 255, 0.14)');
+        softFill.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+        ctx.fillStyle = softFill;
+        ctx.fillRect(0, 0, size, size);
+
+        // 3. Sharp classic glossy curved window reflection (the signature real-latex shine!)
+        ctx.save();
+        ctx.translate(half * 0.62, half * 0.50);
+        ctx.rotate(-0.62);
+        // Outer crisp bloom
+        ctx.save();
+        ctx.scale(1.18, 0.56);
+        const bloom = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.15);
+        bloom.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
+        bloom.addColorStop(0.55, 'rgba(255, 255, 255, 0.32)');
+        bloom.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+        ctx.fillStyle = bloom;
+        ctx.beginPath();
+        ctx.arc(0, 0, size * 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        // Crisp inner curved specular highlight pill
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+        ctx.filter = 'blur(3.5px)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, size * 0.095, size * 0.036, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.filter = 'none';
+        ctx.restore();
+
+        // 4. Tiny sharp secondary specular glint dot beside main reflection
+        ctx.save();
+        ctx.translate(half * 0.50, half * 0.69);
+        ctx.rotate(-0.25);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.filter = 'blur(2.5px)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, size * 0.024, size * 0.015, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.filter = 'none';
+        ctx.restore();
+
+        // 5. Delicate opposite-edge Fresnel rim bounce (makes inflated rubber pop off the dark wall!)
+        const rightRim = ctx.createRadialGradient(half * 1.62, half * 0.88, 0, half * 1.56, half * 0.90, size * 0.32);
+        rightRim.addColorStop(0.0, 'rgba(255, 255, 255, 0.28)');
+        rightRim.addColorStop(0.6, 'rgba(255, 255, 255, 0.08)');
+        rightRim.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+        ctx.fillStyle = rightRim;
+        ctx.fillRect(0, 0, size, size);
+
+        // 6. Warm tabletop bounce glow on the lower front curve
+        const tableBounce = ctx.createRadialGradient(half * 1.04, half * 1.72, 0, half * 1.04, half * 1.68, size * 0.34);
+        tableBounce.addColorStop(0.0, 'rgba(255, 248, 232, 0.30)');
+        tableBounce.addColorStop(1.0, 'rgba(255, 248, 232, 0.0)');
+        ctx.fillStyle = tableBounce;
+        ctx.fillRect(0, 0, size, size);
+
+        // 7. Crisp tight vignette at outermost silhouette edge for plump glossy volume
+        const edgeShade = ctx.createRadialGradient(half, half, half * 0.72, half, half, half);
+        edgeShade.addColorStop(0.0, 'rgba(0, 0, 0, 0.0)');
+        edgeShade.addColorStop(1.0, 'rgba(0, 0, 0, 0.22)');
+        ctx.fillStyle = edgeShade;
+        ctx.fillRect(0, 0, size, size);
+
+        const tex = new THREE.CanvasTexture(c);
+        // LinearEncoding keeps classic colors hyper-vibrant without double-gamma washout!
+        tex.encoding = THREE.LinearEncoding;
+        return tex;
+      }
+
+      function createWoodTexture() {
+        const w = 1024;
+        const h = 512;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+
+        // Classic rich warm natural oak/honey tabletop
+        const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
+        baseGrad.addColorStop(0.0, '#b9936a');
+        baseGrad.addColorStop(0.35, '#c9a47a');
+        baseGrad.addColorStop(0.75, '#bfa078');
+        baseGrad.addColorStop(1.0, '#9e7c56');
+        ctx.fillStyle = baseGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        const planks = 7;
+        const plankH = h / planks;
+        for (let p = 0; p < planks; p++) {
+          const y0 = p * plankH;
+          const tint = (p % 2 === 0 ? 1 : -1) * (5 + (p * 7) % 8);
+          ctx.fillStyle = `rgba(${168 + tint}, ${126 + tint}, ${84 + tint}, 0.24)`;
+          ctx.fillRect(0, y0, w, plankH);
+
+          // Fine organic oak wood-grain lines
+          for (let i = 0; i < 42; i++) {
+            const ly = y0 + (i / 42) * plankH;
+            const alpha = 0.045 + Math.random() * 0.095;
+            ctx.strokeStyle = i % 3 === 0 ? `rgba(88, 56, 28, ${alpha})` : `rgba(244, 224, 192, ${alpha * 0.72})`;
+            ctx.lineWidth = 0.9 + Math.random() * 2.0;
+            ctx.beginPath();
+            const phase = Math.random() * Math.PI * 2;
+            const amp = 1.0 + Math.random() * 4.2;
+            const freq = 0.007 + Math.random() * 0.014;
+            for (let x = 0; x <= w; x += 20) {
+              const y = ly + Math.sin(x * freq + phase) * amp;
+              if (x === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          }
+
+          // Subtle micro grain fiber pores
+          for (let s = 0; s < 140; s++) {
+            const sx = Math.random() * w;
+            const sy = y0 + Math.random() * plankH;
+            ctx.fillStyle = 'rgba(84, 52, 24, 0.08)';
+            ctx.fillRect(sx, sy, 8 + Math.random() * 22, 1);
+          }
+
+          // Beveled plank groove seam
+          ctx.fillStyle = 'rgba(72, 46, 22, 0.34)';
+          ctx.fillRect(0, y0, w, 2.0);
+          ctx.fillStyle = 'rgba(255, 240, 214, 0.22)';
+          ctx.fillRect(0, y0 + 2.0, w, 1.3);
+        }
+
+        // Subtle organic wood knots
+        for (let k = 0; k < 5; k++) {
+          const kx = 90 + Math.random() * (w - 180);
+          const ky = 40 + Math.random() * (h - 80);
+          const rx = 24 + Math.random() * 42;
+          const ry = 5 + Math.random() * 6;
+          const grad = ctx.createRadialGradient(kx, ky, 1, kx, ky, rx);
+          grad.addColorStop(0, 'rgba(84, 54, 28, 0.26)');
+          grad.addColorStop(1, 'rgba(84, 54, 28, 0)');
+          ctx.save();
+          ctx.translate(kx, ky);
+          ctx.scale(1, ry / rx);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(0, 0, rx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2.0, 1.4);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createWallTexture() {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        // Classic studio deep forest-green wall with warm soft center spotlight halo
+        const base = ctx.createLinearGradient(0, 0, 0, 512);
+        base.addColorStop(0.0, '#1e382b');
+        base.addColorStop(0.55, '#2b4d3c');
+        base.addColorStop(1.0, '#223d2f');
+        ctx.fillStyle = base;
+        ctx.fillRect(0, 0, 1024, 512);
+
+        const spot = ctx.createRadialGradient(512, 240, 30, 512, 240, 420);
+        spot.addColorStop(0.0, 'rgba(116, 168, 134, 0.34)');
+        spot.addColorStop(0.45, 'rgba(72, 118, 92, 0.16)');
+        spot.addColorStop(1.0, 'rgba(14, 28, 22, 0.26)');
+        ctx.fillStyle = spot;
+        ctx.fillRect(0, 0, 1024, 512);
+
+        // Ultra-subtle classic vertical wainscot/matte plaster sheen texture
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.015)';
+        for (let i = 0; i < 40; i++) {
+          ctx.fillRect(i * 26, 0, 1.5, 512);
+        }
+        for (let n = 0; n < 3500; n++) {
+          const x = Math.random() * 1024;
+          const y = Math.random() * 512;
+          ctx.fillStyle = n % 2 === 0 ? 'rgba(255,255,255,0.014)' : 'rgba(0,0,0,0.018)';
+          ctx.fillRect(x, y, 2, 2);
+        }
+
+        // Subtle dark corner studio vignette
+        const vig = ctx.createRadialGradient(512, 256, 200, 512, 256, 590);
+        vig.addColorStop(0.0, 'rgba(0, 0, 0, 0.0)');
+        vig.addColorStop(1.0, 'rgba(8, 18, 14, 0.38)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, 1024, 512);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function createShadowDiscTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        const grad = ctx.createRadialGradient(128, 128, 16, 128, 128, 124);
+        grad.addColorStop(0.0, 'rgba(28, 16, 6, 0.44)');
+        grad.addColorStop(0.56, 'rgba(34, 20, 8, 0.34)');
+        grad.addColorStop(0.80, 'rgba(42, 26, 12, 0.14)');
+        grad.addColorStop(1.0, 'rgba(42, 26, 12, 0.0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 256);
+        return new THREE.CanvasTexture(c);
+      }
+
+      // Soft muted classic studio wall right behind the table edge
+      const wallMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(140, 80),
+        new THREE.MeshBasicMaterial({ map: createWallTexture(), depthWrite: false })
+      );
+      wallMesh.position.set(0, 32, -6.5);
+      scene.add(wallMesh);
+
+      // Subtle classic dark-wood baseboard trim separating wall and tabletop cleanly
+      const baseboardMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(140, 0.55, 0.35),
+        new THREE.MeshStandardMaterial({ color: 0x3b2a1d, roughness: 0.72, metalness: 0.04 })
+      );
+      baseboardMesh.position.set(0, 0.275, -6.35);
+      scene.add(baseboardMesh);
+
+      // Classic warm-oak tabletop ending cleanly at the baseboard trim
+      const tableMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(140, 26),
+        new THREE.MeshStandardMaterial({ map: createWoodTexture(), roughness: 0.82, metalness: 0.0 })
+      );
+      tableMesh.rotation.x = -Math.PI / 2;
+      tableMesh.position.set(0, 0, 6.5);
+      scene.add(tableMesh);
+
+      // Soft contact shadow directly under cylinder
+      const shadowDisc = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({ map: createShadowDiscTexture(), transparent: true, depthWrite: false })
+      );
+      shadowDisc.rotation.x = -Math.PI / 2;
+      shadowDisc.position.set(0, 0.015, 0);
+      scene.add(shadowDisc);
+
+      // Stylized leafy green plant subtly peeking on the far right edge (matches video)
+      const plantGroup = new THREE.Group();
+      scene.add(plantGroup);
+
+      function buildLeafBlade(length, width, arch, twist, colorHex) {
+        const segs = 14;
+        const positions = [];
+        const indices = [];
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const w = width * Math.sin(Math.pow(t, 0.72) * Math.PI);
+          const y = t * length * (1 - Math.abs(arch) * 0.25 * t);
+          const xCenter = Math.pow(t, 1.75) * length * arch;
+          const zCurve = Math.sin(t * Math.PI) * twist;
+          positions.push(xCenter, y, zCurve - w * 0.5);
+          positions.push(xCenter, y + w * 0.14, zCurve + 0.04);
+          positions.push(xCenter, y, zCurve + w * 0.5);
+          if (i < segs) {
+            const b = i * 3;
+            indices.push(b, b + 3, b + 1, b + 1, b + 3, b + 4, b + 1, b + 4, b + 2, b + 2, b + 4, b + 5);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        const mat = new THREE.MeshPhongMaterial({
+          color: colorHex,
+          specular: 0x2f5f2c,
+          shininess: 32,
+          side: THREE.DoubleSide
+        });
+        return new THREE.Mesh(geo, mat);
+      }
+
+      [
+        { len: 5.2, wid: 0.88, arch: -0.52, twist: 0.14, rotY: -0.18, color: 0x245d24 },
+        { len: 6.3, wid: 0.98, arch: -0.40, twist: -0.08, rotY: 0.10, color: 0x337b2f },
+        { len: 4.4, wid: 0.78, arch: -0.68, twist: 0.20, rotY: 0.28,  color: 0x1d4d1d },
+        { len: 5.0, wid: 0.84, arch: -0.25, twist: -0.15, rotY: -0.42, color: 0x2d6e2a },
+        { len: 3.9, wid: 0.72, arch: -0.76, twist: 0.10, rotY: -0.04, color: 0x215620 }
+      ].forEach((s) => {
+        const blade = buildLeafBlade(s.len, s.wid, s.arch, s.twist, s.color);
+        blade.rotation.y = s.rotY;
+        plantGroup.add(blade);
+      });
+
+      // ============================================================
+      // SHARED BALLOON GEOMETRY, MATCAP & CRISP BLACK INK OUTLINE
+      // ============================================================
+      function createBalloonGeometries() {
+        // IMPORTANT: Ordered BOTTOM -> TOP so LatheGeometry faces & normals point OUTWARD!
+        const profilePts = [
+          new THREE.Vector2(0.002, -0.708), // bottom knot tip
+          new THREE.Vector2(0.055, -0.712),
+          new THREE.Vector2(0.102, -0.698), // flared tiny bottom knot
+          new THREE.Vector2(0.088, -0.658),
+          new THREE.Vector2(0.044, -0.585), // tight knot neck
+          new THREE.Vector2(0.122, -0.520),
+          new THREE.Vector2(0.232, -0.425),
+          new THREE.Vector2(0.342, -0.308), // smooth teardrop taper
+          new THREE.Vector2(0.432, -0.185),
+          new THREE.Vector2(0.490, -0.060),
+          new THREE.Vector2(0.512,  0.065), // plump widest belly
+          new THREE.Vector2(0.502,  0.192),
+          new THREE.Vector2(0.456,  0.312),
+          new THREE.Vector2(0.365,  0.408),
+          new THREE.Vector2(0.248,  0.472),
+          new THREE.Vector2(0.115,  0.500),
+          new THREE.Vector2(0.002,  0.506)  // top crown center
+        ];
+
+        const baseGeo = new THREE.LatheGeometry(profilePts, 36);
+        baseGeo.computeVertexNormals();
+
+        // Weld/average normals across the LatheGeometry seam & poles so there is ZERO vertical crease!
+        const bPos = baseGeo.attributes.position;
+        const bNorm = baseGeo.attributes.normal;
+        const buckets = new Map();
+        for (let i = 0; i < bPos.count; i++) {
+          const key = `${bPos.getX(i).toFixed(3)},${bPos.getY(i).toFixed(3)},${bPos.getZ(i).toFixed(3)}`;
+          let b = buckets.get(key);
+          if (!b) {
+            b = { nx: 0, ny: 0, nz: 0, idxs: [] };
+            buckets.set(key, b);
+          }
+          b.nx += bNorm.getX(i);
+          b.ny += bNorm.getY(i);
+          b.nz += bNorm.getZ(i);
+          b.idxs.push(i);
+        }
+        buckets.forEach((b) => {
+          const len = Math.hypot(b.nx, b.ny, b.nz) || 1;
+          const ax = b.nx / len, ay = b.ny / len, az = b.nz / len;
+          for (let j = 0; j < b.idxs.length; j++) {
+            bNorm.setXYZ(b.idxs[j], ax, ay, az);
+          }
+        });
+        bNorm.needsUpdate = true;
+        // Put the UV seam facing inward away from front camera anyway
+        baseGeo.rotateY(Math.PI);
+
+        // Subtle crisp classic dark outline (slightly finer so glossy balloons feel truly 3D & real)
+        const outlineGeo = baseGeo.clone();
+        const pos = outlineGeo.attributes.position;
+        const norm = outlineGeo.attributes.normal;
+        const outlineThickness = 0.026;
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i);
+          const thick = y < -0.55 ? outlineThickness * 0.62 : outlineThickness;
+          pos.setXYZ(
+            i,
+            pos.getX(i) + norm.getX(i) * thick,
+            y + norm.getY(i) * thick,
+            pos.getZ(i) + norm.getZ(i) * thick
+          );
+        }
+        pos.needsUpdate = true;
+
+        return { baseGeo, outlineGeo };
+      }
+
+      const { baseGeo: BALLOON_GEO, outlineGeo: OUTLINE_GEO } = createBalloonGeometries();
+
+      const outlineMat = new THREE.MeshBasicMaterial({
+        color: 0x101713,
+        side: THREE.BackSide
+      });
+
+      const selectGlowMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        side: THREE.BackSide
+      });
+
+      // True glossy classic rubber/latex balloon materials with crisp PURE-WHITE specular reflections!
+      const colorMaterials = BALLOON_PALETTE.map((c) => new THREE.MeshPhongMaterial({
+        color: c.hex,
+        specular: 0xf4f8ff,
+        shininess: 88,
+        emissive: c.hex,
+        emissiveIntensity: 0.08
+      }));
+
+      // Tiny airy sparkle pop puffs at the top exit when a balloon clears
+      const fxGroup = new THREE.Group();
+      scene.add(fxGroup);
+      const popParticleGeo = new THREE.SphereGeometry(0.065, 8, 8);
+      const activeParticles = [];
+
+      function spawnTopPuff(worldPos, colorHex, count = 6) {
+        for (let i = 0; i < count; i++) {
+          const mat = new THREE.MeshBasicMaterial({
+            color: i % 2 === 0 ? 0xffffff : colorHex,
+            transparent: true,
+            opacity: 0.95
+          });
+          const m = new THREE.Mesh(popParticleGeo, mat);
+          m.position.copy(worldPos);
+          const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const speed = 1.2 + Math.random() * 2.1;
+          fxGroup.add(m);
+          activeParticles.push({
+            mesh: m,
+            vx: Math.cos(angle) * speed,
+            vy: 1.5 + Math.random() * 2.2,
+            vz: Math.sin(angle) * speed,
+            life: 0,
+            maxLife: 0.36 + Math.random() * 0.2,
+            scale: 0.6 + Math.random() * 0.65
+          });
+        }
+      }
+
+      // ============================================================
+      // 2D CONFETTI BURST (Level Passed)
+      // ============================================================
+      let confettiPieces = [];
+      let confettiActive = false;
+
+      function resizeConfetti() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        confettiCanvas.width = Math.floor(window.innerWidth * dpr);
+        confettiCanvas.height = Math.floor(window.innerHeight * dpr);
+        confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function launchConfetti(count = 155) {
+        confettiActive = true;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        for (let i = 0; i < count; i++) {
+          const color = BALLOON_PALETTE[i % BALLOON_PALETTE.length].css;
+          const fromLeft = i % 2 === 0;
+          confettiPieces.push({
+            x: fromLeft ? w * 0.14 + Math.random() * w * 0.2 : w * 0.66 + Math.random() * w * 0.2,
+            y: h * 0.3 + Math.random() * h * 0.18,
+            vx: (fromLeft ? 1 : -1) * (2.5 + Math.random() * 6.5) + (Math.random() - 0.5) * 4,
+            vy: -(7 + Math.random() * 9),
+            w: 7 + Math.random() * 7,
+            h: 4 + Math.random() * 6,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.26,
+            color,
+            life: 0,
+            maxLife: 140 + Math.random() * 90
+          });
+        }
+      }
+
+      function updateConfetti() {
+        if (!confettiActive && confettiPieces.length === 0) return;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        confettiCtx.clearRect(0, 0, w, h);
+        for (let i = confettiPieces.length - 1; i >= 0; i--) {
+          const p = confettiPieces[i];
+          p.life++;
+          p.vy += 0.21;
+          p.vx *= 0.99;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vRot;
+          const alpha = Math.max(0, 1 - Math.max(0, p.life - p.maxLife * 0.72) / (p.maxLife * 0.28));
+          if (p.life >= p.maxLife || p.y > h + 40) {
+            confettiPieces.splice(i, 1);
+            continue;
+          }
+          confettiCtx.save();
+          confettiCtx.translate(p.x, p.y);
+          confettiCtx.rotate(p.rot);
+          confettiCtx.globalAlpha = alpha;
+          confettiCtx.fillStyle = p.color;
+          confettiCtx.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+          confettiCtx.restore();
+        }
+        if (confettiPieces.length === 0) {
+          confettiActive = false;
+          confettiCtx.clearRect(0, 0, w, h);
+        }
+      }
+
+      // ============================================================
+      // CYLINDER TOWER STATE & LEVEL GENERATOR
+      // ============================================================
+      const towerGroup = new THREE.Group();
+      scene.add(towerGroup);
+
+      let columns = [];
+      let rowsCount = 8;
+      let currentRingRadius = 1.6;
+      let targetRingRadius = 1.6;
+      let towerRotationY = 0;
+      let towerTargetRotationY = 0;
+      let towerAngularVelocity = 0;
+
+      let nextBalloonId = 1;
+      let nextColumnId = 1;
+
+      let selected = null;
+      let isLocked = false;
+      let levelWon = false;
+
+      let activeSwaps = [];
+      let clearingBalloons = [];
+      let pendingClearQueue = [];
+      let isSlidingColumns = false;
+      let slideTimer = 0;
+      let shuffleAnim = null;
+      let invalidShake = null;
+
+      function computeRingRadius(colCount) {
+        if (colCount <= 1) return 0;
+        if (colCount === 2) return BALLOON_TOUCH_WIDTH * 0.5;
+        return BALLOON_TOUCH_WIDTH / (2 * Math.sin(Math.PI / colCount));
+      }
+
+      // Lush tall hollow cylinder tower matching the reference video from Level 1!
+      function getLevelConfig(level) {
+        let cols, rows, numColors;
+        if (level === 1) {
+          cols = 14; rows = 9; numColors = 11; // Tight packed tall ring matching the video!
+        } else if (level === 2) {
+          cols = 14; rows = 10; numColors = 11;
+        } else if (level === 3) {
+          cols = 15; rows = 10; numColors = 11;
+        } else {
+          cols = Math.min(18, 15 + Math.floor((level - 3) / 3));
+          rows = 10;
+          numColors = 11;
+        }
+        const swaps = Math.min(240, Math.round(cols * rows * 1.45 + level * 4));
+        return { cols, rows, numColors, swaps };
+      }
+
+      function createBalloonObject(colorIdx) {
+        const group = new THREE.Group();
+        const bodyMesh = new THREE.Mesh(BALLOON_GEO, colorMaterials[colorIdx]);
+        bodyMesh.userData.isBalloon = true;
+        group.add(bodyMesh);
+
+        const outlineMesh = new THREE.Mesh(OUTLINE_GEO, outlineMat);
+        group.add(outlineMesh);
+
+        const obj = {
+          id: nextBalloonId++,
+          colorIdx,
+          group,
+          bodyMesh,
+          outlineMesh,
+          colIdx: 0,
+          rowIdx: 0,
+          isClearing: false
+        };
+        bodyMesh.userData.balloonObj = obj;
+        return obj;
+      }
+
+      function disposeTowerMeshes() {
+        for (let i = towerGroup.children.length - 1; i >= 0; i--) {
+          towerGroup.remove(towerGroup.children[i]);
+        }
+        for (let i = clearingBalloons.length - 1; i >= 0; i--) {
+          const item = clearingBalloons[i];
+          if (item.mesh.parent) item.mesh.parent.remove(item.mesh);
+        }
+        for (let i = activeParticles.length - 1; i >= 0; i--) {
+          const p = activeParticles[i];
+          if (p.mesh.parent) p.mesh.parent.remove(p.mesh);
+          if (p.mesh.material) p.mesh.material.dispose();
+        }
+        clearingBalloons = [];
+        activeParticles.length = 0;
+        activeSwaps = [];
+        pendingClearQueue = [];
+        shuffleAnim = null;
+        invalidShake = null;
+        selected = null;
+        isSlidingColumns = false;
+      }
+
+      function getBalloonSlotPosition(angle, radius, rowIdx) {
+        return new THREE.Vector3(
+          Math.sin(angle) * radius,
+          BASE_ROW_Y + rowIdx * ROW_SPACING,
+          Math.cos(angle) * radius
+        );
+      }
+
+      function positionBalloonInSlot(balloon, colObj, rowIdx) {
+        const pos = getBalloonSlotPosition(colObj.angle, currentRingRadius, rowIdx);
+        balloon.group.position.copy(pos);
+        balloon.group.rotation.set(0, colObj.angle, 0);
+      }
+
+      function syncAllBalloonSlots() {
+        for (let c = 0; c < columns.length; c++) {
+          const col = columns[c];
+          for (let r = 0; r < col.balloons.length; r++) {
+            const b = col.balloons[r];
+            b.colIdx = c;
+            b.rowIdx = r;
+            if (!b.isClearing) {
+              positionBalloonInSlot(b, col, r);
+            }
+          }
+        }
+      }
+
+      function isColumnSolved(col) {
+        if (!col || col.balloons.length !== rowsCount) return false;
+        const firstColor = col.balloons[0].colorIdx;
+        for (let r = 1; r < col.balloons.length; r++) {
+          if (col.balloons[r].colorIdx !== firstColor) return false;
+        }
+        return true;
+      }
+
+      // Guaranteed-solvable generator starting from solved columns & scrambling with valid swaps
+      function generateLevel(level) {
+        disposeTowerMeshes();
+        levelWon = false;
+        isLocked = false;
+        winOverlay.classList.remove('visible');
+        confettiPieces = [];
+        confettiActive = false;
+        confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+        const cfg = getLevelConfig(level);
+        rowsCount = cfg.rows;
+        columns = [];
+
+        const paletteIndices = BALLOON_PALETTE.map((_, i) => i);
+        for (let i = paletteIndices.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [paletteIndices[i], paletteIndices[j]] = [paletteIndices[j], paletteIndices[i]];
+        }
+
+        const colorGrid = [];
+        for (let c = 0; c < cfg.cols; c++) {
+          const colorIdx = paletteIndices[c % cfg.numColors];
+          colorGrid.push(new Array(cfg.rows).fill(colorIdx));
+        }
+
+        const gridColSolved = (c) => {
+          const first = colorGrid[c][0];
+          for (let r = 1; r < cfg.rows; r++) {
+            if (colorGrid[c][r] !== first) return false;
+          }
+          return true;
+        };
+
+        // Scramble with a lively mix of mostly near-column swaps (just like the video's playable clusters!)
+        for (let s = 0; s < cfg.swaps; s++) {
+          const c1 = Math.floor(Math.random() * cfg.cols);
+          const r1 = Math.floor(Math.random() * cfg.rows);
+          const delta = Math.random() < 0.72
+            ? (Math.random() < 0.5 ? 1 : -1)
+            : (Math.random() < 0.5 ? 2 : -2);
+          const c2 = (c1 + delta + cfg.cols) % cfg.cols;
+          const r2 = Math.floor(Math.random() * cfg.rows);
+          if (colorGrid[c1][r1] !== colorGrid[c2][r2]) {
+            const tmp = colorGrid[c1][r1];
+            colorGrid[c1][r1] = colorGrid[c2][r2];
+            colorGrid[c2][r2] = tmp;
+          }
+        }
+
+        // Ensure NO column starts already solved
+        let safety = 0;
+        while (safety < 300) {
+          let solvedIdx = -1;
+          for (let c = 0; c < cfg.cols; c++) {
+            if (gridColSolved(c)) {
+              solvedIdx = c;
+              break;
+            }
+          }
+          if (solvedIdx === -1) break;
+          const targetCol = (solvedIdx + 1) % cfg.cols;
+          const r1 = Math.floor(Math.random() * cfg.rows);
+          const r2 = Math.floor(Math.random() * cfg.rows);
+          if (colorGrid[solvedIdx][r1] !== colorGrid[targetCol][r2]) {
+            const tmp = colorGrid[solvedIdx][r1];
+            colorGrid[solvedIdx][r1] = colorGrid[targetCol][r2];
+            colorGrid[targetCol][r2] = tmp;
+          }
+          safety++;
+        }
+
+        const step = (Math.PI * 2) / cfg.cols;
+        currentRingRadius = computeRingRadius(cfg.cols);
+        targetRingRadius = currentRingRadius;
+        towerRotationY = 0;
+        towerTargetRotationY = 0;
+        towerAngularVelocity = 0;
+
+        for (let c = 0; c < cfg.cols; c++) {
+          const angle = c * step;
+          const colObj = {
+            id: nextColumnId++,
+            angle,
+            targetAngle: angle,
+            balloons: []
+          };
+          for (let r = 0; r < cfg.rows; r++) {
+            const balloon = createBalloonObject(colorGrid[c][r]);
+            balloon.colIdx = c;
+            balloon.rowIdx = r;
+            colObj.balloons.push(balloon);
+            towerGroup.add(balloon.group);
+          }
+          columns.push(colObj);
+        }
+
+        syncAllBalloonSlots();
+        updateShadowDisc();
+        updateCameraFit(true);
+        updateHUD();
+        updateButtonStates();
+      }
+
+      function updateButtonStates() {
+        btnShuffle.disabled = levelWon || columns.length < 2;
+      }
+
+      function updateShadowDisc() {
+        const diameter = Math.max(2.2, (currentRingRadius + 0.92) * 2.15);
+        shadowDisc.scale.set(diameter, diameter, 1);
+      }
+
+      // ============================================================
+      // SELECTION & SWAP (Matches reference video: ANY two balloons!)
+      // ============================================================
+      function clearSelection() {
+        if (!selected) return;
+        const b = selected.balloon;
+        if (b && !b.isClearing) {
+          b.outlineMesh.material = outlineMat;
+          b.group.scale.set(1, 1, 1);
+        }
+        selected = null;
+      }
+
+      function selectBalloon(colIdx, rowIdx) {
+        clearSelection();
+        const col = columns[colIdx];
+        if (!col) return;
+        const balloon = col.balloons[rowIdx];
+        if (!balloon || balloon.isClearing) return;
+
+        selected = { colIdx, rowIdx, balloon };
+        balloon.outlineMesh.material = selectGlowMat;
+        playSelectSound();
+      }
+
+      function shortestAngleDelta(from, to) {
+        let diff = (to - from) % (Math.PI * 2);
+        if (diff > Math.PI) diff -= Math.PI * 2;
+        if (diff < -Math.PI) diff += Math.PI * 2;
+        return diff;
+      }
+
+      function startSwap(c1, r1, c2, r2) {
+        const colA = columns[c1];
+        const colB = columns[c2];
+        if (!colA || !colB) return;
+        const bA = colA.balloons[r1];
+        const bB = colB.balloons[r2];
+        if (!bA || !bB || bA === bB) return;
+
+        clearSelection();
+
+        if (bA.colorIdx === bB.colorIdx) {
+          invalidShake = { a: bA, b: bB, t: 0, duration: 0.22 };
+          playDeselectSound();
+          return;
+        }
+
+        isLocked = true;
+        playSwapSound();
+
+        // Logical swap immediately in grid
+        colA.balloons[r1] = bB;
+        colB.balloons[r2] = bA;
+        bA.colIdx = c2; bA.rowIdx = r2;
+        bB.colIdx = c1; bB.rowIdx = r1;
+
+        const posA = getBalloonSlotPosition(colA.angle, currentRingRadius, r1);
+        const posB = getBalloonSlotPosition(colB.angle, currentRingRadius, r2);
+
+        activeSwaps.push({
+          a: bA,
+          b: bB,
+          startPosA: posA,
+          endPosA: posB,
+          startPosB: posB,
+          endPosB: posA,
+          startAngleA: colA.angle,
+          endAngleA: colB.angle,
+          startAngleB: colB.angle,
+          endAngleB: colA.angle,
+          t: 0,
+          duration: 0.21,
+          colIdA: colA.id,
+          colIdB: colB.id
+        });
+      }
+
+      function checkAndTriggerClears(colIds) {
+        const uniqueIds = Array.from(new Set(colIds));
+        const toClear = [];
+        uniqueIds.forEach((id) => {
+          const idx = columns.findIndex((c) => c.id === id);
+          if (idx !== -1 && isColumnSolved(columns[idx])) toClear.push(idx);
+        });
+        if (toClear.length === 0) {
+          for (let c = 0; c < columns.length; c++) {
+            if (isColumnSolved(columns[c])) toClear.push(c);
+          }
+        }
+        if (toClear.length === 0) {
+          isLocked = false;
+          return;
+        }
+        toClear.sort((a, b) => b - a);
+        const clearIds = toClear.map((idx) => columns[idx].id);
+        pendingClearQueue = clearIds.slice(1);
+        startColumnClear(clearIds[0]);
+      }
+
+      function startColumnClear(colId) {
+        const colIdx = columns.findIndex((c) => c.id === colId);
+        if (colIdx === -1) {
+          isLocked = false;
+          return;
+        }
+        isLocked = true;
+        const col = columns[colIdx];
+        const total = col.balloons.length;
+
+        // Top-to-bottom straight-up float cascade leaving a crisp open hollow gap!
+        for (let r = total - 1; r >= 0; r--) {
+          const b = col.balloons[r];
+          b.isClearing = true;
+          b.outlineMesh.material = outlineMat;
+          const orderFromTop = total - 1 - r;
+          clearingBalloons.push({
+            balloon: b,
+            mesh: b.group,
+            startY: b.group.position.y,
+            delay: orderFromTop * 0.058,
+            t: 0,
+            duration: 0.42,
+            started: false,
+            puffed: false,
+            order: orderFromTop,
+            total,
+            colorHex: BALLOON_PALETTE[b.colorIdx].hex
+          });
+        }
+
+        columns.splice(colIdx, 1);
+        updateHUD();
+        updateButtonStates();
+      }
+
+      function recomputeColumnTargetsKeepingViewAnchored() {
+        const m = columns.length;
+        targetRingRadius = computeRingRadius(m);
+        if (m === 0) return;
+
+        const desiredFrontLocal = -towerRotationY;
+        let anchorIdx = 0;
+        let bestDiff = Infinity;
+        for (let i = 0; i < m; i++) {
+          const diff = Math.abs(shortestAngleDelta(columns[i].angle, desiredFrontLocal));
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            anchorIdx = i;
+          }
+        }
+        const anchorAngle = columns[anchorIdx].angle;
+        const step = (Math.PI * 2) / m;
+
+        for (let i = 0; i < m; i++) {
+          let offset = i - anchorIdx;
+          if (offset > m / 2) offset -= m;
+          if (offset < -m / 2) offset += m;
+          columns[i].targetAngle = anchorAngle + offset * step;
+        }
+      }
+
+      function triggerShuffle() {
+        if (isLocked || levelWon || columns.length < 2) return;
+        clearSelection();
+        isLocked = true;
+        playShuffleSound();
+
+        const pool = [];
+        for (let c = 0; c < columns.length; c++) {
+          for (let r = 0; r < rowsCount; r++) {
+            pool.push(columns[c].balloons[r].colorIdx);
+          }
+        }
+
+        for (let attempt = 0; attempt < 25; attempt++) {
+          for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+          }
+          let anySolved = false;
+          for (let c = 0; c < columns.length; c++) {
+            const base = c * rowsCount;
+            let allSame = true;
+            for (let r = 1; r < rowsCount; r++) {
+              if (pool[base + r] !== pool[base]) { allSame = false; break; }
+            }
+            if (allSame) { anySolved = true; break; }
+          }
+          if (!anySolved) break;
+        }
+
+        let p = 0;
+        for (let c = 0; c < columns.length; c++) {
+          for (let r = 0; r < rowsCount; r++) {
+            const b = columns[c].balloons[r];
+            b.colorIdx = pool[p++];
+            b.bodyMesh.material = colorMaterials[b.colorIdx];
+          }
+        }
+        shuffleAnim = { t: 0, duration: 0.34 };
+      }
+
+      function triggerLevelPassed() {
+        if (levelWon) return;
+        levelWon = true;
+        isLocked = true;
+        clearSelection();
+        updateButtonStates();
+
+        saveState(currentLevel + 1, soundEnabled);
+        winSubtitle.textContent = `Level ${currentLevel} cleared!`;
+        playWinFanfare();
+        launchConfetti(165);
+
+        setTimeout(() => {
+          winOverlay.classList.add('visible');
+        }, 260);
+      }
+
+      // ============================================================
+      // CAMERA FRAMING (Bold hero cylinder showing top hollow ring!)
+      // ============================================================
+      const cameraTargetPos = new THREE.Vector3(0, 10, 18);
+      const cameraTargetLook = new THREE.Vector3(0, 4, 0);
+      const cameraCurrentLook = new THREE.Vector3(0, 4, 0);
+
+      function computeCameraGoals() {
+        const aspect = camera.aspect;
+        const radius = Math.max(computeRingRadius(columns.length || 14), 1.5);
+        const towerHeight = BASE_ROW_Y + (rowsCount - 1) * ROW_SPACING + 0.55;
+        const towerWidth = (radius + 0.54) * 2;
+        const vFov = (camera.fov * Math.PI) / 180;
+        const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+
+        // Hero framing so the cylinder fills the center cleanly matching the reference video
+        const distV = (towerHeight * 0.66) / Math.tan(vFov / 2);
+        const distH = (towerWidth * 0.62) / Math.tan(hFov / 2);
+        const targetDist = Math.max(distV, distH, 9.6);
+
+        const lookY = towerHeight * 0.50 + 0.25;
+        // ~15° gentle elevation: clearly reveals the hollow circular top ring opening!
+        const camY = lookY + targetDist * 0.27;
+        return { targetDist, camY, lookY, hFov, radius, towerHeight };
+      }
+
+      function updateEnvironmentPlacement(goals) {
+        // Place wall right behind the rear of the cylinder so classic studio green wall fills upper ~70%
+        // and rich warm-oak tabletop fills lower ~30%
+        const backEdgeZ = -(goals.radius + 3.6);
+        wallMesh.position.set(0, 32, backEdgeZ);
+        baseboardMesh.position.set(0, 0.275, backEdgeZ + 0.15);
+        tableMesh.position.set(0, 0, backEdgeZ + 13);
+
+        const rightEdge = Math.tan(goals.hFov / 2) * (goals.targetDist + 2.5);
+        plantGroup.position.set(rightEdge * 1.02 + 0.45, 0.0, backEdgeZ + 1.2);
+        const plantScale = Math.min(1.25, Math.max(0.75, goals.targetDist / 14.5));
+        plantGroup.scale.setScalar(plantScale);
+      }
+
+      function updateCameraFit(instant = false) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / Math.max(1, h);
+        camera.updateProjectionMatrix();
+        resizeConfetti();
+
+        const goals = computeCameraGoals();
+        cameraTargetPos.set(0, goals.camY, goals.targetDist);
+        cameraTargetLook.set(0, goals.lookY, 0);
+        if (instant) {
+          camera.position.copy(cameraTargetPos);
+          cameraCurrentLook.copy(cameraTargetLook);
+          camera.lookAt(cameraCurrentLook);
+        }
+        updateEnvironmentPlacement(goals);
+      }
+
+      function updateCameraTargetsOnly() {
+        const goals = computeCameraGoals();
+        cameraTargetPos.set(0, goals.camY, goals.targetDist);
+        cameraTargetLook.set(0, goals.lookY, 0);
+        updateEnvironmentPlacement(goals);
+      }
+
+      // ============================================================
+      // INPUT HANDLING: Smooth Rotation Swipe + Tap-Swap ANY Pair
+      // ============================================================
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      let pointerDown = false;
+      let pointerId = null;
+      let startX = 0;
+      let startY = 0;
+      let lastX = 0;
+      let lastTime = 0;
+      let isDraggingRotate = false;
+      let downHitBalloon = null;
+      const DRAG_THRESHOLD = 9;
+
+      function setPointerNDC(clientX, clientY) {
+        pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+        pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+      }
+
+      function pickBalloonAt(clientX, clientY) {
+        setPointerNDC(clientX, clientY);
+        raycaster.setFromCamera(pointerNDC, camera);
+        const targets = [];
+        for (let c = 0; c < columns.length; c++) {
+          const col = columns[c];
+          for (let r = 0; r < col.balloons.length; r++) {
+            const b = col.balloons[r];
+            if (!b.isClearing) targets.push(b.bodyMesh);
+          }
+        }
+        const hits = raycaster.intersectObjects(targets, false);
+        return hits.length > 0 ? (hits[0].object.userData.balloonObj || null) : null;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        ensureAudio();
+        pointerDown = true;
+        pointerId = e.pointerId;
+        startX = e.clientX;
+        startY = e.clientY;
+        lastX = e.clientX;
+        lastTime = performance.now();
+        isDraggingRotate = false;
+        towerAngularVelocity = 0;
+        downHitBalloon = pickBalloonAt(e.clientX, e.clientY);
+        canvas.setPointerCapture?.(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!pointerDown) {
+          if (e.pointerType === 'mouse' && !isLocked && !levelWon) {
+            const hover = pickBalloonAt(e.clientX, e.clientY);
+            canvas.classList.toggle('hovering-balloon', !!hover);
+          }
+          return;
+        }
+        if (e.pointerId !== pointerId) return;
+
+        const dxTotal = e.clientX - startX;
+        const dyTotal = e.clientY - startY;
+
+        if (!isDraggingRotate && Math.hypot(dxTotal, dyTotal) > DRAG_THRESHOLD) {
+          isDraggingRotate = true;
+          canvas.classList.add('dragging');
+        }
+
+        if (isDraggingRotate) {
+          const now = performance.now();
+          const dt = Math.max(0.008, (now - lastTime) / 1000);
+          const dx = e.clientX - lastX;
+          const dAngle = dx * 0.0076;
+          towerTargetRotationY += dAngle;
+          towerAngularVelocity = (dAngle / dt) * 0.26;
+          lastX = e.clientX;
+          lastTime = now;
+        }
+      });
+
+      function handlePointerUp(e) {
+        if (!pointerDown || (pointerId !== null && e.pointerId !== pointerId)) return;
+        pointerDown = false;
+        pointerId = null;
+        canvas.classList.remove('dragging');
+        canvas.releasePointerCapture?.(e.pointerId);
+
+        if (isDraggingRotate) {
+          towerTargetRotationY += Math.max(-0.9, Math.min(0.9, towerAngularVelocity * 0.28));
+          isDraggingRotate = false;
+          return;
+        }
+
+        if (isLocked || levelWon) return;
+
+        const tapped = pickBalloonAt(e.clientX, e.clientY) || downHitBalloon;
+        downHitBalloon = null;
+
+        if (!tapped) {
+          if (selected) {
+            clearSelection();
+            playDeselectSound();
+          }
+          return;
+        }
+
+        const cIdx = tapped.colIdx;
+        const rIdx = tapped.rowIdx;
+        if (!columns[cIdx] || columns[cIdx].balloons[rIdx] !== tapped) return;
+
+        if (!selected) {
+          selectBalloon(cIdx, rIdx);
+          return;
+        }
+
+        if (selected.balloon === tapped) {
+          clearSelection();
+          playDeselectSound();
+          return;
+        }
+
+        // Exact reference-video mechanic: swap ANY two tapped balloons smoothly!
+        startSwap(selected.colIdx, selected.rowIdx, cIdx, rIdx);
+      }
+
+      canvas.addEventListener('pointerup', handlePointerUp);
+      canvas.addEventListener('pointercancel', handlePointerUp);
+
+      const keysHeld = { left: false, right: false };
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keysHeld.left = true;
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keysHeld.right = true;
+        if (e.key === 'Escape' && selected) {
+          clearSelection();
+          playDeselectSound();
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keysHeld.left = false;
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keysHeld.right = false;
+      });
+
+      btnRestart.addEventListener('click', () => {
+        ensureAudio();
+        playShuffleSound();
+        generateLevel(currentLevel);
+      });
+
+      btnSound.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        saveState(currentLevel, soundEnabled);
+        updateSoundIcon();
+        if (soundEnabled) {
+          ensureAudio();
+          playSelectSound();
+        }
+      });
+
+      btnShuffle.addEventListener('click', () => {
+        ensureAudio();
+        triggerShuffle();
+      });
+
+      btnNext.addEventListener('click', () => {
+        ensureAudio();
+        playSelectSound();
+        currentLevel += 1;
+        saveState(currentLevel, soundEnabled);
+        generateLevel(currentLevel);
+      });
+
+      window.addEventListener('resize', () => updateCameraFit(false));
+
+      // ============================================================
+      // EASING & 60FPS MAIN LOOP
+      // ============================================================
+      function easeOutBack(t) {
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      }
+
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function easeInQuad(t) {
+        return t * t;
+      }
+
+      let prevTime = performance.now();
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
+        prevTime = now;
+        const elapsed = now * 0.001;
+
+        const spinSpeed = 2.6;
+        if (keysHeld.left) towerTargetRotationY += spinSpeed * dt;
+        if (keysHeld.right) towerTargetRotationY -= spinSpeed * dt;
+
+        const rotLerp = 1 - Math.exp(-13 * dt);
+        towerRotationY += (towerTargetRotationY - towerRotationY) * rotLerp;
+        towerGroup.rotation.y = towerRotationY;
+
+        const camLerp = 1 - Math.exp(-7 * dt);
+        camera.position.lerp(cameraTargetPos, camLerp);
+        cameraCurrentLook.lerp(cameraTargetLook, camLerp);
+        camera.lookAt(cameraCurrentLook);
+
+        // Selected balloon soft bounce + crisp white halo
+        if (selected && selected.balloon && !selected.balloon.isClearing) {
+          const pulse = 1.07 + Math.sin(elapsed * 9) * 0.045;
+          selected.balloon.group.scale.set(pulse, pulse * 0.99, pulse);
+        }
+
+        // Gentle wiggle for same-color swap attempt
+        if (invalidShake) {
+          invalidShake.t += dt;
+          const p = Math.min(1, invalidShake.t / invalidShake.duration);
+          const s = 1 + Math.sin(p * Math.PI * 2) * 0.09 * (1 - p);
+          invalidShake.a.group.scale.set(s, 2 - s, s);
+          invalidShake.b.group.scale.set(s, 2 - s, s);
+          if (p >= 1) {
+            invalidShake.a.group.scale.set(1, 1, 1);
+            invalidShake.b.group.scale.set(1, 1, 1);
+            invalidShake = null;
+          }
+        }
+
+        // Crisp curved pop-in swaps
+        if (activeSwaps.length > 0) {
+          for (let i = activeSwaps.length - 1; i >= 0; i--) {
+            const sw = activeSwaps[i];
+            sw.t += dt;
+            const rawT = Math.min(1, sw.t / sw.duration);
+            const eT = easeInOutCubic(rawT);
+            const arcPop = Math.sin(rawT * Math.PI);
+
+            const outA = arcPop * 0.65;
+            const outB = sw.colIdA === sw.colIdB ? -arcPop * 0.2 : arcPop * 0.16;
+
+            const posA = new THREE.Vector3().lerpVectors(sw.startPosA, sw.endPosA, eT);
+            const lenA = Math.hypot(posA.x, posA.z);
+            const dirA = lenA > 0.001
+              ? new THREE.Vector3(posA.x / lenA, 0, posA.z / lenA)
+              : new THREE.Vector3(Math.sin(sw.startAngleA), 0, Math.cos(sw.startAngleA));
+            posA.addScaledVector(dirA, outA);
+            sw.a.group.position.copy(posA);
+            sw.a.group.rotation.y = sw.startAngleA + shortestAngleDelta(sw.startAngleA, sw.endAngleA) * eT;
+
+            const posB = new THREE.Vector3().lerpVectors(sw.startPosB, sw.endPosB, eT);
+            const lenB = Math.hypot(posB.x, posB.z);
+            const dirB = lenB > 0.001
+              ? new THREE.Vector3(posB.x / lenB, 0, posB.z / lenB)
+              : new THREE.Vector3(Math.sin(sw.startAngleB), 0, Math.cos(sw.startAngleB));
+            posB.addScaledVector(dirB, outB);
+            sw.b.group.position.copy(posB);
+            sw.b.group.rotation.y = sw.startAngleB + shortestAngleDelta(sw.startAngleB, sw.endAngleB) * eT;
+
+            const scalePop = 1 + arcPop * 0.11;
+            sw.a.group.scale.setScalar(scalePop);
+            sw.b.group.scale.setScalar(1 + arcPop * 0.06);
+
+            if (rawT >= 1) {
+              sw.a.group.scale.set(1, 1, 1);
+              sw.b.group.scale.set(1, 1, 1);
+              sw.a.group.position.copy(sw.endPosA);
+              sw.b.group.position.copy(sw.endPosB);
+              sw.a.group.rotation.y = sw.endAngleA;
+              sw.b.group.rotation.y = sw.endAngleB;
+              activeSwaps.splice(i, 1);
+              checkAndTriggerClears([sw.colIdA, sw.colIdB]);
+            }
+          }
+        }
+
+        // Exact video column-clear animation: balloons stay glossy & rise straight UP out of the hollow cylinder!
+        if (clearingBalloons.length > 0) {
+          const topExitY = BASE_ROW_Y + rowsCount * ROW_SPACING + 2.8;
+          for (let i = clearingBalloons.length - 1; i >= 0; i--) {
+            const cb = clearingBalloons[i];
+            if (cb.delay > 0) {
+              cb.delay -= dt;
+              continue;
+            }
+            if (!cb.started) {
+              cb.started = true;
+              playBubblePop(cb.order, cb.total);
+            }
+            cb.t += dt;
+            const rawT = Math.min(1, cb.t / cb.duration);
+            const rise = easeInQuad(rawT);
+
+            // Slight buoyant lift then zip straight upward out the top
+            cb.mesh.position.y = cb.startY + (topExitY - cb.startY) * rise;
+            const stretch = 1 + Math.sin(rawT * Math.PI) * 0.08;
+            const shrink = rawT > 0.72 ? Math.max(0.01, 1 - (rawT - 0.72) / 0.28) : 1;
+            cb.mesh.scale.set(shrink / Math.sqrt(stretch), shrink * stretch, shrink / Math.sqrt(stretch));
+
+            if (!cb.puffed && rawT >= 0.78) {
+              cb.puffed = true;
+              const worldPos = new THREE.Vector3();
+              cb.mesh.getWorldPosition(worldPos);
+              spawnTopPuff(worldPos, cb.colorHex, 5);
+            }
+
+            if (rawT >= 1) {
+              if (cb.mesh.parent) cb.mesh.parent.remove(cb.mesh);
+              clearingBalloons.splice(i, 1);
+            }
+          }
+
+          if (clearingBalloons.length === 0) {
+            if (columns.length === 0) {
+              triggerLevelPassed();
+            } else {
+              recomputeColumnTargetsKeepingViewAnchored();
+              isSlidingColumns = true;
+              slideTimer = 0;
+              playColumnCloseSound();
+            }
+          }
+        }
+
+        // Smooth gap-closing slide after column clear
+        if (isSlidingColumns) {
+          slideTimer += dt;
+          const slideLerp = 1 - Math.exp(-10.5 * dt);
+          currentRingRadius += (targetRingRadius - currentRingRadius) * slideLerp;
+
+          let maxErr = Math.abs(targetRingRadius - currentRingRadius);
+          for (let c = 0; c < columns.length; c++) {
+            const col = columns[c];
+            const diff = shortestAngleDelta(col.angle, col.targetAngle);
+            col.angle += diff * slideLerp;
+            maxErr = Math.max(maxErr, Math.abs(diff));
+          }
+
+          syncAllBalloonSlots();
+          updateShadowDisc();
+          updateCameraTargetsOnly();
+
+          if (maxErr < 0.003 || slideTimer > 0.75) {
+            currentRingRadius = targetRingRadius;
+            for (let c = 0; c < columns.length; c++) {
+              columns[c].angle = columns[c].targetAngle;
+            }
+            syncAllBalloonSlots();
+            updateShadowDisc();
+            isSlidingColumns = false;
+
+            if (pendingClearQueue.length > 0) {
+              const nextId = pendingClearQueue.shift();
+              startColumnClear(nextId);
+            } else {
+              isLocked = false;
+            }
+          }
+        }
+
+        // Shuffle pop animation
+        if (shuffleAnim) {
+          shuffleAnim.t += dt;
+          const p = Math.min(1, shuffleAnim.t / shuffleAnim.duration);
+          const sc = p < 0.5 ? 1 - Math.sin(p * Math.PI) * 0.24 : easeOutBack((p - 0.5) * 2) * 0.24 + 0.76;
+          for (let c = 0; c < columns.length; c++) {
+            for (let r = 0; r < columns[c].balloons.length; r++) {
+              columns[c].balloons[r].group.scale.setScalar(Math.max(0.6, sc));
+            }
+          }
+          if (p >= 1) {
+            for (let c = 0; c < columns.length; c++) {
+              for (let r = 0; r < columns[c].balloons.length; r++) {
+                columns[c].balloons[r].group.scale.set(1, 1, 1);
+              }
+            }
+            shuffleAnim = null;
+            isLocked = false;
+          }
+        }
+
+        // Air sparkle particles
+        for (let i = activeParticles.length - 1; i >= 0; i--) {
+          const pt = activeParticles[i];
+          pt.life += dt;
+          if (pt.life >= pt.maxLife) {
+            fxGroup.remove(pt.mesh);
+            if (pt.mesh.material) pt.mesh.material.dispose();
+            activeParticles.splice(i, 1);
+            continue;
+          }
+          pt.vy -= 5.8 * dt;
+          pt.mesh.position.x += pt.vx * dt;
+          pt.mesh.position.y += pt.vy * dt;
+          pt.mesh.position.z += pt.vz * dt;
+          const frac = pt.life / pt.maxLife;
+          pt.mesh.scale.setScalar(Math.max(0.01, pt.scale * (1 - frac)));
+          pt.mesh.material.opacity = 1 - frac;
+        }
+
+        updateConfetti();
+        renderer.render(scene, camera);
+      }
+
+      // ============================================================
+      // BOOTSTRAP
+      // ============================================================
+      generateLevel(currentLevel);
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>

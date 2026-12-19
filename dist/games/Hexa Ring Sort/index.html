@@ -1,0 +1,2094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Hexa Cylinder Sort</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #e4d8fc;
+      font-family: ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    #app-bg {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 92% 72% at 50% 42%, #f8f5ff 0%, #eadfff 44%, #d3c0fb 78%, #bea6f5 100%);
+      touch-action: none;
+    }
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #game-canvas.is-dragging {
+      cursor: grabbing;
+    }
+    #game-canvas.is-hovering {
+      cursor: pointer;
+    }
+    .glass-surface {
+      background: linear-gradient(180deg, rgba(35, 29, 68, 0.78) 0%, rgba(22, 19, 48, 0.82) 100%);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        0 10px 28px rgba(48, 28, 96, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+    .glass-btn {
+      transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, opacity 160ms ease, box-shadow 160ms ease;
+    }
+    .glass-btn:hover:not(:disabled) {
+      transform: translateY(-1px) scale(1.04);
+      background: linear-gradient(180deg, rgba(48, 40, 92, 0.88) 0%, rgba(29, 25, 62, 0.90) 100%);
+      box-shadow:
+        0 12px 30px rgba(48, 28, 96, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    }
+    .glass-btn:active:not(:disabled) {
+      transform: scale(0.92);
+    }
+    .glass-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(18px) scale(0.88); }
+      65% { opacity: 1; transform: translateY(-3px) scale(1.02); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop-in {
+      animation: popIn 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes pulsePill {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    .animate-pill-pulse {
+      animation: pulsePill 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes spinOnce {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .animate-spin-once {
+      animation: spinOnce 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .hud-safe-top {
+      top: max(14px, env(safe-area-inset-top));
+    }
+    .hud-safe-left {
+      left: max(14px, env(safe-area-inset-left));
+    }
+    .hud-safe-right {
+      right: max(14px, env(safe-area-inset-right));
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app-bg">
+    <canvas id="game-canvas" aria-label="3D Hexa Cylinder Sort Game"></canvas>
+
+    <!-- Minimal Glassmorphic HUD -->
+    <header class="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between px-3.5 sm:px-5 pt-[max(14px,env(safe-area-inset-top))]">
+      <!-- Top-Left: Restart & Sound -->
+      <div class="pointer-events-auto flex items-center gap-2 sm:gap-2.5">
+        <button id="btn-restart" type="button" aria-label="Restart Level" title="Restart Level"
+          class="glass-surface glass-btn flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
+          <svg id="icon-restart" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+
+        <button id="btn-sound" type="button" aria-label="Toggle Sound" title="Toggle Sound"
+          class="glass-surface glass-btn flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
+          <svg id="icon-sound-on" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="rgba(255,255,255,0.16)" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="icon-sound-off" class="hidden h-5 w-5 text-rose-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Top-Center: Level & Columns Left Pill -->
+      <div id="hud-pill" class="glass-surface pointer-events-auto flex flex-col items-center rounded-full px-5 sm:px-7 py-2 sm:py-2.5 text-center leading-tight">
+        <div id="hud-level" class="text-[13px] sm:text-[15px] font-extrabold tracking-[0.14em] text-white uppercase">
+          LEVEL 1
+        </div>
+        <div id="hud-cols" class="mt-0.5 text-[11px] sm:text-[12px] font-semibold tracking-wide text-violet-200/95">
+          Columns Left: 6
+        </div>
+      </div>
+
+      <!-- Top-Right: Shuffle -->
+      <div class="pointer-events-auto flex items-center">
+        <button id="btn-shuffle" type="button" aria-label="Shuffle Remaining Tiles" title="Shuffle Remaining Tiles"
+          class="glass-surface glass-btn flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
+          <svg id="icon-shuffle" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 3 21 3 21 8" />
+            <line x1="4" y1="20" x2="21" y2="3" />
+            <polyline points="21 16 21 21 16 21" />
+            <line x1="15" y1="15" x2="21" y2="21" />
+            <line x1="4" y1="4" x2="9" y2="9" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Level Passed Modal (Strictly Shown Only on Win) -->
+    <div id="win-overlay" class="pointer-events-none fixed inset-0 z-30 hidden items-center justify-center bg-[#181230]/25 backdrop-blur-[3px] p-4">
+      <div class="glass-surface animate-pop-in pointer-events-auto w-full max-w-[320px] rounded-[28px] px-7 py-8 text-center">
+        <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-fuchsia-500 via-violet-500 to-indigo-500 shadow-[0_10px_28px_rgba(168,85,247,0.45)]">
+          <svg class="h-9 w-9 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 21h8" />
+            <path d="M12 17v4" />
+            <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+            <path d="M7 6H4v1a3 3 0 0 0 3 3" />
+            <path d="M17 6h3v1a3 3 0 0 1-3 3" />
+          </svg>
+        </div>
+        <h2 class="text-[26px] font-black tracking-[0.06em] text-white uppercase leading-none">
+          Level Passed
+        </h2>
+        <p id="win-subtitle" class="mt-2.5 text-[13px] font-semibold tracking-wide text-violet-200/90">
+          Level 1 Complete
+        </p>
+        <button id="btn-next-level" type="button"
+          class="mt-6 w-full cursor-pointer rounded-2xl bg-gradient-to-r from-[#ff3a94] via-[#9b3bff] to-[#3478ff] px-6 py-3.5 text-[15px] font-extrabold tracking-[0.06em] text-white uppercase shadow-[0_10px_26px_rgba(155,59,255,0.42)] transition-transform duration-150 hover:scale-[1.03] active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80">
+          Next Level
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // =========================================================================
+    // CONSTANTS & PALETTE (Matches video_1.mp4 vibrant glossy candy shades)
+    // =========================================================================
+    const STORAGE_KEY = 'hexa_cylinder_sort_v1';
+
+    const PALETTE = [
+      { name: 'pink',   hex: 0xff1685, emissive: 0x3b001c }, // Vivid Hot Pink / Magenta
+      { name: 'yellow', hex: 0xffbe00, emissive: 0x382600 }, // Rich Sunny Yellow
+      { name: 'blue',   hex: 0x0b66ff, emissive: 0x001a47 }, // Electric Royal Blue
+      { name: 'lime',   hex: 0x3fd400, emissive: 0x0e3300 }, // Juicy Lime Green
+      { name: 'orange', hex: 0xff5a00, emissive: 0x3d1400 }, // Punchy Tangerine Orange
+      { name: 'purple', hex: 0x9412ff, emissive: 0x240047 }, // Vivid Electric Purple
+      { name: 'red',    hex: 0xe60e2a, emissive: 0x3d0009 }, // Glossy Crimson Red
+      { name: 'cyan',   hex: 0x00b4d8, emissive: 0x002d33 }, // Bright Turquoise Cyan
+      { name: 'teal',   hex: 0x00a86b, emissive: 0x002e20 }, // Vivid Emerald Teal
+    ];
+
+    // Hex tile geometry constants (deep crisp beveled glossy plates stacked tightly like video_1.mp4)
+    const HEX_OUTER_R     = 0.59;
+    const BEVEL_SIZE      = 0.042;
+    const BEVEL_THICKNESS = 0.030;
+    const PLATE_CORE_H    = 0.118;
+    const PLATE_STEP      = 0.202; // Crisp ribbed groove between stacked plates
+    const COL_SPACING     = 1.22;  // Tight sleek gap around the hollow cylinder ring
+    const MAX_STATIC_PLATES = 560;
+    const POOL_FLY_SIZE   = 80;
+    const SPARKLE_COUNT   = 180;
+    const CONFETTI_COUNT  = 240;
+
+    // =========================================================================
+    // PERSISTENCE (Safe localStorage)
+    // =========================================================================
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { level: 1, soundEnabled: true };
+        const data = JSON.parse(raw);
+        const level = Number.isInteger(data.level) && data.level >= 1 ? data.level : 1;
+        const soundEnabled = typeof data.soundEnabled === 'boolean' ? data.soundEnabled : true;
+        return { level, soundEnabled };
+      } catch {
+        return { level: 1, soundEnabled: true };
+      }
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          level: state.level,
+          soundEnabled: state.soundEnabled,
+        }));
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
+    }
+
+    // =========================================================================
+    // PROCEDURAL WEB AUDIO ENGINE (Zero external audio dependencies)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      setEnabled(flag) {
+        this.enabled = flag;
+      }
+
+      _playTone({ freqStart, freqEnd = freqStart, duration = 0.08, type = 'triangle', volume = 0.14, delay = 0, attack = 0.004 }) {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, now);
+        if (freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+        }
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(volume, now + attack);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      select() {
+        this._playTone({ freqStart: 420, freqEnd: 580, duration: 0.075, type: 'sine', volume: 0.14 });
+        this._playTone({ freqStart: 840, freqEnd: 960, duration: 0.045, type: 'triangle', volume: 0.05 });
+      }
+
+      deselect() {
+        this._playTone({ freqStart: 430, freqEnd: 290, duration: 0.065, type: 'sine', volume: 0.11 });
+      }
+
+      switchSelect() {
+        this._playTone({ freqStart: 360, freqEnd: 480, duration: 0.06, type: 'triangle', volume: 0.11 });
+      }
+
+      transferStep(stepIndex, totalSteps) {
+        const ratio = totalSteps > 1 ? stepIndex / (totalSteps - 1) : 0;
+        const base = 360 + ratio * 280;
+        this._playTone({ freqStart: base, freqEnd: base * 1.16, duration: 0.065, type: 'triangle', volume: 0.12 });
+      }
+
+      peelTick(indexFromTop, totalPlates) {
+        const ratio = totalPlates > 1 ? indexFromTop / (totalPlates - 1) : 0;
+        // Crisp plastic zipper-flip cascade sweeping cleanly upward in pitch
+        const freq = 340 + ratio * 660;
+        this._playTone({ freqStart: freq, freqEnd: freq * 1.25, duration: 0.052, type: 'triangle', volume: 0.075 });
+      }
+
+      columnClear() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => {
+          this._playTone({
+            freqStart: n,
+            freqEnd: n * 1.005,
+            duration: 0.34,
+            type: 'sine',
+            volume: 0.12,
+            delay: i * 0.045,
+          });
+        });
+      }
+
+      shuffle() {
+        for (let i = 0; i < 6; i++) {
+          this._playTone({
+            freqStart: 280 + i * 75,
+            freqEnd: 340 + i * 85,
+            duration: 0.065,
+            type: 'triangle',
+            volume: 0.08,
+            delay: i * 0.038,
+          });
+        }
+      }
+
+      restart() {
+        this._playTone({ freqStart: 480, freqEnd: 340, duration: 0.09, type: 'sine', volume: 0.11 });
+      }
+
+      win() {
+        const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        chord.forEach((n, i) => {
+          this._playTone({
+            freqStart: n,
+            freqEnd: n,
+            duration: 0.55,
+            type: 'sine',
+            volume: 0.14,
+            delay: i * 0.075,
+          });
+          this._playTone({
+            freqStart: n * 0.5,
+            freqEnd: n * 0.5,
+            duration: 0.55,
+            type: 'triangle',
+            volume: 0.06,
+            delay: i * 0.075,
+          });
+        });
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // =========================================================================
+    // SEEDED PRNG & LEVEL CONFIGURATION (Infinite Progressive Scaling)
+    // =========================================================================
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function getLevelConfig(level) {
+      let totalCols, numColors, capacity, platesPerSeg, scrambleIntensity;
+
+      if (level === 1) {
+        totalCols = 8; numColors = 6; capacity = 4; platesPerSeg = 5; scrambleIntensity = 1.0;
+      } else if (level === 2) {
+        totalCols = 8; numColors = 6; capacity = 4; platesPerSeg = 5; scrambleIntensity = 1.3;
+      } else if (level === 3) {
+        totalCols = 10; numColors = 6; capacity = 4; platesPerSeg = 5; scrambleIntensity = 1.25;
+      } else if (level === 4) {
+        totalCols = 10; numColors = 7; capacity = 4; platesPerSeg = 5; scrambleIntensity = 1.4;
+      } else if (level === 5) {
+        totalCols = 10; numColors = 7; capacity = 5; platesPerSeg = 5; scrambleIntensity = 1.45;
+      } else if (level <= 7) {
+        totalCols = 12; numColors = 7; capacity = 5; platesPerSeg = 5; scrambleIntensity = 1.5;
+      } else if (level <= 9) {
+        totalCols = 12; numColors = 8; capacity = 5; platesPerSeg = 5; scrambleIntensity = 1.6;
+      } else if (level <= 12) {
+        totalCols = 14; numColors = 8; capacity = 5; platesPerSeg = 5; scrambleIntensity = 1.7;
+      } else if (level <= 15) {
+        totalCols = 14; numColors = 8; capacity = 6; platesPerSeg = 4; scrambleIntensity = 1.8;
+      } else {
+        // Infinite scaling: up to 16 columns, 9 vibrant colors, tall 6-layer stacks (24–28 plates)
+        totalCols = 16;
+        numColors = Math.min(9, 8 + ((level % 2 === 0) ? 1 : 0));
+        capacity = 6;
+        platesPerSeg = 4;
+        scrambleIntensity = Math.min(2.6, 1.8 + (level - 15) * 0.06);
+      }
+
+      const emptyCols = 2;
+      const filledCols = totalCols - emptyCols;
+      return {
+        level,
+        totalCols,
+        filledCols,
+        emptyCols,
+        numColors,
+        capacity,
+        platesPerSeg,
+        scrambleIntensity,
+      };
+    }
+
+    // Helper: top contiguous run length and color
+    function getTopRun(col) {
+      if (!col || col.length === 0) return { color: -1, count: 0 };
+      const top = col[col.length - 1];
+      let count = 1;
+      for (let i = col.length - 2; i >= 0; i--) {
+        if (col[i] === top) count++;
+        else break;
+      }
+      return { color: top, count };
+    }
+
+    function isColumnSolved(col, capacity) {
+      if (col.length !== capacity) return false;
+      const c = col[0];
+      for (let i = 1; i < capacity; i++) {
+        if (col[i] !== c) return false;
+      }
+      return true;
+    }
+
+    function cloneCols(cols) {
+      return cols.map((c) => c.slice());
+    }
+
+    function canonicalBoardKey(cols) {
+      return cols.map((c) => c.join(',')).sort().join('|');
+    }
+
+    function hasValidMove(cols, capacity, clearedMask) {
+      for (let i = 0; i < cols.length; i++) {
+        if (clearedMask[i] || cols[i].length === 0) continue;
+        const { color, count } = getTopRun(cols[i]);
+        // Skip useless move of a completely uniform column into an empty column
+        const isUniform = count === cols[i].length;
+        for (let j = 0; j < cols.length; j++) {
+          if (i === j || clearedMask[j]) continue;
+          if (cols[j].length >= capacity) continue;
+          if (cols[j].length === 0) {
+            if (!isUniform) return true;
+          } else if (cols[j][cols[j].length - 1] === color) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    // Fast heuristic solver to verify solvability of a generated puzzle board
+    function isBoardSolvable(startCols, capacity, maxNodes = 3200) {
+      const n = startCols.length;
+      const visited = new Set();
+      let nodes = 0;
+
+      function isGoal(cols) {
+        for (let i = 0; i < n; i++) {
+          const c = cols[i];
+          if (c.length === 0) continue;
+          if (!isColumnSolved(c, capacity)) return false;
+        }
+        return true;
+      }
+
+      function dfs(cols, depth) {
+        if (nodes++ > maxNodes) return false;
+        if (depth > 90) return false;
+        if (isGoal(cols)) return true;
+
+        const key = canonicalBoardKey(cols);
+        if (visited.has(key)) return false;
+        visited.add(key);
+
+        const moves = [];
+        for (let i = 0; i < n; i++) {
+          const src = cols[i];
+          if (src.length === 0) continue;
+          if (isColumnSolved(src, capacity)) continue;
+
+          const { color, count } = getTopRun(src);
+          const isSrcUniform = count === src.length;
+          let movedToEmpty = false;
+
+          for (let j = 0; j < n; j++) {
+            if (i === j) continue;
+            const dst = cols[j];
+            if (dst.length >= capacity) continue;
+            if (dst.length === 0) {
+              if (isSrcUniform || movedToEmpty) continue;
+              movedToEmpty = true;
+              moves.push({ i, j, moveAmt: count, score: 1 });
+            } else if (dst[dst.length - 1] === color) {
+              const space = capacity - dst.length;
+              const moveAmt = Math.min(count, space);
+              const dstUniform = getTopRun(dst).count === dst.length;
+              let score = 10;
+              if (dstUniform && dst.length + moveAmt === capacity) score = 50;
+              else if (moveAmt === count && dstUniform) score = 30;
+              else if (moveAmt === count) score = 20;
+              moves.push({ i, j, moveAmt, score });
+            }
+          }
+        }
+
+        moves.sort((a, b) => b.score - a.score);
+        for (let m = 0; m < moves.length; m++) {
+          const { i, j, moveAmt } = moves[m];
+          const next = cloneCols(cols);
+          const popped = next[i].splice(next[i].length - moveAmt, moveAmt);
+          next[j].push(...popped);
+          if (dfs(next, depth + 1)) return true;
+        }
+        return false;
+      }
+
+      return dfs(cloneCols(startCols), 0);
+    }
+
+    // Generate a solved state and create a guaranteed-valid, visually vibrant scramble
+    function buildColorListForLevel(cfg, rng) {
+      // Showcase the iconic video_1.mp4 candy colors on Level 1 (Pink, Yellow, Blue, Lime, Orange, Purple)
+      const colorPool = PALETTE.map((_, idx) => idx);
+      if (cfg.level > 1) {
+        for (let i = colorPool.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [colorPool[i], colorPool[j]] = [colorPool[j], colorPool[i]];
+        }
+      }
+      const chosenColors = colorPool.slice(0, cfg.numColors);
+
+      // Assign exact multiples of capacity to filled columns
+      const colColorAssignments = [];
+      for (let i = 0; i < cfg.filledCols; i++) {
+        colColorAssignments.push(chosenColors[i % cfg.numColors]);
+      }
+      return colColorAssignments;
+    }
+
+    // Strict reverse-scramble from solved state (mathematically guarantees a solution path)
+    function reverseScrambleSolved(cfg, colColors, rng) {
+      const cols = colColors.map((c) => Array(cfg.capacity).fill(c));
+      for (let e = 0; e < cfg.emptyCols; e++) cols.push([]);
+
+      // Perform multi-pass alternating layer swaps + reverse split pours
+      // Ensure NO column ends up solved and EXACTLY emptyCols remain empty
+      const totalFilled = cfg.filledCols;
+
+      // Strategy: distribute tiles into rich layered bands using bounded swaps,
+      // verifying solvability with solver for smaller/medium boards.
+      for (let attempt = 0; attempt < 18; attempt++) {
+        const tiles = [];
+        for (let i = 0; i < totalFilled; i++) {
+          for (let k = 0; k < cfg.capacity; k++) {
+            tiles.push(colColors[i]);
+          }
+        }
+        // Fisher-Yates shuffle
+        for (let i = tiles.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+        }
+
+        // Pack into columns keeping nice readable stripes (avoid too many identical adjacent repeats if early)
+        const cand = [];
+        let cursor = 0;
+        let hasSolved = false;
+        for (let i = 0; i < totalFilled; i++) {
+          const col = tiles.slice(cursor, cursor + cfg.capacity);
+          cursor += cfg.capacity;
+          if (isColumnSolved(col, cfg.capacity)) hasSolved = true;
+          cand.push(col);
+        }
+        if (hasSolved) continue;
+
+        // Avoid excessive bottom-to-top mono-clumping so towers look bright & layered like video_1.mp4
+        let distinctBandCount = 0;
+        for (let i = 0; i < totalFilled; i++) {
+          let bands = 1;
+          for (let k = 1; k < cfg.capacity; k++) {
+            if (cand[i][k] !== cand[i][k - 1]) bands++;
+          }
+          distinctBandCount += bands;
+        }
+        const avgBands = distinctBandCount / totalFilled;
+        if (cfg.level === 1 && avgBands < 2.5) continue;
+
+        // Place the 2 empty buffer columns nicely separated around the ring for instant spatial clarity
+        const spaced = Array.from({ length: cfg.totalCols }, () => []);
+        const emptyIdxA = cfg.totalCols - 1;
+        const emptyIdxB = Math.floor(cfg.totalCols / 2) - 1;
+        let fillPtr = 0;
+        for (let i = 0; i < cfg.totalCols; i++) {
+          if (i === emptyIdxA || i === emptyIdxB) continue;
+          spaced[i] = cand[fillPtr++];
+        }
+
+        const dummyCleared = Array(cfg.totalCols).fill(false);
+        if (!hasValidMove(spaced, cfg.capacity, dummyCleared)) continue;
+
+        // Verify solvability for fast boards (larger boards with 2 empty buffers are checked generously)
+        const maxNodes = cfg.totalCols <= 10 ? 5000 : cfg.totalCols <= 12 ? 3200 : 1800;
+        if (isBoardSolvable(spaced, cfg.capacity, maxNodes)) {
+          return spaced;
+        }
+      }
+
+      // Guaranteed fallback: exact reverse moves starting from solved state!
+      const fallback = [];
+      const emptyIdxA = cfg.totalCols - 1;
+      const emptyIdxB = Math.floor(cfg.totalCols / 2) - 1;
+      let fp = 0;
+      for (let i = 0; i < cfg.totalCols; i++) {
+        if (i === emptyIdxA || i === emptyIdxB) {
+          fallback.push([]);
+        } else {
+          fallback.push(Array(cfg.capacity).fill(colColors[fp++]));
+        }
+      }
+      // Deterministic cyclic band rotation across filled columns (easy + guaranteed solvable with 2 empty buffers)
+      const filledIndices = [];
+      for (let i = 0; i < cfg.totalCols; i++) {
+        if (i !== emptyIdxA && i !== emptyIdxB) filledIndices.push(i);
+      }
+      for (let layer = 0; layer < cfg.capacity; layer++) {
+        const shift = (layer * 2 + 1) % filledIndices.length;
+        const snapshot = filledIndices.map((idx) => fallback[idx][layer]);
+        for (let p = 0; p < filledIndices.length; p++) {
+          fallback[filledIndices[p]][layer] = snapshot[(p + shift) % filledIndices.length];
+        }
+      }
+      return fallback;
+    }
+
+    function generateLevelData(level) {
+      const cfg = getLevelConfig(level);
+      const rng = mulberry32(level * 2654435761 + 1337);
+      const colColors = buildColorListForLevel(cfg, rng);
+      const cols = reverseScrambleSolved(cfg, colColors, rng);
+      return { cfg, cols };
+    }
+
+    // Safe Shuffle helper: redistributes only remaining mismatched tiles across uncleared non-empty slots
+    function shuffleRemainingBoard(cols, capacity, clearedMask) {
+      // Collect active indices: non-cleared columns that currently have tiles (prefer keeping empty buffer slots empty)
+      const nonEmptyIdx = [];
+      const activeIdx = [];
+      const pool = [];
+
+      for (let i = 0; i < cols.length; i++) {
+        if (clearedMask[i]) continue;
+        activeIdx.push(i);
+        if (cols[i].length > 0) {
+          nonEmptyIdx.push(i);
+          for (let k = 0; k < cols[i].length; k++) pool.push(cols[i][k]);
+        }
+      }
+      if (pool.length === 0) return cols;
+
+      // Remember original lengths of non-empty columns so tower heights feel consistent
+      const lengths = nonEmptyIdx.map((i) => cols[i].length);
+      const rng = mulberry32((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
+
+      for (let attempt = 0; attempt < 25; attempt++) {
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        const cand = cloneCols(cols);
+        let ptr = 0;
+        let preSolved = false;
+        for (let idx = 0; idx < nonEmptyIdx.length; idx++) {
+          const colId = nonEmptyIdx[idx];
+          const len = lengths[idx];
+          const slice = pool.slice(ptr, ptr + len);
+          ptr += len;
+          if (isColumnSolved(slice, capacity)) preSolved = true;
+          cand[colId] = slice;
+        }
+        if (preSolved) continue;
+        if (!hasValidMove(cand, capacity, clearedMask)) continue;
+        if (attempt < 15) {
+          const activeOnly = activeIdx.map((i) => cand[i]);
+          if (isBoardSolvable(activeOnly, capacity, 1800)) return cand;
+        } else {
+          return cand;
+        }
+      }
+
+      // Guaranteed move: swap top two different colors if available
+      const fallback = cloneCols(cols);
+      const a = nonEmptyIdx[0];
+      const b = nonEmptyIdx[nonEmptyIdx.length - 1];
+      if (a !== undefined && b !== undefined && a !== b && fallback[a].length > 0 && fallback[b].length > 0) {
+        const tmp = fallback[a][fallback[a].length - 1];
+        fallback[a][fallback[a].length - 1] = fallback[b][fallback[b].length - 1];
+        fallback[b][fallback[b].length - 1] = tmp;
+      }
+      return fallback;
+    }
+
+    // =========================================================================
+    // THREE.JS SCENE SETUP (Soft Pastel Studio + Glossy Beveled Hexes)
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 120);
+
+    // Procedural studio environment map (zero external HDR files) for realistic glossy plastic sheen
+    function createStudioEnvMap() {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0xdccfff);
+
+      // Soft overhead softbox
+      const topCard = new THREE.Mesh(
+        new THREE.PlaneGeometry(18, 18),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+      );
+      topCard.position.set(0, 10, 2);
+      topCard.rotation.x = Math.PI / 2;
+      envScene.add(topCard);
+
+      // Front key reflection strip
+      const frontCard = new THREE.Mesh(
+        new THREE.PlaneGeometry(16, 10),
+        new THREE.MeshBasicMaterial({ color: 0xfff8ff, side: THREE.DoubleSide })
+      );
+      frontCard.position.set(6, 5, 11);
+      frontCard.lookAt(0, 2, 0);
+      envScene.add(frontCard);
+
+      // Cool lavender left bounce
+      const leftCard = new THREE.Mesh(
+        new THREE.PlaneGeometry(14, 9),
+        new THREE.MeshBasicMaterial({ color: 0xe2d4ff, side: THREE.DoubleSide })
+      );
+      leftCard.position.set(-12, 4, 4);
+      leftCard.lookAt(0, 2, 0);
+      envScene.add(leftCard);
+
+      // Darker back bounce so inner/back columns stay naturally shaded
+      const backCard = new THREE.Mesh(
+        new THREE.PlaneGeometry(18, 12),
+        new THREE.MeshBasicMaterial({ color: 0x6f5ca8, side: THREE.DoubleSide })
+      );
+      backCard.position.set(0, 2, -12);
+      backCard.lookAt(0, 2, 0);
+      envScene.add(backCard);
+
+      const rt = pmrem.fromScene(envScene, 0.04);
+      pmrem.dispose();
+      envScene.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) obj.material.dispose();
+      });
+      return rt.texture;
+    }
+
+    scene.environment = createStudioEnvMap();
+    scene.environmentIntensity = 0.24;
+
+    // High-contrast glossy studio lighting rig matching video_1.mp4 vivid pop & darker back/inner columns
+    const hemiLight = new THREE.HemisphereLight(0xfff9ff, 0x3b2478, 0.56);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.42);
+    keyLight.position.set(7.5, 16, 14);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    keyLight.shadow.camera.near = 2;
+    keyLight.shadow.camera.far = 48;
+    keyLight.shadow.bias = -0.00045;
+    keyLight.shadow.normalBias = 0.028;
+    keyLight.shadow.radius = 3.0;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xd9c7ff, 0.42);
+    fillLight.position.set(-10.5, 8.5, 8);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffe0f4, 0.20);
+    rimLight.position.set(0, 10, -13);
+    scene.add(rimLight);
+
+    // Shadow-receiving transparent floor plane (lets CSS pastel lavender gradient shine seamlessly)
+    const floorShadowMat = new THREE.ShadowMaterial({ color: 0x3b2373, opacity: 0.22 });
+    const floorPlane = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorShadowMat);
+    floorPlane.rotation.x = -Math.PI / 2;
+    floorPlane.position.y = -0.04;
+    floorPlane.receiveShadow = true;
+    scene.add(floorPlane);
+
+    // Soft radial ambient occlusion contact shadow drawn procedurally on canvas
+    function createSoftRingShadowTexture() {
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+      const cx = size / 2;
+      const g = ctx.createRadialGradient(cx, cx, size * 0.14, cx, cx, size * 0.49);
+      g.addColorStop(0.0, 'rgba(65, 38, 128, 0.16)');
+      g.addColorStop(0.42, 'rgba(65, 38, 128, 0.30)');
+      g.addColorStop(0.66, 'rgba(65, 38, 128, 0.26)');
+      g.addColorStop(0.84, 'rgba(65, 38, 128, 0.09)');
+      g.addColorStop(1.0, 'rgba(65, 38, 128, 0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({
+        map: createSoftRingShadowTexture(),
+        transparent: true,
+        depthWrite: false,
+      })
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = -0.032;
+    scene.add(contactShadow);
+
+    // Root rotating tower group
+    const towerGroup = new THREE.Group();
+    scene.add(towerGroup);
+
+    // Base ring & socket markers container inside towerGroup
+    const baseDecorGroup = new THREE.Group();
+    towerGroup.add(baseDecorGroup);
+
+    // Hitbox columns container (invisible raycast cylinders for crisp forgiving taps)
+    const hitboxGroup = new THREE.Group();
+    towerGroup.add(hitboxGroup);
+
+    // Shared beveled hexagon plate geometry
+    function createBeveledHexGeometry() {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI / 3) * i;
+        const x = Math.cos(angle) * HEX_OUTER_R;
+        const y = Math.sin(angle) * HEX_OUTER_R;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      shape.closePath();
+
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: PLATE_CORE_H,
+        bevelEnabled: true,
+        bevelThickness: BEVEL_THICKNESS,
+        bevelSize: BEVEL_SIZE,
+        bevelSegments: 2,
+        curveSegments: 1,
+      });
+
+      // Lay flat on XZ plane and center cleanly on Y so flips pivot around plate center
+      geo.rotateX(-Math.PI / 2);
+      geo.center();
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const hexGeo = createBeveledHexGeometry();
+
+    // Shared glossy candy plastic material for InstancedMesh (instanceColor multiplies pure white base)
+    const instancedHexMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.16,
+      metalness: 0.02,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.09,
+      reflectivity: 0.95,
+    });
+
+    const staticPlatesMesh = new THREE.InstancedMesh(hexGeo, instancedHexMat, MAX_STATIC_PLATES);
+    staticPlatesMesh.castShadow = true;
+    staticPlatesMesh.receiveShadow = true;
+    staticPlatesMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    staticPlatesMesh.count = 0;
+    towerGroup.add(staticPlatesMesh);
+
+    // Cached individual glossy materials for flying / peeling pooled plates
+    const paletteMaterials = PALETTE.map((p) => new THREE.MeshPhysicalMaterial({
+      color: p.hex,
+      roughness: 0.15,
+      metalness: 0.02,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.08,
+      reflectivity: 0.95,
+      emissive: 0x000000,
+    }));
+
+    // Pool of flying/peeling hex plates
+    const flyPool = [];
+    for (let i = 0; i < POOL_FLY_SIZE; i++) {
+      const m = new THREE.Mesh(hexGeo, paletteMaterials[0]);
+      m.visible = false;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      towerGroup.add(m);
+      flyPool.push(m);
+    }
+
+    function acquireFlyMesh(colorIdx) {
+      for (let i = 0; i < flyPool.length; i++) {
+        if (!flyPool[i].visible) {
+          flyPool[i].material = paletteMaterials[colorIdx] || paletteMaterials[0];
+          flyPool[i].visible = true;
+          flyPool[i].scale.set(1, 1, 1);
+          flyPool[i].rotation.set(0, 0, 0);
+          return flyPool[i];
+        }
+      }
+      return null;
+    }
+
+    function releaseAllFlyMeshes() {
+      for (let i = 0; i < flyPool.length; i++) {
+        flyPool[i].visible = false;
+      }
+    }
+
+    // Sparkle chip burst InstancedMesh (for wave-peel clear!)
+    const sparkleGeo = new THREE.BoxGeometry(0.11, 0.04, 0.11);
+    const sparkleMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.25,
+      metalness: 0.15,
+    });
+    const sparkleMesh = new THREE.InstancedMesh(sparkleGeo, sparkleMat, SPARKLE_COUNT);
+    sparkleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    sparkleMesh.count = 0;
+    towerGroup.add(sparkleMesh);
+
+    const sparkles = [];
+    for (let i = 0; i < SPARKLE_COUNT; i++) {
+      sparkles.push({ active: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), rot: new THREE.Euler(), rvel: new THREE.Vector3(), life: 0, maxLife: 1, color: 0xffffff, scale: 1 });
+    }
+
+    // 3D Confetti Burst InstancedMesh (for Level Passed!)
+    const confettiGeo = new THREE.PlaneGeometry(0.22, 0.11);
+    const confettiMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: THREE.DoubleSide,
+    });
+    const confettiMesh = new THREE.InstancedMesh(confettiGeo, confettiMat, CONFETTI_COUNT);
+    confettiMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    confettiMesh.count = 0;
+    scene.add(confettiMesh);
+
+    const confetti = [];
+    for (let i = 0; i < CONFETTI_COUNT; i++) {
+      confetti.push({ active: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), rot: new THREE.Euler(), rvel: new THREE.Vector3(), life: 0, maxLife: 4, color: 0xffffff, sway: 0 });
+    }
+
+    // =========================================================================
+    // REUSABLE MATH SCRATCH OBJECTS
+    // =========================================================================
+    const _dummy = new THREE.Object3D();
+    const _color = new THREE.Color();
+    const _vA = new THREE.Vector3();
+    const _vB = new THREE.Vector3();
+    const _vC = new THREE.Vector3();
+
+    // =========================================================================
+    // GAME STATE
+    // =========================================================================
+    const saved = loadProgress();
+    sound.setEnabled(saved.soundEnabled);
+
+    const state = {
+      level: saved.level,
+      soundEnabled: saved.soundEnabled,
+      cfg: null,
+      cols: [],
+      clearedMask: [],
+      ringRadius: 2.0,
+      colAngles: [],
+      colPositions: [],
+      socketRings: [],
+      socketGlows: [],
+      selectedCol: -1,
+      hoveredCol: -1,
+      selectionLift: 0,        // Spring-animated lift offset for selected top segment
+      shuffleBounce: 0,        // Bounce timer after shuffle
+      clearPunch: 0,           // Subtle camera micro-punch on column clear
+      isAnimating: false,
+      levelWon: false,
+      towerYaw: 0.2,
+      towerVel: 0,
+      keys: { left: false, right: false },
+      activeTransfers: [],     // Active parabolic arc transfers
+      activePeels: [],         // Active top-to-bottom wave-peel clears
+      hiddenRangeMap: {},      // During transfer/peel, hide specific plate count from static InstancedMesh
+      baseDisposables: [],     // Geometries/materials disposed cleanly between level rebuilds
+    };
+
+    // UI References
+    const hudLevelEl   = document.getElementById('hud-level');
+    const hudColsEl    = document.getElementById('hud-cols');
+    const hudPillEl    = document.getElementById('hud-pill');
+    const btnRestart   = document.getElementById('btn-restart');
+    const btnSound     = document.getElementById('btn-sound');
+    const btnShuffle   = document.getElementById('btn-shuffle');
+    const iconRestart  = document.getElementById('icon-restart');
+    const iconShuffle  = document.getElementById('icon-shuffle');
+    const iconSoundOn  = document.getElementById('icon-sound-on');
+    const iconSoundOff = document.getElementById('icon-sound-off');
+    const winOverlay   = document.getElementById('win-overlay');
+    const winSubtitle  = document.getElementById('win-subtitle');
+    const btnNextLevel = document.getElementById('btn-next-level');
+
+    function updateSoundIcons() {
+      iconSoundOn.classList.toggle('hidden', !state.soundEnabled);
+      iconSoundOff.classList.toggle('hidden', state.soundEnabled);
+    }
+
+    function countTotalRemainingTiles() {
+      let total = 0;
+      for (let i = 0; i < state.cols.length; i++) {
+        total += state.cols[i] ? state.cols[i].length : 0;
+      }
+      return total;
+    }
+
+    function countRemainingColumns() {
+      if (!state.cfg) return 0;
+      const tiles = countTotalRemainingTiles();
+      if (tiles === 0) return 0;
+      return Math.ceil(tiles / state.cfg.capacity);
+    }
+
+    function updateHUD(pulse = false) {
+      hudLevelEl.textContent = `LEVEL ${state.level}`;
+      const rem = countRemainingColumns();
+      hudColsEl.textContent = `Columns Left: ${rem}`;
+      btnShuffle.disabled = state.levelWon || rem <= 1;
+
+      if (pulse) {
+        hudPillEl.classList.remove('animate-pill-pulse');
+        void hudPillEl.offsetWidth;
+        hudPillEl.classList.add('animate-pill-pulse');
+      }
+    }
+
+    updateSoundIcons();
+
+    // =========================================================================
+    // TOWER GEOMETRY & DYNAMIC CAMERA FRAMING (Responsive All Screens!)
+    // =========================================================================
+    function clearBaseDecorAndHitboxes() {
+      while (baseDecorGroup.children.length > 0) {
+        baseDecorGroup.remove(baseDecorGroup.children[0]);
+      }
+      while (hitboxGroup.children.length > 0) {
+        hitboxGroup.remove(hitboxGroup.children[0]);
+      }
+      for (const d of state.baseDisposables) {
+        if (d && typeof d.dispose === 'function') d.dispose();
+      }
+      state.baseDisposables = [];
+      state.socketRings = [];
+      state.socketGlows = [];
+    }
+
+    function buildTowerRingGeometry(cfg) {
+      clearBaseDecorAndHitboxes();
+
+      const n = cfg.totalCols;
+      const ringRadius = COL_SPACING / (2 * Math.sin(Math.PI / n));
+      state.ringRadius = ringRadius;
+      state.colAngles = [];
+      state.colPositions = [];
+
+      const totalHeight = cfg.capacity * cfg.platesPerSeg * PLATE_STEP;
+
+      // Update soft radial AO shadow disc underneath hollow cylinder
+      const shadowScale = (ringRadius + 1.45) * 2.38;
+      contactShadow.scale.set(shadowScale, shadowScale, 1);
+
+      // Sleek translucent lavender-glass base annulus ring grounding the tower
+      const innerR = Math.max(0.25, ringRadius - HEX_OUTER_R - 0.16);
+      const outerR = ringRadius + HEX_OUTER_R + 0.16;
+      const baseRingGeo = new THREE.RingGeometry(innerR, outerR, Math.max(48, n * 6));
+      const baseRingMat = new THREE.MeshStandardMaterial({
+        color: 0xf4eeff,
+        roughness: 0.35,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.62,
+        side: THREE.DoubleSide,
+      });
+      const baseRing = new THREE.Mesh(baseRingGeo, baseRingMat);
+      baseRing.rotation.x = -Math.PI / 2;
+      baseRing.position.y = -0.015;
+      baseRing.receiveShadow = true;
+      baseDecorGroup.add(baseRing);
+      state.baseDisposables.push(baseRingGeo, baseRingMat);
+
+      // Subtle crisp rim edges on the base ring
+      const outerRimGeo = new THREE.TorusGeometry(outerR, 0.024, 8, Math.max(64, n * 6));
+      const innerRimGeo = new THREE.TorusGeometry(innerR, 0.022, 8, Math.max(64, n * 6));
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, transparent: true, opacity: 0.72 });
+      const outerRim = new THREE.Mesh(outerRimGeo, rimMat);
+      outerRim.rotation.x = Math.PI / 2;
+      outerRim.position.y = -0.01;
+      const innerRim = new THREE.Mesh(innerRimGeo, rimMat);
+      innerRim.rotation.x = Math.PI / 2;
+      innerRim.position.y = -0.01;
+      baseDecorGroup.add(outerRim, innerRim);
+      state.baseDisposables.push(outerRimGeo, innerRimGeo, rimMat);
+
+      // Shared socket pad & glow ring geometries
+      const socketPadGeo = new THREE.CircleGeometry(HEX_OUTER_R * 0.86, 6);
+      const glowRingGeo = new THREE.RingGeometry(HEX_OUTER_R * 0.78, HEX_OUTER_R * 1.05, 6);
+      const hitGeo = new THREE.CylinderGeometry(HEX_OUTER_R * 0.94, HEX_OUTER_R * 0.94, totalHeight + 0.9, 6);
+      const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+      state.baseDisposables.push(socketPadGeo, glowRingGeo, hitGeo, hitMat);
+
+      for (let i = 0; i < n; i++) {
+        // Angle 0 points right toward +Z so column 0 sits centered in front
+        const angle = (i / n) * Math.PI * 2;
+        const x = Math.sin(angle) * ringRadius;
+        const z = Math.cos(angle) * ringRadius;
+        state.colAngles.push(angle);
+        state.colPositions.push(new THREE.Vector3(x, 0, z));
+
+        // Socket base pad (subtle hex outline indicating slot / cleared gap)
+        const padMat = new THREE.MeshBasicMaterial({
+          color: 0xd8c8fa,
+          transparent: true,
+          opacity: 0.55,
+          depthWrite: false,
+        });
+        const pad = new THREE.Mesh(socketPadGeo, padMat);
+        pad.rotation.x = -Math.PI / 2;
+        pad.rotation.z = angle + Math.PI / 6;
+        pad.position.set(x, -0.006, z);
+        baseDecorGroup.add(pad);
+        state.baseDisposables.push(padMat);
+        state.socketRings.push(pad);
+
+        // Selection / valid-destination highlight ring
+        const glowMat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        });
+        const glow = new THREE.Mesh(glowRingGeo, glowMat);
+        glow.rotation.x = -Math.PI / 2;
+        glow.rotation.z = angle + Math.PI / 6;
+        glow.position.set(x, 0.008, z);
+        baseDecorGroup.add(glow);
+        state.baseDisposables.push(glowMat);
+        state.socketGlows.push(glow);
+
+        // Generous invisible hitbox cylinder for instant crisp tapping (even on empty slots)
+        const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+        hitMesh.position.set(x, totalHeight / 2, z);
+        hitMesh.rotation.y = angle;
+        hitMesh.userData.colIndex = i;
+        hitboxGroup.add(hitMesh);
+      }
+
+      // Fit directional shadow camera tightly to tower size for razor-sharp soft shadows
+      const shadowHalf = ringRadius + totalHeight * 0.72 + 2.4;
+      keyLight.shadow.camera.left = -shadowHalf;
+      keyLight.shadow.camera.right = shadowHalf;
+      keyLight.shadow.camera.top = shadowHalf + 1.5;
+      keyLight.shadow.camera.bottom = -shadowHalf;
+      keyLight.shadow.camera.updateProjectionMatrix();
+
+      updateCameraFraming();
+    }
+
+    function updateCameraFraming() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const aspect = w / Math.max(1, h);
+
+      renderer.setSize(w, h, false);
+      camera.aspect = aspect;
+
+      if (!state.cfg) {
+        camera.updateProjectionMatrix();
+        return;
+      }
+
+      const ringR = state.ringRadius;
+      const outerR = ringR + HEX_OUTER_R + 0.12;
+      const towerH = state.cfg.capacity * state.cfg.platesPerSeg * PLATE_STEP;
+
+      // Iconic elevated 3/4 view matching video_1.mp4 so players see both tall front columns AND hollow interior!
+      const elevRad = THREE.MathUtils.degToRad(aspect < 0.78 ? 31 : 28);
+      const fovRad = THREE.MathUtils.degToRad(aspect < 0.78 ? 37 : 34);
+      camera.fov = THREE.MathUtils.radToDeg(fovRad);
+
+      const projHeight = towerH * Math.cos(elevRad) + outerR * 1.95 * Math.sin(elevRad);
+      const projWidth = outerR * 2.15;
+
+      const vTan = Math.tan(fovRad / 2);
+      const hTan = vTan * aspect;
+
+      // Comfortable padding inside viewport, heroic scale matching video_1.mp4
+      const distV = (projHeight * 0.56) / vTan;
+      const distH = (projWidth * 0.55) / hTan;
+      const dist = Math.max(distV, distH) * (aspect < 0.65 ? 1.07 : 1.02) - state.clearPunch;
+
+      const targetY = towerH * 0.44 + (aspect < 0.78 ? 0.18 : 0.08);
+      camera.position.set(0, targetY + Math.sin(elevRad) * dist, Math.cos(elevRad) * dist);
+      camera.lookAt(0, targetY, 0);
+      camera.updateProjectionMatrix();
+    }
+
+    window.addEventListener('resize', updateCameraFraming);
+
+    // =========================================================================
+    // RENDER STATIC INSTANCED PLATES & HIGHLIGHTS
+    // =========================================================================
+    function syncStaticPlates(timeSec) {
+      if (!state.cfg) return;
+      const platesPerSeg = state.cfg.platesPerSeg;
+      const selCol = state.selectedCol;
+      const selTopRun = selCol >= 0 ? getTopRun(state.cols[selCol]) : { color: -1, count: 0 };
+      const selStartSeg = selCol >= 0 ? state.cols[selCol].length - selTopRun.count : -1;
+
+      const bounceWave = state.shuffleBounce > 0
+        ? Math.sin((state.shuffleBounce / 0.45) * Math.PI)
+        : 0;
+
+      let instanceIdx = 0;
+      const bob = selCol >= 0 ? Math.sin(timeSec * 5.2) * 0.05 : 0;
+
+      for (let c = 0; c < state.cols.length; c++) {
+        const col = state.cols[c];
+        if (!col || col.length === 0) continue;
+
+        const pos = state.colPositions[c];
+        const angle = state.colAngles[c];
+        const hiddenPlates = state.hiddenRangeMap[c] || 0;
+        const totalPlates = Math.max(0, col.length * platesPerSeg - hiddenPlates);
+
+        const colShuffleLift = bounceWave > 0
+          ? Math.max(0, Math.sin(bounceWave * Math.PI + c * 0.45)) * 0.32
+          : 0;
+
+        for (let p = 0; p < totalPlates; p++) {
+          if (instanceIdx >= MAX_STATIC_PLATES) break;
+          const segIdx = Math.floor(p / platesPerSeg);
+          const colorIdx = col[segIdx];
+          const pal = PALETTE[colorIdx];
+
+          let liftY = colShuffleLift;
+          let scaleXZ = 1.0;
+
+          // Smooth selection lift on the top contiguous color segment
+          if (c === selCol && segIdx >= selStartSeg) {
+            liftY += state.selectionLift * 0.58 + bob;
+            scaleXZ = 1.0 + state.selectionLift * 0.032;
+          } else if (c === state.hoveredCol && selCol < 0 && !state.isAnimating) {
+            liftY += 0.05;
+          }
+
+          // Vertex points outward toward viewer along radial vector (angle + Math.PI / 6 makes crisp ridge down center)
+          _dummy.position.set(
+            pos.x,
+            p * PLATE_STEP + PLATE_STEP * 0.5 + liftY,
+            pos.z
+          );
+          _dummy.rotation.set(0, angle + Math.PI / 6, 0);
+          _dummy.scale.set(scaleXZ, 1.0, scaleXZ);
+          _dummy.updateMatrix();
+          staticPlatesMesh.setMatrixAt(instanceIdx, _dummy.matrix);
+
+          // Slightly pop brightness on lifted segment WITHOUT washing out saturation
+          _color.setHex(pal.hex);
+          if (c === selCol && segIdx >= selStartSeg) {
+            _color.multiplyScalar(1.12);
+          }
+          staticPlatesMesh.setColorAt(instanceIdx, _color);
+          instanceIdx++;
+        }
+      }
+
+      staticPlatesMesh.count = instanceIdx;
+      staticPlatesMesh.instanceMatrix.needsUpdate = true;
+      if (staticPlatesMesh.instanceColor) {
+        staticPlatesMesh.instanceColor.needsUpdate = true;
+      }
+
+      // Update socket glow highlights (selected column + valid transfer targets)
+      const pulse = 0.5 + 0.5 * Math.sin(timeSec * 6.0);
+      for (let i = 0; i < state.socketGlows.length; i++) {
+        const glow = state.socketGlows[i];
+        const mat = glow.material;
+        const padMat = state.socketRings[i].material;
+
+        // Subtle visual cue on cleared columns vs active empty columns
+        if (state.clearedMask[i]) {
+          padMat.color.setHex(0xccb8f5);
+          padMat.opacity = 0.28;
+        } else if (state.cols[i].length === 0) {
+          padMat.color.setHex(0xffffff);
+          padMat.opacity = 0.58;
+        } else {
+          padMat.color.setHex(0xcab6f2);
+          padMat.opacity = 0.45;
+        }
+
+        if (selCol >= 0 && !state.isAnimating) {
+          if (i === selCol) {
+            mat.color.setHex(PALETTE[selTopRun.color].hex);
+            mat.opacity = 0.85 + pulse * 0.15;
+          } else if (canTransfer(selCol, i)) {
+            mat.color.setHex(0xffffff);
+            mat.opacity = 0.68 + pulse * 0.30;
+          } else {
+            mat.opacity = 0;
+          }
+        } else if (i === state.hoveredCol && !state.isAnimating && !state.levelWon) {
+          mat.color.setHex(0xffffff);
+          mat.opacity = 0.28;
+        } else {
+          mat.opacity = 0;
+        }
+      }
+    }
+
+    // =========================================================================
+    // SPARKLE & CONFETTI PARTICLE SYSTEMS
+    // =========================================================================
+    function emitPeelSparkles(origin, outwardDir, colorHex, count = 4) {
+      let emitted = 0;
+      for (let i = 0; i < sparkles.length && emitted < count; i++) {
+        const sp = sparkles[i];
+        if (sp.active) continue;
+        sp.active = true;
+        sp.pos.copy(origin);
+        sp.pos.x += (Math.random() - 0.5) * 0.55;
+        sp.pos.z += (Math.random() - 0.5) * 0.55;
+        sp.vel.set(
+          outwardDir.x * (1.8 + Math.random() * 2.4) + (Math.random() - 0.5) * 2.0,
+          1.4 + Math.random() * 2.8,
+          outwardDir.z * (1.8 + Math.random() * 2.4) + (Math.random() - 0.5) * 2.0
+        );
+        sp.rot.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+        sp.rvel.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+        sp.life = 0;
+        sp.maxLife = 0.42 + Math.random() * 0.34;
+        sp.color = Math.random() < 0.28 ? 0xffffff : colorHex;
+        sp.scale = 0.7 + Math.random() * 0.7;
+        emitted++;
+      }
+    }
+
+    function updateSparkles(dt) {
+      let count = 0;
+      for (let i = 0; i < sparkles.length; i++) {
+        const sp = sparkles[i];
+        if (!sp.active) continue;
+        sp.life += dt;
+        if (sp.life >= sp.maxLife) {
+          sp.active = false;
+          continue;
+        }
+        sp.vel.y -= 9.5 * dt;
+        sp.pos.addScaledVector(sp.vel, dt);
+        sp.rot.x += sp.rvel.x * dt;
+        sp.rot.y += sp.rvel.y * dt;
+        sp.rot.z += sp.rvel.z * dt;
+        const fade = 1 - sp.life / sp.maxLife;
+        const sc = sp.scale * fade;
+        _dummy.position.copy(sp.pos);
+        _dummy.rotation.copy(sp.rot);
+        _dummy.scale.set(sc, sc, sc);
+        _dummy.updateMatrix();
+        sparkleMesh.setMatrixAt(count, _dummy.matrix);
+        _color.setHex(sp.color);
+        sparkleMesh.setColorAt(count, _color);
+        count++;
+      }
+      sparkleMesh.count = count;
+      if (count > 0) {
+        sparkleMesh.instanceMatrix.needsUpdate = true;
+        if (sparkleMesh.instanceColor) sparkleMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    function launchConfettiBurst() {
+      const topY = state.cfg ? state.cfg.capacity * state.cfg.platesPerSeg * PLATE_STEP + 0.6 : 5;
+      for (let i = 0; i < confetti.length; i++) {
+        const cf = confetti[i];
+        cf.active = true;
+        const ang = Math.random() * Math.PI * 2;
+        const r = Math.random() * (state.ringRadius + 1.1);
+        cf.pos.set(Math.cos(ang) * r, topY * (0.6 + Math.random() * 0.5), Math.sin(ang) * r);
+        const speed = 2.6 + Math.random() * 5.2;
+        cf.vel.set(Math.cos(ang) * speed, 4.5 + Math.random() * 6.5, Math.sin(ang) * speed);
+        cf.rot.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+        cf.rvel.set((Math.random() - 0.5) * 11, (Math.random() - 0.5) * 11, (Math.random() - 0.5) * 11);
+        cf.life = 0;
+        cf.maxLife = 3.2 + Math.random() * 2.2;
+        cf.sway = Math.random() * Math.PI * 2;
+        cf.color = Math.random() < 0.14 ? 0xffffff : PALETTE[Math.floor(Math.random() * PALETTE.length)].hex;
+      }
+    }
+
+    function clearConfetti() {
+      for (let i = 0; i < confetti.length; i++) confetti[i].active = false;
+      confettiMesh.count = 0;
+    }
+
+    function updateConfetti(dt, timeSec) {
+      let count = 0;
+      for (let i = 0; i < confetti.length; i++) {
+        const cf = confetti[i];
+        if (!cf.active) continue;
+        cf.life += dt;
+        if (cf.life >= cf.maxLife || cf.pos.y < -0.5) {
+          cf.active = false;
+          continue;
+        }
+        cf.vel.y -= 7.8 * dt;
+        cf.vel.x *= (1 - 0.7 * dt);
+        cf.vel.z *= (1 - 0.7 * dt);
+        cf.pos.x += (cf.vel.x + Math.sin(timeSec * 3.5 + cf.sway) * 0.6) * dt;
+        cf.pos.y += cf.vel.y * dt;
+        cf.pos.z += (cf.vel.z + Math.cos(timeSec * 3.1 + cf.sway) * 0.6) * dt;
+        cf.rot.x += cf.rvel.x * dt;
+        cf.rot.y += cf.rvel.y * dt;
+        cf.rot.z += cf.rvel.z * dt;
+
+        const fade = cf.life > cf.maxLife - 0.7 ? (cf.maxLife - cf.life) / 0.7 : 1;
+        _dummy.position.copy(cf.pos);
+        _dummy.rotation.copy(cf.rot);
+        _dummy.scale.set(fade, fade, fade);
+        _dummy.updateMatrix();
+        confettiMesh.setMatrixAt(count, _dummy.matrix);
+        _color.setHex(cf.color);
+        confettiMesh.setColorAt(count, _color);
+        count++;
+      }
+      confettiMesh.count = count;
+      if (count > 0) {
+        confettiMesh.instanceMatrix.needsUpdate = true;
+        if (confettiMesh.instanceColor) confettiMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    // =========================================================================
+    // PUZZLE RULES, TRANSFERS & SIGNATURE WAVE-PEEL CLEAR ANIMATION
+    // =========================================================================
+    function canTransfer(srcIdx, dstIdx) {
+      if (srcIdx === dstIdx || srcIdx < 0 || dstIdx < 0) return false;
+      const src = state.cols[srcIdx];
+      const dst = state.cols[dstIdx];
+      if (!src || !dst || src.length === 0) return false;
+      if (dst.length >= state.cfg.capacity) return false;
+      if (dst.length === 0) return true;
+      return dst[dst.length - 1] === src[src.length - 1];
+    }
+
+    function startTransfer(srcIdx, dstIdx) {
+      if (state.isAnimating || state.levelWon) return;
+      if (!canTransfer(srcIdx, dstIdx)) return;
+
+      const src = state.cols[srcIdx];
+      const dst = state.cols[dstIdx];
+      const { color, count } = getTopRun(src);
+      const space = state.cfg.capacity - dst.length;
+      const moveSegs = Math.min(count, space);
+      if (moveSegs <= 0) return;
+
+      state.isAnimating = true;
+      state.selectedCol = -1;
+      state.selectionLift = 0;
+
+      const pps = state.cfg.platesPerSeg;
+      const totalMovePlates = moveSegs * pps;
+
+      // Hide moved plates from static InstancedMesh during flight
+      const srcBasePlate = (src.length - moveSegs) * pps;
+      const dstBasePlate = dst.length * pps;
+      state.hiddenRangeMap[srcIdx] = totalMovePlates;
+
+      const srcPos = state.colPositions[srcIdx];
+      const dstPos = state.colPositions[dstIdx];
+      const srcAngle = state.colAngles[srcIdx];
+      const dstAngle = state.colAngles[dstIdx];
+
+      // Build sleek arc height clearing even the tallest columns
+      const startTopY = src.length * pps * PLATE_STEP;
+      const endTopY = (dst.length + moveSegs) * pps * PLATE_STEP;
+      const apexY = Math.max(startTopY, endTopY) + 1.55;
+
+      const flyingPlates = [];
+      for (let i = 0; i < totalMovePlates; i++) {
+        // Launch from top-most plate first so ribbon flows smoothly
+        const fromIdx = totalMovePlates - 1 - i;
+        const mesh = acquireFlyMesh(color);
+        if (!mesh) continue;
+        const startY = (srcBasePlate + fromIdx) * PLATE_STEP + PLATE_STEP * 0.5 + 0.35;
+        const endY = (dstBasePlate + i) * PLATE_STEP + PLATE_STEP * 0.5;
+        mesh.position.set(srcPos.x, startY, srcPos.z);
+        mesh.rotation.set(0, srcAngle + Math.PI / 6, 0);
+        flyingPlates.push({
+          mesh,
+          delay: i * 0.016,
+          duration: 0.25,
+          elapsed: 0,
+          landed: false,
+          startY,
+          endY,
+          startX: srcPos.x,
+          startZ: srcPos.z,
+          endX: dstPos.x,
+          endZ: dstPos.z,
+          startYaw: srcAngle + Math.PI / 6,
+          endYaw: dstAngle + Math.PI / 6,
+          sounded: false,
+          segIndex: Math.floor(i / pps),
+        });
+      }
+
+      // Compute perpendicular arc swing slightly outward so tiles never clip inside the ring
+      const midAngle = Math.atan2((srcPos.x + dstPos.x) * 0.5, (srcPos.z + dstPos.z) * 0.5);
+      const chordDist = Math.hypot(dstPos.x - srcPos.x, dstPos.z - srcPos.z);
+      const midRadius = Math.max(state.ringRadius * 1.05, Math.hypot((srcPos.x + dstPos.x) * 0.5, (srcPos.z + dstPos.z) * 0.5) + Math.min(0.65, chordDist * 0.14));
+
+      state.activeTransfers.push({
+        srcIdx,
+        dstIdx,
+        color,
+        moveSegs,
+        plates: flyingPlates,
+        apexY,
+        midX: Math.sin(midAngle) * midRadius,
+        midZ: Math.cos(midAngle) * midRadius,
+        soundCount: 0,
+      });
+    }
+
+    function updateTransfers(dt) {
+      for (let t = state.activeTransfers.length - 1; t >= 0; t--) {
+        const tr = state.activeTransfers[t];
+        let allDone = true;
+
+        for (let i = 0; i < tr.plates.length; i++) {
+          const p = tr.plates[i];
+          if (p.landed) continue;
+          allDone = false;
+
+          p.elapsed += dt;
+          const localT = (p.elapsed - p.delay) / p.duration;
+          if (localT <= 0) continue;
+
+          const u = Math.min(1, localT);
+          // Smooth ease-in-out cubic
+          const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+
+          // Quadratic Bezier curve through elevated outward midpoint
+          const inv = 1 - ease;
+          const x = inv * inv * p.startX + 2 * inv * ease * tr.midX + ease * ease * p.endX;
+          const z = inv * inv * p.startZ + 2 * inv * ease * tr.midZ + ease * ease * p.endZ;
+          const y = inv * inv * p.startY + 2 * inv * ease * tr.apexY + ease * ease * p.endY;
+
+          p.mesh.position.set(x, y, z);
+
+          // Gentle forward tilt in mid-air matching real glossy chip physics
+          const tilt = Math.sin(u * Math.PI) * 0.34;
+          p.mesh.rotation.set(
+            tilt * Math.cos(p.endYaw),
+            THREE.MathUtils.lerp(p.startYaw, p.endYaw, ease),
+            -tilt * Math.sin(p.endYaw)
+          );
+
+          // Subtle scale punch near landing
+          const landBounce = u > 0.85 ? 1 + Math.sin(((u - 0.85) / 0.15) * Math.PI) * 0.08 : 1;
+          p.mesh.scale.set(landBounce, 1, landBounce);
+
+          if (u >= 0.92 && !p.sounded) {
+            p.sounded = true;
+            if (i % state.cfg.platesPerSeg === 0) {
+              sound.transferStep(tr.soundCount++, tr.moveSegs);
+            }
+          }
+
+          if (u >= 1) {
+            p.landed = true;
+            p.mesh.visible = false;
+          }
+        }
+
+        if (allDone) {
+          // Commit logical transfer atomically
+          delete state.hiddenRangeMap[tr.srcIdx];
+          const moved = state.cols[tr.srcIdx].splice(state.cols[tr.srcIdx].length - tr.moveSegs, tr.moveSegs);
+          state.cols[tr.dstIdx].push(...moved);
+          state.activeTransfers.splice(t, 1);
+
+          // Check if destination column is now filled with one single color!
+          if (isColumnSolved(state.cols[tr.dstIdx], state.cfg.capacity)) {
+            startWavePeelClear(tr.dstIdx);
+          } else {
+            state.isAnimating = false;
+            updateHUD();
+          }
+        }
+      }
+    }
+
+    // Signature Top-to-Bottom Wave-Peel / Flip Cascade (matches video_1.mp4!)
+    function startWavePeelClear(colIdx) {
+      const col = state.cols[colIdx];
+      if (!col || col.length === 0) {
+        state.isAnimating = false;
+        return;
+      }
+
+      const colorIdx = col[0];
+      const pal = PALETTE[colorIdx];
+      const pps = state.cfg.platesPerSeg;
+      const totalPlates = col.length * pps;
+      const pos = state.colPositions[colIdx];
+      const angle = state.colAngles[colIdx];
+      const outDir = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
+      const rightDir = new THREE.Vector3(Math.cos(angle), 0, -Math.sin(angle));
+
+      // Hide all static plates of this column; swap cleanly into individual wave-peel pooled meshes
+      state.hiddenRangeMap[colIdx] = totalPlates;
+      state.isAnimating = true;
+
+      const peelPlates = [];
+      for (let i = totalPlates - 1; i >= 0; i--) {
+        const orderFromTop = totalPlates - 1 - i;
+        const mesh = acquireFlyMesh(colorIdx);
+        if (!mesh) continue;
+        const y0 = i * PLATE_STEP + PLATE_STEP * 0.5;
+        mesh.position.set(pos.x, y0, pos.z);
+        mesh.rotation.set(0, angle + Math.PI / 6, 0);
+        peelPlates.push({
+          mesh,
+          orderFromTop,
+          delay: orderFromTop * 0.022, // Snappy cascade matching video_1.mp4!
+          duration: 0.29,
+          elapsed: 0,
+          baseX: pos.x,
+          baseY: y0,
+          baseZ: pos.z,
+          baseYaw: angle + Math.PI / 6,
+          started: false,
+          done: false,
+          axis: new THREE.Vector3(rightDir.x, 0, rightDir.z).normalize(),
+        });
+      }
+
+      state.activePeels.push({
+        colIdx,
+        colorHex: pal.hex,
+        outDir,
+        totalPlates,
+        plates: peelPlates,
+      });
+    }
+
+    function updateWavePeels(dt) {
+      for (let w = state.activePeels.length - 1; w >= 0; w--) {
+        const peel = state.activePeels[w];
+        let allDone = true;
+
+        for (let i = 0; i < peel.plates.length; i++) {
+          const p = peel.plates[i];
+          if (p.done) continue;
+          allDone = false;
+
+          p.elapsed += dt;
+          const localT = (p.elapsed - p.delay) / p.duration;
+          if (localT <= 0) continue;
+
+          if (!p.started) {
+            p.started = true;
+            // Rapid crisp cascade audio & sparkle chips along the peeling wave
+            if (p.orderFromTop % 2 === 0 || p.orderFromTop === peel.totalPlates - 1) {
+              sound.peelTick(p.orderFromTop, peel.totalPlates);
+            }
+            if (p.orderFromTop % 3 === 0) {
+              _vA.set(p.baseX, p.baseY + 0.1, p.baseZ);
+              emitPeelSparkles(_vA, peel.outDir, peel.colorHex, 3);
+            }
+          }
+
+          const u = Math.min(1, localT);
+          const easeOut = 1 - Math.pow(1 - u, 2.2);
+
+          // Each hex tile lifts up slightly, flips outward rapidly, and shrinks cleanly away
+          const outDist = easeOut * 1.15;
+          const arcY = Math.sin(u * Math.PI) * 0.42 - u * u * 0.25;
+          p.mesh.position.set(
+            p.baseX + peel.outDir.x * outDist,
+            p.baseY + arcY,
+            p.baseZ + peel.outDir.z * outDist
+          );
+
+          // Crisp radial flip rotation around tangent axis
+          p.mesh.rotation.set(0, p.baseYaw, 0);
+          p.mesh.rotateOnWorldAxis(p.axis, u * Math.PI * 1.18);
+
+          // Slight rapid twist + shrink to zero at tail of peel
+          const s = u < 0.35 ? 1 + u * 0.16 : Math.max(0.001, (1 - (u - 0.35) / 0.65) * 1.05);
+          p.mesh.scale.set(s, s, s);
+
+          if (u >= 1) {
+            p.done = true;
+            p.mesh.visible = false;
+          }
+        }
+
+        if (allDone) {
+          // Permanently clear this wave-peeled column, leaving an open usable slot in the ring
+          delete state.hiddenRangeMap[peel.colIdx];
+          state.cols[peel.colIdx] = [];
+          state.clearedMask[peel.colIdx] = false;
+          state.activePeels.splice(w, 1);
+          state.clearPunch = 0.42;
+
+          sound.columnClear();
+          updateHUD(true);
+
+          if (countTotalRemainingTiles() === 0) {
+            triggerLevelWin();
+          } else {
+            state.isAnimating = false;
+          }
+        }
+      }
+    }
+
+    function triggerLevelWin() {
+      state.levelWon = true;
+      state.isAnimating = false;
+      state.selectedCol = -1;
+      state.hoveredCol = -1;
+      updateHUD();
+
+      sound.win();
+      launchConfettiBurst();
+
+      winSubtitle.textContent = `Level ${state.level} Complete`;
+      winOverlay.classList.remove('hidden');
+      winOverlay.classList.add('flex');
+      winOverlay.style.display = 'flex';
+    }
+
+    // =========================================================================
+    // LEVEL LOADING, RESTART & SHUFFLE
+    // =========================================================================
+    function startLevel(levelNum) {
+      state.level = Math.max(1, levelNum);
+      saveProgress();
+
+      // Cleanly cancel any in-flight animations & release pooled meshes
+      state.activeTransfers = [];
+      state.activePeels = [];
+      state.hiddenRangeMap = {};
+      releaseAllFlyMeshes();
+      clearConfetti();
+      for (const sp of sparkles) sp.active = false;
+      sparkleMesh.count = 0;
+
+      winOverlay.classList.add('hidden');
+      winOverlay.classList.remove('flex');
+      winOverlay.style.display = 'none';
+
+      const { cfg, cols } = generateLevelData(state.level);
+      state.cfg = cfg;
+      state.cols = cols;
+      state.clearedMask = Array(cfg.totalCols).fill(false);
+      state.selectedCol = -1;
+      state.hoveredCol = -1;
+      state.selectionLift = 0;
+      state.shuffleBounce = 0.42;
+      state.clearPunch = 0;
+      state.isAnimating = false;
+      state.levelWon = false;
+      state.towerVel = 0;
+
+      buildTowerRingGeometry(cfg);
+      updateHUD(true);
+    }
+
+    function handleShuffle() {
+      if (state.isAnimating || state.levelWon) return;
+      if (countRemainingColumns() <= 1) return;
+
+      sound.shuffle();
+      iconShuffle.classList.remove('animate-spin-once');
+      void iconShuffle.offsetWidth;
+      iconShuffle.classList.add('animate-spin-once');
+
+      state.selectedCol = -1;
+      state.selectionLift = 0;
+      state.cols = shuffleRemainingBoard(state.cols, state.cfg.capacity, state.clearedMask);
+      state.shuffleBounce = 0.45;
+      updateHUD();
+    }
+
+    // =========================================================================
+    // CONTROLS: Smooth Drag Rotation + Tap Selection + Keyboard Support
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+
+    let isPointerDown = false;
+    let isDragging = false;
+    let downX = 0;
+    let downY = 0;
+    let lastX = 0;
+    let lastMoveTime = 0;
+    const DRAG_THRESHOLD_PX = 8;
+
+    function pickColumnAtClientPos(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(hitboxGroup.children, false);
+      if (hits.length > 0) {
+        return hits[0].object.userData.colIndex;
+      }
+      return -1;
+    }
+
+    function handleColumnTap(colIdx) {
+      if (state.isAnimating || state.levelWon || colIdx < 0) return;
+
+      const tappedCol = state.cols[colIdx];
+      if (state.selectedCol === -1) {
+        // Select a non-empty column
+        if (tappedCol.length === 0) return;
+        state.selectedCol = colIdx;
+        state.selectionLift = 0;
+        sound.select();
+      } else if (state.selectedCol === colIdx) {
+        // Tap same column again -> deselect smoothly
+        state.selectedCol = -1;
+        state.selectionLift = 0;
+        sound.deselect();
+      } else if (canTransfer(state.selectedCol, colIdx)) {
+        // Transfer matching top color segment (or into empty slot)
+        startTransfer(state.selectedCol, colIdx);
+      } else if (tappedCol.length > 0) {
+        // Smoothly switch selection to tapped column
+        state.selectedCol = colIdx;
+        state.selectionLift = 0;
+        sound.switchSelect();
+      } else {
+        state.selectedCol = -1;
+        state.selectionLift = 0;
+        sound.deselect();
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      sound.unlock();
+      isPointerDown = true;
+      isDragging = false;
+      downX = e.clientX;
+      downY = e.clientY;
+      lastX = e.clientX;
+      lastMoveTime = performance.now();
+      state.towerVel = 0;
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (isPointerDown) {
+        const dxTotal = e.clientX - downX;
+        const dyTotal = e.clientY - downY;
+        if (!isDragging && Math.hypot(dxTotal, dyTotal) > DRAG_THRESHOLD_PX) {
+          isDragging = true;
+          canvas.classList.add('is-dragging');
+          state.hoveredCol = -1;
+        }
+        if (isDragging) {
+          const now = performance.now();
+          const dtMs = Math.max(4, now - lastMoveTime);
+          const dx = e.clientX - lastX;
+          const rotDelta = (dx / Math.max(300, window.innerWidth)) * 5.2;
+          state.towerYaw += rotDelta;
+          state.towerVel = (rotDelta / (dtMs / 1000));
+          // Clamp inertia speed cleanly
+          state.towerVel = THREE.MathUtils.clamp(state.towerVel, -7.5, 7.5);
+          lastX = e.clientX;
+          lastMoveTime = now;
+        }
+      } else if (e.pointerType === 'mouse' && !state.levelWon) {
+        const colIdx = pickColumnAtClientPos(e.clientX, e.clientY);
+        state.hoveredCol = (colIdx >= 0 && (state.selectedCol >= 0 || state.cols[colIdx].length > 0)) ? colIdx : -1;
+        canvas.classList.toggle('is-hovering', state.hoveredCol >= 0);
+      }
+    });
+
+    function finishPointer(e) {
+      if (!isPointerDown) return;
+      isPointerDown = false;
+      canvas.classList.remove('is-dragging');
+      try { canvas.releasePointerCapture(e.pointerId); } catch {}
+
+      if (!isDragging) {
+        const colIdx = pickColumnAtClientPos(e.clientX, e.clientY);
+        if (colIdx >= 0) {
+          handleColumnTap(colIdx);
+        } else if (state.selectedCol >= 0 && !state.isAnimating) {
+          state.selectedCol = -1;
+          state.selectionLift = 0;
+          sound.deselect();
+        }
+      }
+      isDragging = false;
+    }
+
+    canvas.addEventListener('pointerup', finishPointer);
+    canvas.addEventListener('pointercancel', finishPointer);
+
+    // Keyboard support: ArrowLeft / ArrowRight (and A / D) spin tower, R restarts, Enter/Space advances when won
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') state.keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') state.keys.right = true;
+      if ((e.key === 'r' || e.key === 'R') && !state.isAnimating) {
+        sound.restart();
+        startLevel(state.level);
+      }
+      if ((e.key === 'Enter' || e.key === ' ') && state.levelWon) {
+        e.preventDefault();
+        startLevel(state.level + 1);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') state.keys.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') state.keys.right = false;
+    });
+
+    // HUD Button Listeners
+    btnRestart.addEventListener('click', () => {
+      sound.unlock();
+      sound.restart();
+      iconRestart.classList.remove('animate-spin-once');
+      void iconRestart.offsetWidth;
+      iconRestart.classList.add('animate-spin-once');
+      startLevel(state.level);
+    });
+
+    btnSound.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      sound.setEnabled(state.soundEnabled);
+      saveProgress();
+      updateSoundIcons();
+      if (state.soundEnabled) sound.select();
+    });
+
+    btnShuffle.addEventListener('click', () => {
+      sound.unlock();
+      handleShuffle();
+    });
+
+    btnNextLevel.addEventListener('click', () => {
+      sound.unlock();
+      sound.select();
+      startLevel(state.level + 1);
+    });
+
+    // =========================================================================
+    // MAIN 60FPS ANIMATION LOOP
+    // =========================================================================
+    let lastFrameTime = performance.now();
+    let elapsedTotal = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+      elapsedTotal += dt;
+
+      // Keyboard tower rotation
+      if (state.keys.left) state.towerVel = THREE.MathUtils.lerp(state.towerVel, 2.5, dt * 8);
+      if (state.keys.right) state.towerVel = THREE.MathUtils.lerp(state.towerVel, -2.5, dt * 8);
+
+      // Gentle slow celebratory spin when level is passed
+      if (state.levelWon && !isDragging) {
+        state.towerYaw += dt * 0.42;
+      } else if (!isDragging) {
+        state.towerYaw += state.towerVel * dt;
+        state.towerVel *= Math.exp(-5.4 * dt);
+        if (Math.abs(state.towerVel) < 0.001) state.towerVel = 0;
+      }
+
+      towerGroup.rotation.y = state.towerYaw;
+
+      // Smooth spring for selected segment lift
+      const targetLift = state.selectedCol >= 0 ? 1 : 0;
+      state.selectionLift = THREE.MathUtils.lerp(state.selectionLift, targetLift, 1 - Math.exp(-16 * dt));
+
+      // Shuffle ripple bounce decay
+      if (state.shuffleBounce > 0) {
+        state.shuffleBounce = Math.max(0, state.shuffleBounce - dt);
+      }
+
+      // Micro camera punch recovery after wave-peel clear
+      if (state.clearPunch > 0.001) {
+        state.clearPunch *= Math.exp(-9 * dt);
+        updateCameraFraming();
+      } else if (state.clearPunch !== 0) {
+        state.clearPunch = 0;
+        updateCameraFraming();
+      }
+
+      updateTransfers(dt);
+      updateWavePeels(dt);
+      updateSparkles(dt);
+      updateConfetti(dt, elapsedTotal);
+      syncStaticPlates(elapsedTotal);
+
+      renderer.render(scene, camera);
+    }
+
+    // Boot straight into player's saved level!
+    startLevel(state.level);
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

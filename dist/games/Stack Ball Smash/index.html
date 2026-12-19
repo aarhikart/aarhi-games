@@ -1,0 +1,2921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1830" />
+  <title>Spiral Smash 3D</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js CDN (classic UMD build for rock-solid compatibility across file:// and http://) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+
+  <!-- Crisp Modern Geometric Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --glass-bg: rgba(9, 20, 44, 0.56);
+      --glass-border: rgba(255, 255, 255, 0.2);
+      --glass-shadow: 0 12px 32px rgba(4, 12, 30, 0.3);
+      --accent-a: #38bdf8;
+      --accent-b: #22d3ee;
+      --fever-a: #ff6b2b;
+      --fever-b: #ffd166;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0ea5e9;
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      pointer-events: none;
+      z-index: 35;
+    }
+
+    /* Subtle edge flash on fail / fever */
+    #screen-flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      opacity: 0;
+      transition: opacity 0.22s ease-out;
+    }
+    #screen-flash.fail {
+      background: radial-gradient(circle at center, rgba(255, 62, 62, 0.08) 30%, rgba(239, 68, 68, 0.48) 100%);
+      opacity: 1;
+    }
+    #screen-flash.fever {
+      background: radial-gradient(circle at center, rgba(255, 190, 50, 0.0) 40%, rgba(255, 102, 20, 0.28) 100%);
+      opacity: 1;
+    }
+
+    /* Crisp Classic Arcade UI (zero blur, high contrast, sharp tactile depth) */
+    .glass-surface {
+      background: #ffffff;
+      border: 2px solid rgba(15, 36, 71, 0.16);
+      box-shadow: 0 4px 0 rgba(15, 36, 71, 0.18), 0 8px 18px rgba(15, 36, 71, 0.14);
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #0f2447;
+      background: #ffffff;
+      cursor: pointer;
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s ease, box-shadow 0.14s ease;
+      pointer-events: auto;
+    }
+    .icon-btn:hover {
+      background: #f0f9ff;
+      border-color: rgba(14, 165, 233, 0.55);
+      transform: translateY(-1px);
+    }
+    .icon-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(15, 36, 71, 0.2), 0 3px 8px rgba(15, 36, 71, 0.12);
+    }
+    .icon-btn.spin svg {
+      animation: spinOnce 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes spinOnce {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(-360deg); }
+    }
+
+    /* Classic Crisp HUD Level Pill & Progress Track */
+    .hud-pill {
+      border-radius: 9999px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 200px;
+      max-width: 280px;
+      background: #0f2447;
+      border: 2px solid #ffffff;
+      box-shadow: 0 4px 0 rgba(8, 18, 38, 0.28), 0 10px 20px rgba(8, 18, 38, 0.18);
+      transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .hud-pill.fever-active {
+      background: #7c1d05;
+      border-color: #ffd166;
+      box-shadow: 0 4px 0 rgba(124, 29, 5, 0.48), 0 0 18px rgba(255, 110, 20, 0.52);
+      transform: scale(1.04);
+    }
+
+    .lvl-badge {
+      font-size: 0.75rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: #ffffff;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1;
+    }
+    .lvl-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: #4ade80;
+      border: 1.5px solid #ffffff;
+      transition: background 0.25s ease;
+    }
+    .hud-pill.fever-active .lvl-dot {
+      background: #fde047;
+    }
+
+    .progress-track {
+      position: relative;
+      flex: 1;
+      height: 9px;
+      border-radius: 9999px;
+      background: #1e3a6d;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      overflow: hidden;
+      min-width: 92px;
+    }
+    .progress-fill {
+      position: relative;
+      height: 100%;
+      width: 0%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #2dd4bf 55%, #4ade80 100%);
+      transition: width 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+      overflow: hidden;
+    }
+    .progress-fill::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.45) 50%, transparent 100%);
+      transform: translateX(-100%);
+      animation: barShimmer 2.2s infinite ease-in-out;
+    }
+    .hud-pill.fever-active .progress-fill {
+      background: linear-gradient(90deg, #ff512f 0%, #ff9a2e 55%, #ffe66d 100%);
+    }
+    @keyframes barShimmer {
+      0% { transform: translateX(-100%); }
+      60%, 100% { transform: translateX(130%); }
+    }
+
+    .finish-checker-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 3px;
+      flex-shrink: 0;
+      border: 1.5px solid #ffffff;
+      background-image:
+        linear-gradient(45deg, #0f172a 25%, transparent 25%),
+        linear-gradient(-45deg, #0f172a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #0f172a 75%),
+        linear-gradient(-45deg, transparent 75%, #0f172a 75%);
+      background-color: #ffffff;
+      background-size: 6px 6px;
+      background-position: 0 0, 0 3px, 3px -3px, -3px 0px;
+    }
+
+    /* Classic Crisp Score Numeral (zero blur box, ultra-sharp over white pillar & sky) */
+    #score-display {
+      font-size: clamp(2.45rem, 6.2vw, 3.45rem);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+      padding: 2px 6px 0;
+      -webkit-text-stroke: 2.2px #0f2447;
+      paint-order: stroke fill;
+      text-shadow: 0 4px 0 rgba(15, 36, 71, 0.45);
+      transform-origin: center top;
+      transition: color 0.2s ease, transform 0.15s ease;
+    }
+    #score-display.pop {
+      animation: scorePop 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    #score-display.fever {
+      color: #ffe066;
+      -webkit-text-stroke: 2.4px #7c1d05;
+      text-shadow: 0 4px 0 rgba(124, 29, 5, 0.52);
+    }
+    @keyframes scorePop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+
+    /* Dynamic Fever / Combo Chip (crisp solid badge, zero blur) */
+    #status-chip {
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.86);
+      transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+    }
+    #status-chip.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    #status-chip.fever {
+      background: #ea580c;
+      color: #ffffff;
+      border: 2px solid #ffe066;
+      box-shadow: 0 3px 0 rgba(124, 29, 5, 0.45);
+      animation: feverPulse 0.6s ease-in-out infinite alternate;
+    }
+    #status-chip.combo {
+      background: #0f2447;
+      color: #38bdf8;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 0 rgba(8, 18, 38, 0.3);
+    }
+    @keyframes feverPulse {
+      from { transform: translateY(0) scale(1); }
+      to { transform: translateY(-1px) scale(1.07); }
+    }
+
+    /* Circular Charge Ring around Ball (projected via JS) */
+    #fever-ring-wrap {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 82px;
+      height: 82px;
+      transform: translate(-50%, -50%) scale(0.85);
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+      filter: drop-shadow(0 4px 12px rgba(0, 12, 32, 0.38));
+    }
+    #fever-ring-wrap.visible {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    #fever-ring-wrap.fever {
+      filter: drop-shadow(0 0 14px rgba(255, 82, 20, 0.9));
+      animation: ringBreathe 0.42s ease-in-out infinite alternate;
+    }
+    @keyframes ringBreathe {
+      from { transform: translate(-50%, -50%) scale(1.04); }
+      to { transform: translate(-50%, -50%) scale(1.13); }
+    }
+
+    /* Floating score micro-popups */
+    #floating-popups {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 11;
+      overflow: hidden;
+    }
+    .float-pop {
+      position: absolute;
+      font-weight: 900;
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      text-shadow: 0 3px 10px rgba(4, 24, 58, 0.45);
+      transform: translate(-50%, -50%);
+      animation: floatUpFade 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      will-change: transform, opacity;
+      white-space: nowrap;
+    }
+    .float-pop.fever {
+      color: #ffe066;
+      font-size: 1.25rem;
+      text-shadow: 0 0 12px rgba(255, 90, 20, 0.9);
+    }
+    @keyframes floatUpFade {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.6); }
+      22% { opacity: 1; transform: translate(-50%, -70%) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%, -210%) scale(0.9); }
+    }
+
+    /* Subtle minimal onboarding cue before first smash */
+    #hold-hint {
+      position: fixed;
+      left: 50%;
+      bottom: max(9vh, 42px);
+      transform: translateX(-50%);
+      z-index: 15;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      transition: opacity 0.32s ease, transform 0.32s ease;
+    }
+    #hold-hint.hidden {
+      opacity: 0;
+      transform: translateX(-50%) translateY(14px) scale(0.92);
+    }
+    .hint-pulse-ring {
+      width: 54px;
+      height: 54px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f2447;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 0 rgba(8, 18, 38, 0.32);
+      position: relative;
+      animation: pressBounce 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+    .hint-pulse-ring::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 9999px;
+      border: 2.5px solid #ffffff;
+      animation: rippleOut 1.6s ease-out infinite;
+    }
+    @keyframes pressBounce {
+      0%, 100% { transform: scale(1) translateY(0); }
+      45% { transform: scale(0.86) translateY(4px); }
+      65% { transform: scale(0.88) translateY(4px); }
+    }
+    @keyframes rippleOut {
+      0% { transform: scale(0.88); opacity: 0.78; }
+      75%, 100% { transform: scale(1.42); opacity: 0; }
+    }
+    .hint-label {
+      font-size: 0.74rem;
+      font-weight: 900;
+      letter-spacing: 0.13em;
+      color: #ffffff;
+      text-transform: uppercase;
+      background: #0f2447;
+      padding: 6px 15px;
+      border-radius: 9999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 0 rgba(8, 18, 38, 0.28);
+    }
+
+    /* Classic Crisp End-of-Level Modal Cards (zero blur!) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(8, 22, 48, 0.48);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease;
+    }
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      border-radius: 28px;
+      padding: 30px 26px 26px;
+      text-align: center;
+      color: #0f2447;
+      background: #ffffff;
+      border: 2px solid rgba(15, 36, 71, 0.12);
+      box-shadow:
+        0 10px 0 rgba(15, 36, 71, 0.18),
+        0 24px 48px rgba(8, 18, 38, 0.34);
+      transform: translateY(24px) scale(0.9);
+      opacity: 0;
+      transition: transform 0.36s cubic-bezier(0.22, 1.35, 0.36, 1), opacity 0.22s ease;
+    }
+    .modal-backdrop.open .modal-card {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+
+    .emblem-badge {
+      width: 72px;
+      height: 72px;
+      border-radius: 22px;
+      margin: 0 auto 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      border: 3px solid #ffffff;
+    }
+    .emblem-win {
+      background: linear-gradient(145deg, #0ea5e9, #10b981);
+      box-shadow: 0 6px 0 #047857, 0 12px 24px rgba(16, 185, 129, 0.32);
+      animation: emblemFloat 2.4s ease-in-out infinite;
+    }
+    .emblem-fail {
+      background: linear-gradient(145deg, #f43f5e, #dc2626);
+      box-shadow: 0 6px 0 #991b1b, 0 12px 24px rgba(220, 38, 38, 0.32);
+      animation: emblemShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+    @keyframes emblemFloat {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-5px) rotate(2deg); }
+    }
+    @keyframes emblemShake {
+      10%, 90% { transform: translateX(-2px); }
+      20%, 80% { transform: translateX(4px); }
+      30%, 50%, 70% { transform: translateX(-5px); }
+      40%, 60% { transform: translateX(5px); }
+    }
+
+    .cta-btn {
+      position: relative;
+      width: 100%;
+      padding: 15px 24px;
+      border-radius: 16px;
+      font-size: 1.05rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      border: none;
+      cursor: pointer;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.15s ease;
+    }
+    .cta-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.05);
+    }
+    .cta-btn:active {
+      transform: translateY(4px);
+    }
+    .cta-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,0.34) 50%, transparent 75%);
+      transform: translateX(-110%);
+      animation: btnSweep 2.6s ease-in-out infinite;
+    }
+    @keyframes btnSweep {
+      0%, 55% { transform: translateX(-110%); }
+      100% { transform: translateX(130%); }
+    }
+    .cta-win {
+      background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+      box-shadow: 0 5px 0 #15803d, 0 10px 20px rgba(22, 163, 74, 0.3);
+    }
+    .cta-win:active {
+      box-shadow: 0 1px 0 #15803d;
+    }
+    .cta-fail {
+      background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+      box-shadow: 0 5px 0 #0369a1, 0 10px 20px rgba(2, 132, 199, 0.3);
+    }
+    .cta-fail:active {
+      box-shadow: 0 1px 0 #0369a1;
+    }
+
+    .stat-tile {
+      border-radius: 16px;
+      padding: 12px 12px;
+      background: #f1f5f9;
+      border: 2px solid #e2e8f0;
+    }
+
+    .new-best-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      letter-spacing: 0.09em;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: #f59e0b;
+      color: #ffffff;
+      box-shadow: 0 3px 0 #b45309;
+      margin-bottom: 12px;
+    }
+
+    /* Fail ring SVG */
+    .fail-ring-bg {
+      stroke: #e2e8f0;
+    }
+    .fail-ring-fg {
+      stroke: url(#failGrad);
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @media (max-width: 480px) {
+      .hud-pill {
+        min-width: 168px;
+        padding: 7px 12px;
+        gap: 9px;
+      }
+      .icon-btn {
+        width: 40px;
+        height: 40px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Three.js WebGL Viewport -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Subtle Edge Flash -->
+  <div id="screen-flash"></div>
+
+  <!-- Floating Score Popups -->
+  <div id="floating-popups"></div>
+
+  <!-- Projected Circular Fever Charge Ring -->
+  <div id="fever-ring-wrap" aria-hidden="true">
+    <svg viewBox="0 0 82 82" width="82" height="82">
+      <circle cx="41" cy="41" r="32" fill="none" stroke="rgba(10, 22, 42, 0.38)" stroke-width="6.5" />
+      <circle
+        id="fever-ring-arc"
+        cx="41" cy="41" r="32"
+        fill="none"
+        stroke="#ffffff"
+        stroke-width="6.5"
+        stroke-linecap="round"
+        stroke-dasharray="201.06"
+        stroke-dashoffset="201.06"
+        transform="rotate(-90 41 41)"
+      />
+    </svg>
+  </div>
+
+  <!-- Celebratory Confetti Overlay -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Fresh Minimal Glassmorphic HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 pointer-events-none px-4 sm:px-6 pt-4 sm:pt-5 flex items-start justify-between">
+    <!-- Top-Left: Compact Circular Restart & Sound Buttons -->
+    <div class="flex items-center gap-2.5 ui-interactive">
+      <button id="btn-restart" class="icon-btn glass-surface" aria-label="Restart Level" title="Restart (R)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </button>
+      <button id="btn-sound" class="icon-btn glass-surface" aria-label="Toggle Sound" title="Toggle Sound">
+        <svg id="icon-sound-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+        <svg id="icon-sound-off" class="hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="23" y1="9" x2="17" y2="15" />
+          <line x1="17" y1="9" x2="23" y2="15" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Top-Center: Crisp Classic Level Pill + Bold Arcade Score -->
+    <div class="absolute left-1/2 -translate-x-1/2 top-4 sm:top-5 flex flex-col items-center gap-2.5 pointer-events-none">
+      <div id="hud-pill" class="hud-pill">
+        <span class="lvl-badge">
+          <span class="lvl-dot"></span>
+          <span id="hud-level">LVL 1</span>
+        </span>
+        <div class="progress-track">
+          <div id="hud-progress-fill" class="progress-fill"></div>
+        </div>
+        <span class="finish-checker-dot" aria-hidden="true"></span>
+      </div>
+
+      <div id="score-display">0</div>
+      <div id="status-chip"></div>
+    </div>
+
+    <!-- Right spacer keeps symmetry on wide screens -->
+    <div class="w-[98px] sm:w-[100px] hidden sm:block"></div>
+  </header>
+
+  <!-- Subtle First-Hold Cue -->
+  <div id="hold-hint">
+    <div class="hint-pulse-ring">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 4v14" />
+        <path d="M6 12l6 6 6-6" />
+      </svg>
+    </div>
+    <span class="hint-label">Hold or Tap Enter</span>
+  </div>
+
+  <!-- LEVEL PASSED OVERLAY -->
+  <div id="modal-win" class="modal-backdrop ui-interactive" role="dialog" aria-modal="true" aria-labelledby="win-title">
+    <div class="modal-card">
+      <div id="win-new-best" class="new-best-pill hidden">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+        </svg>
+        NEW BEST
+      </div>
+      <div class="emblem-badge emblem-win">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+          <path d="M4 22h16" />
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+        </svg>
+      </div>
+      <p id="win-level-sub" class="text-[0.74rem] font-extrabold tracking-[0.14em] uppercase text-emerald-600 mb-1">Level 1 Cleared</p>
+      <h2 id="win-title" class="text-3xl font-black tracking-tight text-slate-900 mb-5">LEVEL PASSED</h2>
+
+      <div class="grid grid-cols-2 gap-3 mb-6">
+        <div class="stat-tile">
+          <div class="text-[0.66rem] font-extrabold tracking-[0.12em] uppercase text-slate-500 mb-0.5">Score</div>
+          <div id="win-score" class="text-2xl font-black tabular-nums text-slate-900">0</div>
+        </div>
+        <div class="stat-tile">
+          <div class="text-[0.66rem] font-extrabold tracking-[0.12em] uppercase text-slate-500 mb-0.5">Best</div>
+          <div id="win-best" class="text-2xl font-black tabular-nums text-sky-600">0</div>
+        </div>
+      </div>
+
+      <button id="btn-next-level" class="cta-btn cta-win">
+        Next Level
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14" />
+          <path d="m12 5 7 7-7 7" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- LEVEL FAILED OVERLAY -->
+  <div id="modal-fail" class="modal-backdrop ui-interactive" role="dialog" aria-modal="true" aria-labelledby="fail-title">
+    <div class="modal-card">
+      <div class="emblem-badge emblem-fail">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L9 9l4 2-3 11" />
+          <circle cx="12" cy="12" r="10" stroke-opacity="0.45" />
+        </svg>
+      </div>
+
+      <p id="fail-level-sub" class="text-[0.74rem] font-extrabold tracking-[0.14em] uppercase text-rose-600 mb-1">Level 1</p>
+      <h2 id="fail-title" class="text-3xl font-black tracking-tight text-slate-900 mb-5">SHATTERED!</h2>
+
+      <div class="flex items-center justify-center gap-5 mb-6">
+        <div class="relative w-[78px] h-[78px]">
+          <svg viewBox="0 0 78 78" width="78" height="78">
+            <defs>
+              <linearGradient id="failGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#0ea5e9" />
+                <stop offset="100%" stop-color="#22c55e" />
+              </linearGradient>
+            </defs>
+            <circle cx="39" cy="39" r="32" fill="none" stroke-width="7" class="fail-ring-bg" />
+            <circle id="fail-ring-fg" cx="39" cy="39" r="32" fill="none" stroke-width="7" class="fail-ring-fg"
+              stroke-dasharray="201.06" stroke-dashoffset="201.06" transform="rotate(-90 39 39)" />
+          </svg>
+          <span id="fail-pct" class="absolute inset-0 flex items-center justify-center text-base font-black tabular-nums text-slate-900">0%</span>
+        </div>
+        <div class="text-left space-y-2">
+          <div>
+            <div class="text-[0.65rem] font-extrabold tracking-[0.12em] uppercase text-slate-500">Score</div>
+            <div id="fail-score" class="text-2xl font-black tabular-nums leading-tight text-slate-900">0</div>
+          </div>
+          <div>
+            <div class="text-[0.65rem] font-extrabold tracking-[0.12em] uppercase text-slate-500">Best</div>
+            <div id="fail-best" class="text-lg font-extrabold tabular-nums leading-tight text-sky-600">0</div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-try-again" class="cta-btn cta-fail">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+        Try Again
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+         1. PERSISTENCE (localStorage with safe fallback)
+         ===================================================================== */
+      const SAVE_KEY = 'spiral_smash_save_v1';
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              level: Math.max(1, Math.floor(Number(parsed.level) || 1)),
+              bestScore: Math.max(0, Math.floor(Number(parsed.bestScore) || 0)),
+              soundOn: typeof parsed.soundOn === 'boolean' ? parsed.soundOn : true,
+            };
+          }
+        } catch (_) {}
+        return { level: 1, bestScore: 0, soundOn: true };
+      }
+
+      const saveData = loadSave();
+
+      function persistSave() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+        } catch (_) {}
+      }
+
+      /* =====================================================================
+         2. PROCEDURAL WEB AUDIO ENGINE (zero external audio dependencies)
+         ===================================================================== */
+      const Sound = (() => {
+        let ctx = null;
+        const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+
+        function ensureContext() {
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            ctx = new AC();
+          }
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        }
+
+        function playBounce() {
+          if (!saveData.soundOn) return;
+          const ac = ensureContext();
+          if (!ac) return;
+          const now = ac.currentTime;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(290, now);
+          osc.frequency.exponentialRampToValueAtTime(118, now + 0.085);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        }
+
+        function playSmash(streak, isFever) {
+          if (!saveData.soundOn) return;
+          const ac = ensureContext();
+          if (!ac) return;
+          const now = ac.currentTime;
+          const note = PENTATONIC[Math.min(streak, PENTATONIC.length - 1)];
+          const baseFreq = (isFever ? 340 : 280) * Math.pow(2, note / 12);
+
+          // Crisp melodic pop
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = isFever ? 'sawtooth' : 'triangle';
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, now + 0.07);
+          gain.gain.setValueAtTime(isFever ? 0.11 : 0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+          if (isFever) {
+            const filter = ac.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(1900, now);
+            osc.connect(filter);
+            filter.connect(gain);
+          } else {
+            osc.connect(gain);
+          }
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + 0.12);
+
+          // Subtle crack noise burst
+          const bufLen = Math.floor(ac.sampleRate * 0.045);
+          const buffer = ac.createBuffer(1, bufLen, ac.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            data[i] = (Math.random() * 2 - 1) * (1 - i / bufLen);
+          }
+          const noise = ac.createBufferSource();
+          noise.buffer = buffer;
+          const nFilter = ac.createBiquadFilter();
+          nFilter.type = 'bandpass';
+          nFilter.frequency.setValueAtTime(isFever ? 950 : 1850, now);
+          nFilter.Q.setValueAtTime(1.1, now);
+          const nGain = ac.createGain();
+          nGain.gain.setValueAtTime(isFever ? 0.12 : 0.06, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+          noise.connect(nFilter);
+          nFilter.connect(nGain);
+          nGain.connect(ac.destination);
+          noise.start(now);
+        }
+
+        function playFeverStart() {
+          if (!saveData.soundOn) return;
+          const ac = ensureContext();
+          if (!ac) return;
+          const now = ac.currentTime;
+          [440, 554.37, 659.25, 880].forEach((f, idx) => {
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f * 0.85, now + idx * 0.04);
+            osc.frequency.exponentialRampToValueAtTime(f * 1.12, now + idx * 0.04 + 0.28);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.04);
+            gain.gain.linearRampToValueAtTime(0.11, now + idx * 0.04 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.04 + 0.34);
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start(now + idx * 0.04);
+            osc.stop(now + idx * 0.04 + 0.36);
+          });
+        }
+
+        function playFail() {
+          if (!saveData.soundOn) return;
+          const ac = ensureContext();
+          if (!ac) return;
+          const now = ac.currentTime;
+          // Heavy low thud
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(165, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.34);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+          const lp = ac.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(640, now);
+          osc.connect(lp);
+          lp.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + 0.38);
+
+          // Shatter hiss
+          const bufLen = Math.floor(ac.sampleRate * 0.22);
+          const buffer = ac.createBuffer(1, bufLen, ac.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufLen, 1.4);
+          }
+          const noise = ac.createBufferSource();
+          noise.buffer = buffer;
+          const ng = ac.createGain();
+          ng.gain.setValueAtTime(0.16, now);
+          ng.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          noise.connect(ng);
+          ng.connect(ac.destination);
+          noise.start(now);
+        }
+
+        function playWin() {
+          if (!saveData.soundOn) return;
+          const ac = ensureContext();
+          if (!ac) return;
+          const now = ac.currentTime;
+          const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+          chord.forEach((f, idx) => {
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = 'triangle';
+            const t = now + idx * 0.065;
+            osc.frequency.setValueAtTime(f, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.13, t + 0.025);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.62);
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start(t);
+            osc.stop(t + 0.65);
+          });
+        }
+
+        function playClick() {
+          if (!saveData.soundOn) return;
+          const ac = ensureContext();
+          if (!ac) return;
+          const now = ac.currentTime;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(620, now);
+          osc.frequency.exponentialRampToValueAtTime(340, now + 0.045);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + 0.055);
+        }
+
+        return { ensureContext, playBounce, playSmash, playFeverStart, playFail, playWin, playClick };
+      })();
+
+      /* =====================================================================
+         3. COLOR PALETTES (Level 1 matches reference video_1.mp4 exactly!)
+         ===================================================================== */
+      const PALETTES = [
+        // Level 1: Vibrant lime -> mint emerald -> bright cyan/sky (reference match)
+        {
+          stops: ['#84e058', '#42d896', '#0ec2db'],
+          skyTop: '#0cb9fa',
+          skyMid: '#79e7ec',
+          skyBot: '#eef7dc',
+        },
+        // Sunset Coral -> Electric Rose -> Royal Violet
+        {
+          stops: ['#ff8a5b', '#ff4d8d', '#8b5cf6'],
+          skyTop: '#249cf7',
+          skyMid: '#98dcff',
+          skyBot: '#fff1e6',
+        },
+        // Golden Lime -> Spring Jade -> Deep Aqua
+        {
+          stops: ['#bef264', '#22c55e', '#06b6d4'],
+          skyTop: '#0ea5e9',
+          skyMid: '#8ee7f5',
+          skyBot: '#f0fadf',
+        },
+        // Tangerine -> Amber Gold -> Magenta Pop
+        {
+          stops: ['#fbbf24', '#fb7185', '#c026d3'],
+          skyTop: '#38bdf8',
+          skyMid: '#a5e8fb',
+          skyBot: '#fef3e2',
+        },
+        // Electric Sky -> Cobalt -> Mint Teal
+        {
+          stops: ['#38bdf8', '#2563eb', '#14b8a6'],
+          skyTop: '#0284c7',
+          skyMid: '#7dd3fc',
+          skyBot: '#e6f9f7',
+        },
+        // Mint -> Orchid -> Bright Cyan
+        {
+          stops: ['#34d399', '#a855f7', '#0ea5e9'],
+          skyTop: '#0ea5e9',
+          skyMid: '#93e5f8',
+          skyBot: '#f3efff',
+        },
+        // Peach -> Hot Coral -> Turquoise
+        {
+          stops: ['#fda4af', '#f97316', '#06b6d4'],
+          skyTop: '#06b6d4',
+          skyMid: '#8be9f5',
+          skyBot: '#fff2e8',
+        },
+      ];
+
+      function lerpHex(hexA, hexB, t) {
+        const a = parseInt(hexA.slice(1), 16);
+        const b = parseInt(hexB.slice(1), 16);
+        const r1 = (a >> 16) & 255, g1 = (a >> 8) & 255, b1 = a & 255;
+        const r2 = (b >> 16) & 255, g2 = (b >> 8) & 255, b2 = b & 255;
+        const r = Math.round(r1 + (r2 - r1) * t);
+        const g = Math.round(g1 + (g2 - g1) * t);
+        const bl = Math.round(b1 + (b2 - b1) * t);
+        return (r << 16) | (g << 8) | bl;
+      }
+
+      function samplePalette(stops, t) {
+        const clamped = Math.max(0, Math.min(1, t));
+        if (clamped < 0.5) {
+          return lerpHex(stops[0], stops[1], clamped * 2);
+        }
+        return lerpHex(stops[1], stops[2], (clamped - 0.5) * 2);
+      }
+
+      /* =====================================================================
+         4. GEOMETRY & PHYSICS CONSTANTS
+         ===================================================================== */
+      const TWO_PI = Math.PI * 2;
+      const NUM_SEGMENTS = 6;
+      const SEG_ANGLE = TWO_PI / NUM_SEGMENTS;
+
+      const PILLAR_R = 1.02;
+      const INNER_R = 1.46;
+      const OUTER_MID = 2.18;
+      const OUTER_CORNER = 2.74;
+      const SEG_CENTER_X = 1.92; // Approximate centroid radius along X for natural shard tumbling
+
+      const LAYER_H = 0.275;
+      const LAYER_STEP = 0.305;
+
+      const FINISH_R = 3.65;
+      const FINISH_H = 0.72;
+
+      const BALL_R = 0.37;
+      const BALL_Z = 1.88; // Centers the ball cleanly over the solid concave-hex rim band
+
+      const GRAVITY = 35.0;
+      const BOUNCE_VY = 10.7;
+      const SMASH_VY = -22.2;
+      const FEVER_SMASH_VY = -28.0;
+
+      const FEVER_CHARGE_PER_SMASH = 0.082; // ~12-13 rapid smashes to ignite Fever
+      const FEVER_DECAY_IDLE = 0.34;
+      const FEVER_DURATION = 3.6;
+
+      /* =====================================================================
+         5. DOM REFERENCES
+         ===================================================================== */
+      const canvas = document.getElementById('game-canvas');
+      const confettiCanvas = document.getElementById('confetti-canvas');
+      const confettiCtx = confettiCanvas.getContext('2d');
+      const screenFlash = document.getElementById('screen-flash');
+      const floatingPopups = document.getElementById('floating-popups');
+      const feverRingWrap = document.getElementById('fever-ring-wrap');
+      const feverRingArc = document.getElementById('fever-ring-arc');
+
+      const btnRestart = document.getElementById('btn-restart');
+      const btnSound = document.getElementById('btn-sound');
+      const iconSoundOn = document.getElementById('icon-sound-on');
+      const iconSoundOff = document.getElementById('icon-sound-off');
+
+      const hudPill = document.getElementById('hud-pill');
+      const hudLevel = document.getElementById('hud-level');
+      const hudProgressFill = document.getElementById('hud-progress-fill');
+      const scoreDisplay = document.getElementById('score-display');
+      const statusChip = document.getElementById('status-chip');
+      const holdHint = document.getElementById('hold-hint');
+
+      const modalWin = document.getElementById('modal-win');
+      const winNewBest = document.getElementById('win-new-best');
+      const winLevelSub = document.getElementById('win-level-sub');
+      const winScore = document.getElementById('win-score');
+      const winBest = document.getElementById('win-best');
+      const btnNextLevel = document.getElementById('btn-next-level');
+
+      const modalFail = document.getElementById('modal-fail');
+      const failLevelSub = document.getElementById('fail-level-sub');
+      const failRingFg = document.getElementById('fail-ring-fg');
+      const failPct = document.getElementById('fail-pct');
+      const failScore = document.getElementById('fail-score');
+      const failBest = document.getElementById('fail-best');
+      const btnTryAgain = document.getElementById('btn-try-again');
+
+      const RING_CIRCUMFERENCE = 2 * Math.PI * 32; // ~201.06
+
+      function syncSoundUI() {
+        iconSoundOn.classList.toggle('hidden', !saveData.soundOn);
+        iconSoundOff.classList.toggle('hidden', saveData.soundOn);
+      }
+      syncSoundUI();
+
+      /* =====================================================================
+         6. THREE.JS SCENE, RENDERER & LIGHTING
+         ===================================================================== */
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        powerPreference: 'high-performance',
+        alpha: false,
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+
+      const scene = new THREE.Scene();
+
+      // Dynamic Sky Dome / Backdrop canvas texture
+      const skyCanvas = document.createElement('canvas');
+      skyCanvas.width = 4;
+      skyCanvas.height = 512;
+      const skyCtx = skyCanvas.getContext('2d');
+      const skyTexture = new THREE.CanvasTexture(skyCanvas);
+      skyTexture.encoding = THREE.sRGBEncoding;
+      scene.background = skyTexture;
+
+      function applySkyPalette(palette) {
+        const grad = skyCtx.createLinearGradient(0, 0, 0, 512);
+        grad.addColorStop(0.0, palette.skyTop);
+        grad.addColorStop(0.56, palette.skyMid);
+        grad.addColorStop(1.0, palette.skyBot);
+        skyCtx.fillStyle = grad;
+        skyCtx.fillRect(0, 0, 4, 512);
+        skyTexture.needsUpdate = true;
+      }
+
+      const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 140);
+
+      // Clean bright daylight studio lighting (matches glossy look of video_1.mp4)
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbe8f0, 0.92);
+      hemiLight.position.set(0, 40, 0);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 0.92);
+      keyLight.position.set(8, 22, 16);
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0xc2ecff, 0.36);
+      fillLight.position.set(-12, 8, 6);
+      scene.add(fillLight);
+
+      const rimLight = new THREE.DirectionalLight(0xeefaff, 0.32);
+      rimLight.position.set(0, -10, -12);
+      scene.add(rimLight);
+
+      // Warm dynamic glow light during Fever Boost
+      const feverPointLight = new THREE.PointLight(0xff7722, 0, 12, 1.6);
+      scene.add(feverPointLight);
+
+      /* =====================================================================
+         7. PROCEDURAL TEXTURES (Soccer ball, Checkered finish, Splatters, Bokeh)
+         ===================================================================== */
+
+      // 7a. Mathematically accurate glossy bright-blue soccer ball with crisp black pentagons
+      function createSoccerBallTexture() {
+        const w = 512;
+        const h = 256;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+        const img = ctx.createImageData(w, h);
+        const data = img.data;
+
+        // 12 vertices of a regular icosahedron (normalized)
+        const phi = (1 + Math.sqrt(5)) / 2;
+        const rawVerts = [
+          [-1,  phi, 0], [ 1,  phi, 0], [-1, -phi, 0], [ 1, -phi, 0],
+          [0, -1,  phi], [0,  1,  phi], [0, -1, -phi], [0,  1, -phi],
+          [ phi, 0, -1], [ phi, 0,  1], [-phi, 0, -1], [-phi, 0,  1],
+        ];
+        const verts = rawVerts.map(([x, y, z]) => {
+          const l = Math.hypot(x, y, z);
+          return [x / l, y / l, z / l];
+        });
+
+        // Precompute tangent frame for each pentagon center (to render crisp 5-sided pentagons!)
+        const frames = verts.map((n) => {
+          const up = Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+          // u = normalize(cross(up, n))
+          let ux = up[1] * n[2] - up[2] * n[1];
+          let uy = up[2] * n[0] - up[0] * n[2];
+          let uz = up[0] * n[1] - up[1] * n[0];
+          const ul = Math.hypot(ux, uy, uz);
+          ux /= ul; uy /= ul; uz /= ul;
+          // v = cross(n, u)
+          const vx = n[1] * uz - n[2] * uy;
+          const vy = n[2] * ux - n[0] * uz;
+          const vz = n[0] * uy - n[1] * ux;
+          return { n, u: [ux, uy, uz], v: [vx, vy, vz] };
+        });
+
+        const PENT_RADIUS = 0.245; // Crisp soccer pentagon size
+        const cos5 = Math.cos(Math.PI / 5);
+
+        for (let py = 0; py < h; py++) {
+          const v = (py + 0.5) / h;
+          const lat = (0.5 - v) * Math.PI;
+          const cosLat = Math.cos(lat);
+          const dy = Math.sin(lat);
+
+          for (let px = 0; px < w; px++) {
+            const u = (px + 0.5) / w;
+            const lon = u * TWO_PI;
+            const dx = cosLat * Math.cos(lon);
+            const dz = cosLat * Math.sin(lon);
+
+            let bestDot = -2;
+            let bestFrame = frames[0];
+            for (let i = 0; i < 12; i++) {
+              const fn = frames[i].n;
+              const d = dx * fn[0] + dy * fn[1] + dz * fn[2];
+              if (d > bestDot) {
+                bestDot = d;
+                bestFrame = frames[i];
+              }
+            }
+
+            // Local tangent coordinates around nearest pentagon center
+            const lu = dx * bestFrame.u[0] + dy * bestFrame.u[1] + dz * bestFrame.u[2];
+            const lv = dx * bestFrame.v[0] + dy * bestFrame.v[1] + dz * bestFrame.v[2];
+            const ang = Math.atan2(lv, lu);
+            const r = Math.hypot(lu, lv);
+
+            // Distance to pentagon edge
+            const sector = (((ang + Math.PI) % (TWO_PI / 5)) + (TWO_PI / 5)) % (TWO_PI / 5) - Math.PI / 5;
+            const pentEdge = (PENT_RADIUS * cos5) / Math.cos(sector);
+
+            const idx = (py * w + px) * 4;
+            if (r < pentEdge) {
+              // Crisp matte-glossy charcoal black pentagon with subtle anti-aliased edge
+              const edgeMix = Math.min(1, Math.max(0, (pentEdge - r) / 0.015));
+              data[idx]     = Math.round(6 * (1 - edgeMix) + 18 * edgeMix);
+              data[idx + 1] = Math.round(115 * (1 - edgeMix) + 22 * edgeMix);
+              data[idx + 2] = Math.round(235 * (1 - edgeMix) + 28 * edgeMix);
+              data[idx + 3] = 255;
+            } else {
+              // Vibrant glossy bright sky-electric blue with subtle hex seam shading
+              const seam = Math.max(0, 1 - Math.abs(r - pentEdge) / 0.014);
+              const baseR = 4, baseG = 148, baseB = 255;
+              const shade = 1 - seam * 0.16;
+              data[idx]     = Math.round(baseR * shade);
+              data[idx + 1] = Math.round(baseG * shade);
+              data[idx + 2] = Math.round(baseB * shade);
+              data[idx + 3] = 255;
+            }
+          }
+        }
+
+        ctx.putImageData(img, 0, 0);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // 7b. Crisp Black-and-White Checkered Side Strip for Hex Finish Base
+      function createCheckeredSideTexture() {
+        const cols = 24; // 4 sharp squares per hex face
+        const rows = 2;
+        const tile = 32;
+        const c = document.createElement('canvas');
+        c.width = cols * tile;
+        c.height = rows * tile;
+        const ctx = c.getContext('2d');
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            ctx.fillStyle = (x + y) % 2 === 0 ? '#11161c' : '#f8fcff';
+            ctx.fillRect(x * tile, y * tile, tile, tile);
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      // 7c. Glossy subtle radial ice-white finish platform top
+      function createFinishTopTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(128, 128, 18, 128, 128, 130);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.65, '#edf8ff');
+        g.addColorStop(1, '#d9f0ff');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      // 7d. Varied organic blue paint/ink splatter decals
+      function createSplatterTexture(seed) {
+        const c = document.createElement('canvas');
+        c.width = 160;
+        c.height = 160;
+        const ctx = c.getContext('2d');
+        const cx = 80, cy = 80;
+        ctx.clearRect(0, 0, 160, 160);
+
+        let s = seed * 9301 + 49297;
+        const rand = () => {
+          s = (s * 9301 + 49297) % 233280;
+          return s / 233280;
+        };
+
+        ctx.fillStyle = '#0689ff';
+        // Irregular radial main blotch
+        ctx.beginPath();
+        const spikes = 18;
+        for (let i = 0; i <= spikes; i++) {
+          const a = (i / spikes) * TWO_PI;
+          const r = 20 + (i % 2 === 0 ? 14 + rand() * 20 : rand() * 8);
+          const x = cx + Math.cos(a) * r;
+          const y = cy + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Outer ink droplets radiating outward
+        const dropCount = 12;
+        for (let i = 0; i < dropCount; i++) {
+          const a = rand() * TWO_PI;
+          const dist = 34 + rand() * 34;
+          const rx = 2.6 + rand() * 5.2;
+          ctx.beginPath();
+          ctx.ellipse(
+            cx + Math.cos(a) * dist,
+            cy + Math.sin(a) * dist,
+            rx * 1.4,
+            rx * 0.85,
+            a,
+            0,
+            TWO_PI
+          );
+          ctx.fill();
+        }
+
+        // Subtle bright blue highlight core
+        ctx.fillStyle = 'rgba(110, 210, 255, 0.36)';
+        ctx.beginPath();
+        ctx.arc(cx - 5, cy - 5, 11, 0, TWO_PI);
+        ctx.fill();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      // 7e. Soft bokeh dust particle texture
+      function createBokehTexture() {
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 31);
+        g.addColorStop(0.0, 'rgba(255, 255, 255, 0.85)');
+        g.addColorStop(0.65, 'rgba(255, 255, 255, 0.45)');
+        g.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+        return new THREE.CanvasTexture(c);
+      }
+
+      // 7f. Soft tapered vertical motion trail texture
+      function createTrailTexture(isFire) {
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 0, 256);
+        if (isFire) {
+          g.addColorStop(0.0, 'rgba(255, 90, 0, 0.0)');
+          g.addColorStop(0.32, 'rgba(255, 110, 10, 0.48)');
+          g.addColorStop(0.68, 'rgba(255, 198, 42, 0.82)');
+          g.addColorStop(1.0, 'rgba(255, 252, 220, 0.96)');
+        } else {
+          g.addColorStop(0.0, 'rgba(8, 152, 255, 0.0)');
+          g.addColorStop(0.45, 'rgba(24, 168, 255, 0.25)');
+          g.addColorStop(0.85, 'rgba(18, 150, 255, 0.56)');
+          g.addColorStop(1.0, 'rgba(40, 178, 255, 0.72)');
+        }
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 256);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      /* =====================================================================
+         8. SHARED 3D GEOMETRIES & MATERIALS (60fps Performance Architecture)
+         ===================================================================== */
+
+      // Build ONE single concave-sided hexagonal ring segment geometry centered around angle 0,
+      // then shifted by -SEG_CENTER_X so its local origin is its center of mass for realistic shard tumble!
+      function buildCenteredSegmentGeometry() {
+        const shape = new THREE.Shape();
+        const halfA = SEG_ANGLE / 2;
+        const outerSteps = 14;
+        const innerSteps = 10;
+
+        // Outer concave arc (from -halfA to +halfA)
+        for (let i = 0; i <= outerSteps; i++) {
+          const t = i / outerSteps;
+          const a = -halfA + t * SEG_ANGLE;
+          // Iconic concave scalloped star-hex silhouette from video_1.mp4!
+          const u = 2 * t - 1; // -1 at corners, 0 at concave midpoint
+          const r = OUTER_MID + (OUTER_CORNER - OUTER_MID) * (u * u);
+          const x = r * Math.cos(a);
+          const y = r * Math.sin(a);
+          if (i === 0) shape.moveTo(x, y);
+          else shape.lineTo(x, y);
+        }
+
+        // Inner circular hollow core (returning from +halfA to -halfA)
+        for (let i = innerSteps; i >= 0; i--) {
+          const t = i / innerSteps;
+          const a = -halfA + t * SEG_ANGLE;
+          shape.lineTo(INNER_R * Math.cos(a), INNER_R * Math.sin(a));
+        }
+        shape.closePath();
+
+        const bevel = 0.014;
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          steps: 1,
+          depth: LAYER_H - bevel * 2,
+          bevelEnabled: true,
+          bevelThickness: bevel,
+          bevelSize: 0.012,
+          bevelSegments: 1,
+        });
+
+        // Lay flat in XZ plane, extruding upward along +Y
+        geo.rotateX(-Math.PI / 2);
+        // Align exact bottom at y = 0 and exact top at y = LAYER_H
+        geo.translate(-SEG_CENTER_X, bevel, 0);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      const segmentGeo = buildCenteredSegmentGeometry();
+      const hazardMat = new THREE.MeshPhongMaterial({
+        color: 0x24282c,
+        specular: 0x454d54,
+        shininess: 32,
+      });
+
+      const splatterTextures = [createSplatterTexture(1), createSplatterTexture(2), createSplatterTexture(3)];
+      const splatterMats = splatterTextures.map(
+        (tex) =>
+          new THREE.MeshBasicMaterial({
+            map: tex,
+            transparent: true,
+            depthWrite: false,
+            opacity: 0.94,
+          })
+      );
+      const splatterGeo = new THREE.PlaneGeometry(0.96, 0.96);
+      splatterGeo.rotateX(-Math.PI / 2);
+
+      // Droplet particle shared geo/mat
+      const dropletGeo = new THREE.SphereGeometry(0.068, 8, 6);
+      const dropletMatBlue = new THREE.MeshPhongMaterial({ color: 0x058aff, shininess: 110 });
+      const dropletMatFire = new THREE.MeshBasicMaterial({ color: 0xffb72b });
+
+      // Ball shard geo/mats (for fail pop explosion)
+      const ballShardGeo = new THREE.DodecahedronGeometry(0.11, 0);
+      const ballShardMatBlue = new THREE.MeshPhongMaterial({ color: 0x0a95ff, specular: 0xcceeff, shininess: 120 });
+      const ballShardMatDark = new THREE.MeshPhongMaterial({ color: 0x1a1f26, specular: 0x606b76, shininess: 60 });
+
+      /* =====================================================================
+         9. STATIC & CORE SCENE OBJECTS
+         ===================================================================== */
+
+      // Rotating tower container
+      const towerGroup = new THREE.Group();
+      scene.add(towerGroup);
+
+      // Pure glossy white central pillar
+      const pillarMat = new THREE.MeshPhongMaterial({
+        color: 0xffffff,
+        emissive: 0xdceeff,
+        emissiveIntensity: 0.14,
+        specular: 0xffffff,
+        shininess: 90,
+      });
+      const pillarGeo = new THREE.CylinderGeometry(PILLAR_R, PILLAR_R, 1, 36);
+      const pillarMesh = new THREE.Mesh(pillarGeo, pillarMat);
+      towerGroup.add(pillarMesh);
+
+      // Wide Black-and-White Checkered Hexagonal Finish Platform
+      const finishSideMat = new THREE.MeshLambertMaterial({ map: createCheckeredSideTexture() });
+      const finishTopMat = new THREE.MeshPhongMaterial({
+        map: createFinishTopTexture(),
+        specular: 0xffffff,
+        shininess: 60,
+      });
+      const finishBotMat = new THREE.MeshLambertMaterial({ color: 0xdbeafe });
+      const finishGeo = new THREE.CylinderGeometry(FINISH_R, FINISH_R, FINISH_H, 6);
+      const finishMesh = new THREE.Mesh(finishGeo, [finishSideMat, finishTopMat, finishBotMat]);
+      finishMesh.position.y = -FINISH_H / 2;
+      finishMesh.rotation.y = Math.PI / 6;
+      towerGroup.add(finishMesh);
+
+      // Dynamic layers container (inside towerGroup)
+      const layersGroup = new THREE.Group();
+      towerGroup.add(layersGroup);
+
+      // Shattered shards & droplets container (in world space!)
+      const fxGroup = new THREE.Group();
+      scene.add(fxGroup);
+
+      // Player glossy blue soccer ball
+      const soccerTex = createSoccerBallTexture();
+      const ballMat = new THREE.MeshPhongMaterial({
+        map: soccerTex,
+        specular: 0xddefff,
+        shininess: 145,
+        emissive: 0x000000,
+        emissiveIntensity: 0,
+      });
+      const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 24), ballMat);
+      ballMesh.position.set(0, 5, BALL_Z);
+      scene.add(ballMesh);
+
+      // Glossy blue motion streak/trail (normal diving)
+      const blueTrailGeo = new THREE.CylinderGeometry(0.03, BALL_R * 0.94, 1, 18, 1, true);
+      blueTrailGeo.translate(0, 0.5, 0);
+      const blueTrailMat = new THREE.MeshBasicMaterial({
+        map: createTrailTexture(false),
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const blueTrailMesh = new THREE.Mesh(blueTrailGeo, blueTrailMat);
+      blueTrailMesh.position.set(0, 5, BALL_Z);
+      scene.add(blueTrailMesh);
+
+      // Blazing multi-layer Fireball Trail (Fever Boost mode!)
+      const fireOuterGeo = new THREE.CylinderGeometry(0.05, BALL_R * 1.38, 1, 18, 1, true);
+      fireOuterGeo.translate(0, 0.5, 0);
+      const fireOuterMat = new THREE.MeshBasicMaterial({
+        map: createTrailTexture(true),
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      });
+      const fireOuterMesh = new THREE.Mesh(fireOuterGeo, fireOuterMat);
+      fireOuterMesh.position.set(0, 5, BALL_Z);
+      scene.add(fireOuterMesh);
+
+      const fireInnerGeo = new THREE.CylinderGeometry(0.02, BALL_R * 0.92, 1, 14, 1, true);
+      fireInnerGeo.translate(0, 0.5, 0);
+      const fireInnerMat = new THREE.MeshBasicMaterial({
+        color: 0xfff3b0,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      });
+      const fireInnerMesh = new THREE.Mesh(fireInnerGeo, fireInnerMat);
+      fireInnerMesh.position.set(0, 5, BALL_Z);
+      scene.add(fireInnerMesh);
+
+      // Floating shockwave ring on Fever activation / smash burst
+      const shockRingGeo = new THREE.RingGeometry(0.45, 0.62, 32);
+      shockRingGeo.rotateX(-Math.PI / 2);
+      const shockRings = [];
+
+      // Floating upward white bokeh/dust particles
+      const BOKEH_COUNT = 72;
+      const bokehPositions = new Float32Array(BOKEH_COUNT * 3);
+      const bokehSpeeds = new Float32Array(BOKEH_COUNT);
+      const bokehDrift = new Float32Array(BOKEH_COUNT);
+      for (let i = 0; i < BOKEH_COUNT; i++) {
+        bokehPositions[i * 3]     = (Math.random() - 0.5) * 20;
+        bokehPositions[i * 3 + 1] = Math.random() * 28 - 10;
+        bokehPositions[i * 3 + 2] = -2 - Math.random() * 14;
+        bokehSpeeds[i] = 0.35 + Math.random() * 0.72;
+        bokehDrift[i] = Math.random() * TWO_PI;
+      }
+      const bokehGeo = new THREE.BufferGeometry();
+      bokehGeo.setAttribute('position', new THREE.BufferAttribute(bokehPositions, 3));
+      const bokehMat = new THREE.PointsMaterial({
+        map: createBokehTexture(),
+        color: 0xffffff,
+        size: 0.44,
+        transparent: true,
+        opacity: 0.58,
+        depthWrite: false,
+      });
+      const bokehPoints = new THREE.Points(bokehGeo, bokehMat);
+      scene.add(bokehPoints);
+
+      /* =====================================================================
+         10. GAME STATE
+         ===================================================================== */
+      let state = 'playing'; // 'playing' | 'won' | 'failed'
+      let holding = false;
+      let pointerHeld = false;
+      let enterDown = false;
+      let enterHeldTime = 0;
+      let enterContinuous = false;
+      let tapBreaksRemaining = 0;
+      const ENTER_HOLD_THRESHOLD = 0.36;
+      let hasStartedCurrentRun = false;
+
+      let totalLayers = 36;
+      let currentTopIdx = 35; // Index of highest intact layer (0 = lowest above finish)
+      let layers = [];
+      let safeMaterialsPool = [];
+
+      let activeShards = [];
+      let activeDroplets = [];
+      let activeBallShards = [];
+      let activeFireEmbers = [];
+
+      let towerAngle = 0;
+      let rotDir = 1;
+      let baseRotSpeed = 0.82;
+      let rotModTime = 0;
+
+      let ballY = 12;
+      let ballVY = 0;
+      let ballSpinX = 0;
+      let ballSpinZ = 0;
+      let squashX = 1;
+      let squashY = 1;
+
+      let camY = 10;
+      let shakeIntensity = 0;
+      let winOrbitAngle = 0;
+
+      let score = 0;
+      let smashStreak = 0;
+      let feverCharge = 0; // 0..1
+      let feverActive = false;
+      let feverTimer = 0;
+      let lastSmashTime = 0;
+      let lastPopupTime = 0;
+      let modalReadyAt = 0;
+
+      /* =====================================================================
+         11. PROCEDURAL INFINITE LEVEL GENERATOR
+         ===================================================================== */
+      function seededRandom(seed) {
+        let s = (seed * 16807 + 1337) % 2147483647;
+        return () => {
+          s = (s * 48271) % 2147483647;
+          return (s - 1) / 2147483646;
+        };
+      }
+
+      function clearTowerAndFX() {
+        // Dispose layers cleanly
+        while (layersGroup.children.length > 0) {
+          layersGroup.remove(layersGroup.children[0]);
+        }
+        layers = [];
+
+        // Dispose quantized gradient materials from previous level
+        for (const m of safeMaterialsPool) m.dispose();
+        safeMaterialsPool = [];
+
+        // Clear flying FX
+        for (const s of activeShards) fxGroup.remove(s.mesh);
+        activeShards = [];
+        for (const d of activeDroplets) fxGroup.remove(d.mesh);
+        activeDroplets = [];
+        for (const b of activeBallShards) fxGroup.remove(b.mesh);
+        activeBallShards = [];
+        for (const e of activeFireEmbers) fxGroup.remove(e.mesh);
+        activeFireEmbers = [];
+        for (const r of shockRings) {
+          fxGroup.remove(r.mesh);
+          r.mat.dispose();
+        }
+        shockRings.length = 0;
+      }
+
+      function buildLevel(levelNum) {
+        clearTowerAndFX();
+        stopConfetti();
+        hideModals();
+        clearFloatingPopups();
+
+        state = 'playing';
+        holding = false;
+        pointerHeld = false;
+        enterDown = false;
+        enterHeldTime = 0;
+        enterContinuous = false;
+        tapBreaksRemaining = 0;
+        hasStartedCurrentRun = false;
+        score = 0;
+        smashStreak = 0;
+        feverCharge = 0;
+        feverActive = false;
+        feverTimer = 0;
+        shakeIntensity = 0;
+        winOrbitAngle = 0;
+        rotModTime = 0;
+        towerAngle = 0;
+        towerGroup.rotation.y = 0;
+        ballMesh.visible = true;
+        ballMat.emissive.setHex(0x000000);
+        ballMat.emissiveIntensity = 0;
+        feverPointLight.intensity = 0;
+        blueTrailMat.opacity = 0;
+        fireOuterMat.opacity = 0;
+        fireInnerMat.opacity = 0;
+        screenFlash.className = '';
+        holdHint.classList.remove('hidden');
+
+        // Choose vibrant palette (Level 1 = exact video_1.mp4 lime->mint->cyan!)
+        const palette = PALETTES[(levelNum - 1) % PALETTES.length];
+        applySkyPalette(palette);
+
+        const rand = seededRandom(levelNum * 7919 + 17);
+
+        // Progressive difficulty scaling
+        totalLayers = Math.min(108, 34 + Math.floor((levelNum - 1) * 4.5));
+        baseRotSpeed = Math.min(2.15, 0.78 + (levelNum - 1) * 0.055);
+        rotDir = levelNum % 2 === 0 ? -1 : 1;
+        const twistStep = (0.082 + Math.min(0.032, (levelNum - 1) * 0.0025)) * (levelNum % 3 === 0 ? -1 : 1);
+        const maxHazards = levelNum === 1 ? 2 : levelNum === 2 ? 3 : levelNum <= 5 ? 4 : 5;
+
+        // Quantized smooth color gradient materials down the tower
+        const matSteps = 22;
+        for (let m = 0; m < matSteps; m++) {
+          const t = m / (matSteps - 1);
+          // Bottom layers are cyan/end stop, top layers are lime/start stop
+          const colorInt = samplePalette(palette.stops, 1 - t);
+          safeMaterialsPool.push(
+            new THREE.MeshPhongMaterial({
+              color: colorInt,
+              specular: 0x3b4852,
+              shininess: 22,
+            })
+          );
+        }
+
+        // Size pillar tall enough to soar smoothly above the top of the tower
+        const towerTopY = totalLayers * LAYER_STEP;
+        const pillarHeight = towerTopY + 26;
+        pillarMesh.scale.set(1, pillarHeight, 1);
+        pillarMesh.position.y = pillarHeight / 2 - 0.5;
+
+        // Build structured helical ribbon patterns (looks sculpted like video_1.mp4, never noisy!)
+        const patternMask = new Array(totalLayers);
+        let idx = 0;
+        while (idx < totalLayers) {
+          // Bottom 2 layers above checkered finish are always 100% safe
+          if (idx < 2) {
+            patternMask[idx] = [false, false, false, false, false, false];
+            idx++;
+            continue;
+          }
+          // Top 4 layers: generous safe arc and front segment (idx 4 at twist ~0) ALWAYS safe!
+          if (idx >= totalLayers - 4) {
+            const safeBand = [false, false, false, false, false, false];
+            if (levelNum >= 2 && idx < totalLayers - 1) {
+              safeBand[1] = true;
+              safeBand[2] = levelNum >= 4;
+            }
+            patternMask[idx] = safeBand;
+            idx++;
+            continue;
+          }
+
+          // Determine ribbon band length (2..6 stacked layers share the same slice pattern)
+          const runLen = Math.min(totalLayers - 4 - idx, 2 + Math.floor(rand() * 5));
+          const roll = rand();
+          const band = [false, false, false, false, false, false];
+
+          if (roll < 0.28) {
+            // Pure safe combo streak band! Builds Fever smoothly
+          } else {
+            const hazardCount = Math.max(
+              1,
+              Math.min(maxHazards, 1 + Math.floor(rand() * (levelNum === 1 ? 2 : maxHazards)))
+            );
+            // Group hazard slices into contiguous dramatic arcs
+            const startSeg = Math.floor(rand() * NUM_SEGMENTS);
+            for (let k = 0; k < hazardCount; k++) {
+              band[(startSeg + k) % NUM_SEGMENTS] = true;
+            }
+            // Occasional split opposing wedge on higher levels
+            if (levelNum >= 4 && hazardCount === 2 && rand() < 0.45) {
+              band.fill(false);
+              band[startSeg] = true;
+              band[(startSeg + 3) % NUM_SEGMENTS] = true;
+            }
+          }
+
+          for (let r = 0; r < runLen; r++) {
+            patternMask[idx + r] = band;
+          }
+          idx += runLen;
+        }
+
+        // Instantiate 3D layers
+        for (let i = 0; i < totalLayers; i++) {
+          const layerGroup = new THREE.Group();
+          const yBase = i * LAYER_STEP;
+          const twist = (i - (totalLayers - 1)) * twistStep; // Twist = 0 at top so spawn front is clean!
+          layerGroup.position.y = yBase;
+          layerGroup.rotation.y = twist;
+
+          const gradIdx = Math.min(matSteps - 1, Math.floor((i / Math.max(1, totalLayers - 1)) * matSteps));
+          const safeMat = safeMaterialsPool[gradIdx];
+          const isHazard = patternMask[i].slice();
+
+          // Safety guarantee: top layer front face (segment 4) is NEVER hazard
+          if (i === totalLayers - 1) {
+            isHazard[4] = false;
+          }
+
+          const segMeshes = [];
+          for (let k = 0; k < NUM_SEGMENTS; k++) {
+            const mesh = new THREE.Mesh(segmentGeo, isHazard[k] ? hazardMat : safeMat);
+            const a = (k + 0.5) * SEG_ANGLE;
+            mesh.position.set(SEG_CENTER_X * Math.cos(a), 0, -SEG_CENTER_X * Math.sin(a));
+            mesh.rotation.y = a;
+            layerGroup.add(mesh);
+            segMeshes.push(mesh);
+          }
+
+          layersGroup.add(layerGroup);
+          layers.push({
+            index: i,
+            group: layerGroup,
+            yBase,
+            yTop: yBase + LAYER_H,
+            twist,
+            isHazard,
+            segMeshes,
+            safeMat,
+            broken: false,
+            splatterCount: 0,
+          });
+        }
+
+        currentTopIdx = totalLayers - 1;
+        ballY = layers[currentTopIdx].yTop + BALL_R + 1.35;
+        ballVY = 0;
+        squashX = 1;
+        squashY = 1;
+        ballMesh.position.set(0, ballY, BALL_Z);
+        ballMesh.scale.set(1, 1, 1);
+
+        camY = layers[currentTopIdx].yTop + 2.4;
+        updateCameraFraming();
+        updateHUD();
+        updateFeverRing(0, false);
+      }
+
+      /* =====================================================================
+         12. COLLISION MATH (EXACT INVERSE OF LAYER ROTATION)
+         ===================================================================== */
+      function getSegmentUnderBall(layer) {
+        // World ball is at (0, ballY, +BALL_Z).
+        // Combined rotation around Y is towerAngle + layer.twist.
+        // Local 2D angle before rotateX(-PI/2): a = atan2(-localZ, localX).
+        const totalRot = towerAngle + layer.twist;
+        const localX = -BALL_Z * Math.sin(totalRot);
+        const localZ = BALL_Z * Math.cos(totalRot);
+        let a = Math.atan2(-localZ, localX);
+        if (a < 0) a += TWO_PI;
+        return Math.floor(a / SEG_ANGLE) % NUM_SEGMENTS;
+      }
+
+      /* =====================================================================
+         13. JUICY 3D EFFECTS: SHARDS, SPLATTERS, DROPLETS, SHOCKWAVES, EMBERS
+         ===================================================================== */
+      const MAX_SHARDS = 165;
+
+      function shatterLayer(layer, isFever) {
+        layer.broken = true;
+        const totalRot = towerAngle + layer.twist;
+        const cosT = Math.cos(totalRot);
+        const sinT = Math.sin(totalRot);
+
+        for (let k = 0; k < NUM_SEGMENTS; k++) {
+          const mesh = layer.segMeshes[k];
+          const a = (k + 0.5) * SEG_ANGLE;
+          const lx = SEG_CENTER_X * Math.cos(a);
+          const lz = -SEG_CENTER_X * Math.sin(a);
+
+          // Rotate local position into world coordinates by towerAngle + twist
+          const wx = lx * cosT + lz * sinT;
+          const wz = -lx * sinT + lz * cosT;
+          const wy = layer.yBase;
+
+          layer.group.remove(mesh);
+          mesh.position.set(wx, wy, wz);
+          mesh.rotation.set(0, a + totalRot, 0);
+          mesh.scale.set(1, 1, 1);
+          fxGroup.add(mesh);
+
+          // Radial outward burst velocity
+          const rLen = Math.hypot(wx, wz) || 1;
+          const nx = wx / rLen;
+          const nz = wz / rLen;
+          const speed = (isFever ? 11.2 : 7.6) + Math.random() * (isFever ? 7.2 : 4.2);
+
+          activeShards.push({
+            mesh,
+            vx: nx * speed + (Math.random() - 0.5) * 2.4,
+            vy: (isFever ? 4.4 : 2.6) + Math.random() * 4.0,
+            vz: nz * speed + (Math.random() - 0.5) * 2.4,
+            rx: (Math.random() - 0.5) * 9.5,
+            ry: (Math.random() - 0.5) * 7.0,
+            rz: (Math.random() - 0.5) * 9.5,
+            life: 0,
+            maxLife: 1.05 + Math.random() * 0.4,
+          });
+        }
+
+        // Remove whole layer group (including any paint splatters stuck on it)
+        layersGroup.remove(layer.group);
+
+        // Trim oldest shards cleanly to guarantee locked 60fps
+        while (activeShards.length > MAX_SHARDS) {
+          const oldest = activeShards.shift();
+          fxGroup.remove(oldest.mesh);
+        }
+
+        // Burst droplets / sparks
+        spawnDroplets(0, layer.yTop, BALL_Z, isFever ? 9 : 4, isFever);
+
+        // Expanding shockwave ring on Fever smash
+        if (isFever) {
+          const rMat = new THREE.MeshBasicMaterial({
+            color: 0xffaa33,
+            transparent: true,
+            opacity: 0.85,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+          });
+          const ring = new THREE.Mesh(shockRingGeo, rMat);
+          ring.position.set(0, layer.yTop + 0.05, BALL_Z);
+          ring.scale.set(0.7, 1, 0.7);
+          fxGroup.add(ring);
+          shockRings.push({ mesh: ring, mat: rMat, life: 0, maxLife: 0.3 });
+        }
+      }
+
+      function spawnPaintSplatter(layer, yLocal) {
+        if (layer.splatterCount >= 5) return;
+        layer.splatterCount++;
+
+        const totalRot = towerAngle + layer.twist;
+        // Local ball contact spot (plus tiny playful scatter)
+        const jitterX = (Math.random() - 0.5) * 0.22;
+        const jitterZ = (Math.random() - 0.5) * 0.22;
+        const localX = -BALL_Z * Math.sin(totalRot) + jitterX;
+        const localZ = BALL_Z * Math.cos(totalRot) + jitterZ;
+
+        const mat = splatterMats[Math.floor(Math.random() * splatterMats.length)];
+        const decal = new THREE.Mesh(splatterGeo, mat);
+        decal.position.set(localX, yLocal + 0.008 + layer.splatterCount * 0.002, localZ);
+        decal.rotation.y = Math.random() * TWO_PI;
+        const s = 0.78 + Math.random() * 0.45;
+        decal.scale.set(s, 1, s);
+        layer.group.add(decal);
+      }
+
+      function spawnDroplets(x, y, z, count, isFire) {
+        for (let i = 0; i < count; i++) {
+          const mesh = new THREE.Mesh(dropletGeo, isFire ? dropletMatFire : dropletMatBlue);
+          const a = Math.random() * TWO_PI;
+          const spd = (isFire ? 3.2 : 1.8) + Math.random() * (isFire ? 5.2 : 3.2);
+          mesh.position.set(x + (Math.random() - 0.5) * 0.2, y + 0.1, z + (Math.random() - 0.5) * 0.2);
+          const s = 0.55 + Math.random() * 0.9;
+          mesh.scale.setScalar(s);
+          fxGroup.add(mesh);
+          activeDroplets.push({
+            mesh,
+            vx: Math.cos(a) * spd,
+            vy: (isFire ? 2.5 : 2.8) + Math.random() * 4.2,
+            vz: Math.sin(a) * spd,
+            life: 0,
+            maxLife: 0.45 + Math.random() * 0.3,
+          });
+        }
+        while (activeDroplets.length > 85) {
+          fxGroup.remove(activeDroplets.shift().mesh);
+        }
+      }
+
+      function spawnBallShatter(x, y, z) {
+        ballMesh.visible = false;
+        blueTrailMat.opacity = 0;
+        fireOuterMat.opacity = 0;
+        fireInnerMat.opacity = 0;
+
+        for (let i = 0; i < 24; i++) {
+          const mesh = new THREE.Mesh(ballShardGeo, i % 3 === 0 ? ballShardMatDark : ballShardMatBlue);
+          mesh.position.set(
+            x + (Math.random() - 0.5) * 0.3,
+            y + (Math.random() - 0.5) * 0.3,
+            z + (Math.random() - 0.5) * 0.3
+          );
+          const a = Math.random() * TWO_PI;
+          const spd = 2.6 + Math.random() * 6.5;
+          const s = 0.65 + Math.random() * 1.1;
+          mesh.scale.setScalar(s);
+          fxGroup.add(mesh);
+          activeBallShards.push({
+            mesh,
+            vx: Math.cos(a) * spd,
+            vy: 3.0 + Math.random() * 6.8,
+            vz: Math.sin(a) * spd,
+            rx: (Math.random() - 0.5) * 14,
+            ry: (Math.random() - 0.5) * 14,
+            rz: (Math.random() - 0.5) * 14,
+            life: 0,
+            maxLife: 1.4,
+          });
+        }
+      }
+
+      function spawnFireActivationBurst() {
+        const rMat = new THREE.MeshBasicMaterial({
+          color: 0xffd166,
+          transparent: true,
+          opacity: 1,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        });
+        const ring = new THREE.Mesh(shockRingGeo, rMat);
+        ring.position.set(0, ballY, BALL_Z);
+        ring.scale.set(0.6, 1, 0.6);
+        fxGroup.add(ring);
+        shockRings.push({ mesh: ring, mat: rMat, life: 0, maxLife: 0.42 });
+
+        spawnDroplets(0, ballY, BALL_Z, 16, true);
+        screenFlash.className = 'fever';
+        setTimeout(() => {
+          if (state === 'playing' && screenFlash.className === 'fever') {
+            screenFlash.className = '';
+          }
+        }, 260);
+      }
+
+      /* =====================================================================
+         14. CONFETTI CELEBRATION CANVAS
+         ===================================================================== */
+      let confettiPieces = [];
+      let confettiRunning = false;
+
+      function resizeConfetti() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        confettiCanvas.width = window.innerWidth * dpr;
+        confettiCanvas.height = window.innerHeight * dpr;
+        confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function launchConfetti() {
+        resizeConfetti();
+        const colors = ['#38bdf8', '#4ade80', '#fde047', '#fb7185', '#a78bfa', '#ffffff', '#2dd4bf'];
+        confettiPieces = [];
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        for (let i = 0; i < 120; i++) {
+          const fromLeft = i % 2 === 0;
+          confettiPieces.push({
+            x: fromLeft ? w * 0.14 : w * 0.86,
+            y: h * 0.36 + (Math.random() - 0.5) * 80,
+            vx: (fromLeft ? 1 : -1) * (4 + Math.random() * 9) + (Math.random() - 0.5) * 4,
+            vy: -10 - Math.random() * 9,
+            w: 7 + Math.random() * 6,
+            h: 4 + Math.random() * 5,
+            rot: Math.random() * Math.PI * 2,
+            vr: (Math.random() - 0.5) * 0.3,
+            color: colors[i % colors.length],
+            alpha: 1,
+          });
+        }
+        confettiRunning = true;
+      }
+
+      function stopConfetti() {
+        confettiRunning = false;
+        confettiPieces = [];
+        confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      }
+
+      function updateConfetti(dt) {
+        if (!confettiRunning) return;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        confettiCtx.clearRect(0, 0, w, h);
+        const step = dt * 60;
+        let alive = 0;
+        for (const p of confettiPieces) {
+          p.vy += 0.36 * step;
+          p.vx *= 0.988;
+          p.x += p.vx * step;
+          p.y += p.vy * step;
+          p.rot += p.vr * step;
+          if (p.y > h * 0.78) p.alpha = Math.max(0, p.alpha - 0.025 * step);
+          if (p.alpha > 0.01 && p.y < h + 40) {
+            alive++;
+            confettiCtx.save();
+            confettiCtx.globalAlpha = p.alpha;
+            confettiCtx.translate(p.x, p.y);
+            confettiCtx.rotate(p.rot);
+            confettiCtx.fillStyle = p.color;
+            confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            confettiCtx.restore();
+          }
+        }
+        if (alive === 0) confettiRunning = false;
+      }
+
+      /* =====================================================================
+         15. UI UPDATES, PROJECTION & ANIMATIONS
+         ===================================================================== */
+      const projVec = new THREE.Vector3();
+
+      function projectToScreen(x, y, z) {
+        projVec.set(x, y, z);
+        projVec.project(camera);
+        return {
+          x: (projVec.x * 0.5 + 0.5) * window.innerWidth,
+          y: (-projVec.y * 0.5 + 0.5) * window.innerHeight,
+        };
+      }
+
+      function updateFeverRing(ratio, isActive) {
+        const show = state === 'playing' && (ratio > 0.02 || isActive);
+        feverRingWrap.classList.toggle('visible', show);
+        feverRingWrap.classList.toggle('fever', isActive);
+
+        if (show) {
+          const pos = projectToScreen(0, ballY - 1.15, BALL_Z);
+          feverRingWrap.style.left = `${pos.x}px`;
+          feverRingWrap.style.top = `${Math.max(125, Math.min(window.innerHeight - 60, pos.y + 42))}px`;
+
+          const clamped = Math.max(0, Math.min(1, ratio));
+          feverRingArc.style.strokeDashoffset = `${RING_CIRCUMFERENCE * (1 - clamped)}`;
+          feverRingArc.setAttribute('stroke', isActive ? '#ff5722' : '#ffffff');
+        }
+      }
+
+      function updateHUD(popScore = false) {
+        hudLevel.textContent = `LVL ${saveData.level}`;
+        const smashed = totalLayers - 1 - currentTopIdx;
+        const pct = totalLayers > 0 ? Math.max(0, Math.min(100, (smashed / totalLayers) * 100)) : 0;
+        hudProgressFill.style.width = `${pct.toFixed(1)}%`;
+
+        scoreDisplay.textContent = String(score);
+        scoreDisplay.classList.toggle('fever', feverActive);
+        hudPill.classList.toggle('fever-active', feverActive);
+
+        if (popScore) {
+          scoreDisplay.classList.remove('pop');
+          void scoreDisplay.offsetWidth; // Reflow to retrigger crisp pop
+          scoreDisplay.classList.add('pop');
+        }
+
+        if (feverActive && state === 'playing') {
+          statusChip.textContent = 'FEVER BOOST ×2';
+          statusChip.className = 'visible fever';
+        } else if (smashStreak >= 6 && state === 'playing' && (holding || enterContinuous)) {
+          statusChip.textContent = `COMBO ×${smashStreak}`;
+          statusChip.className = 'visible combo';
+        } else {
+          statusChip.className = '';
+        }
+      }
+
+      function spawnFloatPop(text, isFever) {
+        const now = performance.now();
+        if (now - lastPopupTime < 140) return;
+        lastPopupTime = now;
+
+        const pos = projectToScreen(0, ballY + 0.5, BALL_Z);
+        const el = document.createElement('div');
+        el.className = `float-pop${isFever ? ' fever' : ''}`;
+        el.textContent = text;
+        el.style.left = `${pos.x + (Math.random() - 0.5) * 34}px`;
+        el.style.top = `${pos.y - 12}px`;
+        floatingPopups.appendChild(el);
+        setTimeout(() => el.remove(), 700);
+      }
+
+      function clearFloatingPopups() {
+        floatingPopups.innerHTML = '';
+      }
+
+      function hideModals() {
+        modalWin.classList.remove('open');
+        modalFail.classList.remove('open');
+      }
+
+      function animateCountUp(el, target, durationMs = 520) {
+        const start = performance.now();
+        const tick = (now) => {
+          const t = Math.min(1, (now - start) / durationMs);
+          const eased = 1 - Math.pow(1 - t, 3);
+          el.textContent = String(Math.round(target * eased));
+          if (t < 1) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }
+
+      function resetAllInput() {
+        holding = false;
+        pointerHeld = false;
+        enterDown = false;
+        enterHeldTime = 0;
+        enterContinuous = false;
+        tapBreaksRemaining = 0;
+        heldKeys.clear();
+      }
+
+      function triggerWin() {
+        if (state !== 'playing') return;
+        state = 'won';
+        resetAllInput();
+        feverActive = false;
+        feverPointLight.intensity = 0;
+        fireOuterMat.opacity = 0;
+        fireInnerMat.opacity = 0;
+        blueTrailMat.opacity = 0;
+        updateFeverRing(0, false);
+        holdHint.classList.add('hidden');
+        statusChip.className = '';
+
+        // Reward level clear bonus!
+        const clearedLevel = saveData.level;
+        const clearBonus = 15 + clearedLevel * 5;
+        score += clearBonus;
+
+        const isNewBest = score > saveData.bestScore;
+        if (isNewBest) {
+          saveData.bestScore = score;
+        }
+        // Save next level IMMEDIATELY so refreshing resumes cleanly on the next level!
+        saveData.level = clearedLevel + 1;
+        persistSave();
+
+        hudProgressFill.style.width = '100%';
+        scoreDisplay.textContent = String(score);
+        scoreDisplay.classList.remove('fever');
+        hudPill.classList.remove('fever-active');
+
+        Sound.playWin();
+        launchConfetti();
+        spawnDroplets(0, 0.08, BALL_Z, 18, false);
+
+        // Bounce happily on the checkered base
+        ballY = BALL_R;
+        ballVY = BOUNCE_VY * 0.92;
+        squashX = 1.38;
+        squashY = 0.54;
+
+        winLevelSub.textContent = `Level ${clearedLevel} Cleared`;
+        winNewBest.classList.toggle('hidden', !isNewBest);
+        winBest.textContent = String(saveData.bestScore);
+        winScore.textContent = '0';
+
+        modalReadyAt = performance.now() + 420;
+        setTimeout(() => {
+          if (state !== 'won') return;
+          modalWin.classList.add('open');
+          animateCountUp(winScore, score, 600);
+        }, 380);
+      }
+
+      function triggerFail() {
+        if (state !== 'playing') return;
+        state = 'failed';
+        resetAllInput();
+        feverActive = false;
+        feverPointLight.intensity = 0;
+        updateFeverRing(0, false);
+        holdHint.classList.add('hidden');
+        statusChip.className = '';
+
+        const smashed = totalLayers - 1 - currentTopIdx;
+        const pct = Math.max(0, Math.min(99, Math.round((smashed / Math.max(1, totalLayers)) * 100)));
+
+        if (score > saveData.bestScore) {
+          saveData.bestScore = score;
+          persistSave();
+        }
+
+        shakeIntensity = 0.55;
+        Sound.playFail();
+        spawnBallShatter(0, ballY, BALL_Z);
+
+        screenFlash.className = 'fail';
+        setTimeout(() => {
+          screenFlash.className = '';
+        }, 280);
+
+        failLevelSub.textContent = `Level ${saveData.level}`;
+        failScore.textContent = String(score);
+        failBest.textContent = String(saveData.bestScore);
+        failPct.textContent = `${pct}%`;
+        failRingFg.style.strokeDashoffset = `${RING_CIRCUMFERENCE}`;
+
+        modalReadyAt = performance.now() + 420;
+        setTimeout(() => {
+          if (state !== 'failed') return;
+          modalFail.classList.add('open');
+          requestAnimationFrame(() => {
+            failRingFg.style.strokeDashoffset = `${RING_CIRCUMFERENCE * (1 - pct / 100)}`;
+          });
+        }, 380);
+      }
+
+      /* =====================================================================
+         16. RESPONSIVE CAMERA FRAMING (Mobile portrait, tablet, desktop)
+         ===================================================================== */
+      let cameraDistZ = 10.6;
+
+      function updateCameraFraming() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const aspect = w / Math.max(1, h);
+
+        renderer.setSize(w, h, false);
+        camera.aspect = aspect;
+
+        // Guarantee full finish platform (FINISH_R = 3.65) + shard clearance on ALL screens
+        camera.fov = aspect < 0.72 ? 52 : aspect < 1.1 ? 46 : 42;
+        const halfFovRad = (camera.fov * Math.PI) / 360;
+        const minHorizontalSpan = 4.35; // world half-width clearance
+        const computedZ = minHorizontalSpan / (Math.tan(halfFovRad) * aspect);
+        cameraDistZ = Math.max(10.0, Math.min(16.8, computedZ));
+        camera.position.z = cameraDistZ;
+
+        camera.updateProjectionMatrix();
+        resizeConfetti();
+      }
+
+      window.addEventListener('resize', updateCameraFraming);
+
+      /* =====================================================================
+         17. INPUT HANDLING (Touch, Mouse, Enter tap/hold, Space / ArrowDown, R)
+         ===================================================================== */
+      function hideFirstHint() {
+        if (!hasStartedCurrentRun) {
+          hasStartedCurrentRun = true;
+          holdHint.classList.add('hidden');
+        }
+      }
+
+      function startHold() {
+        Sound.ensureContext();
+        if (state !== 'playing') return;
+        holding = true;
+        hideFirstHint();
+      }
+
+      function stopHold() {
+        if (!pointerHeld && heldKeys.size === 0) {
+          holding = false;
+        }
+      }
+
+      function isInteractiveUI(target) {
+        return target && target.closest && target.closest('.ui-interactive');
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+        e.preventDefault();
+        pointerHeld = true;
+        startHold();
+      }, { passive: false });
+
+      window.addEventListener('pointerup', () => {
+        pointerHeld = false;
+        stopHold();
+      });
+      window.addEventListener('pointercancel', () => {
+        pointerHeld = false;
+        stopHold();
+      });
+      window.addEventListener('blur', () => resetAllInput());
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) resetAllInput();
+      });
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      // Touch fallback for strict iOS Safari gesture reliability
+      canvas.addEventListener('touchstart', (e) => {
+        if (isInteractiveUI(e.target)) return;
+        e.preventDefault();
+        pointerHeld = true;
+        startHold();
+      }, { passive: false });
+      window.addEventListener('touchend', () => {
+        pointerHeld = false;
+        stopHold();
+      });
+
+      function isEnterKey(e) {
+        return e.code === 'Enter' || e.code === 'NumpadEnter' || e.key === 'Enter';
+      }
+
+      // Shared helper: smashes strictly the current top intact layer (or triggers fail on black hazard)
+      function smashCurrentTopLayer(now) {
+        if (state !== 'playing' || currentTopIdx < 0) return false;
+        const topLayer = layers[currentTopIdx];
+        const segIdx = getSegmentUnderBall(topLayer);
+        if (topLayer.isHazard[segIdx] && !feverActive) {
+          ballY = topLayer.yTop + BALL_R * 0.72;
+          triggerFail();
+          return false;
+        }
+        shatterLayer(topLayer, feverActive);
+        currentTopIdx--;
+        smashStreak++;
+        lastSmashTime = now;
+
+        const pts = feverActive ? 2 : 1;
+        score += pts;
+
+        if (!feverActive) {
+          feverCharge = Math.min(1, feverCharge + FEVER_CHARGE_PER_SMASH);
+          if (feverCharge >= 1) {
+            feverActive = true;
+            feverTimer = FEVER_DURATION;
+            Sound.playFeverStart();
+            spawnFireActivationBurst();
+            spawnFloatPop('FEVER!', true);
+          } else if (smashStreak > 0 && smashStreak % 5 === 0) {
+            spawnFloatPop(`+${smashStreak}`, false);
+          }
+        } else if (smashStreak % 3 === 0) {
+          spawnFloatPop('+2', true);
+        }
+
+        shakeIntensity = Math.max(shakeIntensity, feverActive ? 0.16 : 0.065);
+        Sound.playSmash(smashStreak, feverActive);
+        updateHUD(true);
+        return true;
+      }
+
+      // Instant single-step smash for one crisp Enter tap
+      function performSingleEnterBreak() {
+        if (state !== 'playing') return;
+        if (currentTopIdx < 0) {
+          triggerWin();
+          return;
+        }
+        const ok = smashCurrentTopLayer(performance.now());
+        if (!ok || state !== 'playing') return;
+
+        if (currentTopIdx < 0) {
+          triggerWin();
+          return;
+        }
+        // Snap cleanly right onto the next layer with a crisp squash + light rebound
+        const nextTopY = layers[currentTopIdx].yTop;
+        ballY = nextTopY + BALL_R + 0.08;
+        ballVY = BOUNCE_VY * 0.68;
+        squashY = 0.58;
+        squashX = 1.32;
+        ballMesh.position.set(0, ballY, BALL_Z);
+        ballMesh.scale.set(squashX, squashY, squashX);
+      }
+
+      // Keyboard controls
+      const heldKeys = new Set();
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) {
+          // If user holds Enter continuously and OS key-repeat arrives, ensure continuous smash is active
+          if (isEnterKey(e) && state === 'playing') {
+            e.preventDefault();
+            enterDown = true;
+            if (!enterContinuous) {
+              enterContinuous = true;
+              ballVY = Math.min(ballVY, -12);
+            }
+          }
+          return;
+        }
+        if (e.code === 'Space' || e.code === 'ArrowDown') {
+          e.preventDefault();
+          if (state === 'playing') {
+            heldKeys.add(e.code);
+            startHold();
+          } else if (performance.now() >= modalReadyAt) {
+            Sound.playClick();
+            buildLevel(saveData.level);
+          }
+        } else if (isEnterKey(e)) {
+          e.preventDefault();
+          // Never accidentally activate a focused UI button when pressing Enter to smash
+          if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+            document.activeElement.blur();
+          }
+          if (state === 'playing') {
+            Sound.ensureContext();
+            hideFirstHint();
+            enterDown = true;
+            enterHeldTime = 0;
+            enterContinuous = false;
+            tapBreaksRemaining = 0;
+            // Immediately break strictly 1 step on tap; holding past threshold continues non-stop!
+            performSingleEnterBreak();
+          } else if (performance.now() >= modalReadyAt) {
+            Sound.playClick();
+            buildLevel(saveData.level);
+          }
+        } else if (e.code === 'KeyR') {
+          Sound.playClick();
+          triggerRestartSpin();
+          buildLevel(saveData.level);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowDown') {
+          heldKeys.delete(e.code);
+          stopHold();
+        } else if (isEnterKey(e)) {
+          enterDown = false;
+          enterHeldTime = 0;
+          enterContinuous = false;
+          tapBreaksRemaining = 0;
+        }
+      });
+
+      function triggerRestartSpin() {
+        btnRestart.classList.remove('spin');
+        void btnRestart.offsetWidth;
+        btnRestart.classList.add('spin');
+      }
+
+      btnRestart.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.currentTarget.blur();
+        Sound.playClick();
+        triggerRestartSpin();
+        buildLevel(saveData.level);
+      });
+
+      btnSound.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.currentTarget.blur();
+        saveData.soundOn = !saveData.soundOn;
+        persistSave();
+        syncSoundUI();
+        if (saveData.soundOn) Sound.playClick();
+      });
+
+      btnNextLevel.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.currentTarget.blur();
+        Sound.playClick();
+        buildLevel(saveData.level);
+      });
+
+      btnTryAgain.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.currentTarget.blur();
+        Sound.playClick();
+        buildLevel(saveData.level);
+      });
+
+      /* =====================================================================
+         18. MAIN 60FPS GAME LOOP
+         ===================================================================== */
+      let prevTime = performance.now();
+
+      function tick(now) {
+        requestAnimationFrame(tick);
+
+        const dt = Math.min((now - prevTime) / 1000, 0.045);
+        prevTime = now;
+
+        // 1. Tower rotation (smooth sinusoidal variation on higher levels)
+        if (state === 'playing') {
+          rotModTime += dt;
+          let speed = baseRotSpeed * rotDir;
+          if (saveData.level >= 3) {
+            speed *= 0.88 + 0.34 * Math.sin(rotModTime * 0.72);
+          }
+          // Subtle dramatic slowdown during active smash? No, keep crisp constant momentum!
+          towerAngle += speed * dt;
+          towerGroup.rotation.y = towerAngle;
+        } else if (state === 'won') {
+          towerAngle += 0.38 * dt;
+          towerGroup.rotation.y = towerAngle;
+        }
+
+        // 2. Player Ball Physics & Swept Layer Collision
+        if (state === 'playing') {
+          // Promote held Enter key into continuous smashing after clean tap-vs-hold threshold
+          if (enterDown && !enterContinuous) {
+            enterHeldTime += dt;
+            if (enterHeldTime >= ENTER_HOLD_THRESHOLD) {
+              enterContinuous = true;
+              tapBreaksRemaining = 0;
+              ballVY = Math.min(ballVY, -12);
+            }
+          }
+          const isContinuousSmash = holding || enterContinuous;
+          const isDiving = isContinuousSmash || tapBreaksRemaining > 0;
+
+          // Fever Boost timer & decay
+          if (feverActive) {
+            feverTimer -= dt;
+            const ratio = Math.max(0, feverTimer / FEVER_DURATION);
+            ballMat.emissive.setHex(0xff5a18);
+            ballMat.emissiveIntensity = 0.55 + Math.sin(now * 0.025) * 0.2;
+            feverPointLight.intensity = 2.6 + Math.sin(now * 0.03) * 0.5;
+            feverPointLight.position.set(0, ballY, BALL_Z + 0.8);
+
+            if (feverTimer <= 0) {
+              feverActive = false;
+              feverCharge = 0;
+              ballMat.emissive.setHex(0x000000);
+              ballMat.emissiveIntensity = 0;
+              feverPointLight.intensity = 0;
+              updateHUD();
+            }
+            updateFeverRing(ratio, feverActive);
+          } else {
+            if (!isDiving || now - lastSmashTime > 380) {
+              feverCharge = Math.max(0, feverCharge - FEVER_DECAY_IDLE * dt);
+              if (!isDiving) smashStreak = 0;
+            }
+            updateFeverRing(feverCharge, false);
+          }
+
+          if (isDiving) {
+            const targetVY = feverActive ? FEVER_SMASH_VY : SMASH_VY;
+            ballVY = Math.max(targetVY, ballVY - GRAVITY * 2.1 * dt);
+            ballY += ballVY * dt;
+
+            // Elongate vertically while diving fast
+            const targetSY = feverActive ? 1.38 : 1.28;
+            const targetSX = feverActive ? 0.78 : 0.82;
+            squashY += (targetSY - squashY) * Math.min(1, dt * 18);
+            squashX += (targetSX - squashX) * Math.min(1, dt * 18);
+
+            // Swept layer checks (zero tunneling even at maximum dive speed!)
+            while (currentTopIdx >= 0 && state === 'playing') {
+              const topLayer = layers[currentTopIdx];
+              if (ballY - BALL_R <= topLayer.yTop) {
+                const smashed = smashCurrentTopLayer(now);
+                if (!smashed) break;
+              } else {
+                break;
+              }
+            }
+
+            // Reached the wide checkered finish platform!
+            if (state === 'playing' && currentTopIdx < 0 && ballY - BALL_R <= 0) {
+              triggerWin();
+            }
+          } else {
+            // Safe rhythmic bouncing on top of ANY segment (including black hazards!)
+            ballVY -= GRAVITY * dt;
+            ballY += ballVY * dt;
+
+            const surfaceY = currentTopIdx >= 0 ? layers[currentTopIdx].yTop : 0;
+            if (ballY - BALL_R <= surfaceY && ballVY < 0) {
+              ballY = surfaceY + BALL_R;
+              ballVY = BOUNCE_VY;
+              squashY = 0.56;
+              squashX = 1.34;
+              ballSpinX += 0.5;
+              ballSpinZ += 0.25;
+
+              if (currentTopIdx >= 0) {
+                spawnPaintSplatter(layers[currentTopIdx], LAYER_H);
+                spawnDroplets(0, surfaceY, BALL_Z, 7, false);
+                Sound.playBounce();
+              } else {
+                triggerWin();
+              }
+            } else {
+              // Subtle stretch at high vertical speeds
+              const speedStretch = Math.min(0.2, Math.abs(ballVY) * 0.015);
+              const tSY = 1 + speedStretch;
+              const tSX = 1 / Math.sqrt(tSY);
+              squashY += (tSY - squashY) * Math.min(1, dt * 14);
+              squashX += (tSX - squashX) * Math.min(1, dt * 14);
+            }
+          }
+
+          // Subtle playful rolling spin
+          ballSpinX += dt * (isDiving ? 7.5 : 1.4);
+          ballSpinZ += dt * (isDiving ? 1.8 : 0.7);
+          ballMesh.position.set(0, ballY, BALL_Z);
+          ballMesh.scale.set(squashX, squashY, squashX);
+          ballMesh.rotation.set(ballSpinX, 0, ballSpinZ);
+
+          // Update glossy blue motion streak & blazing fireball trail
+          const fallingFast = ballVY < -4.0;
+          if (feverActive) {
+            const hLen = isDiving ? 4.4 : 2.3;
+            fireOuterMesh.position.set(0, ballY - 0.1, BALL_Z);
+            fireOuterMesh.scale.set(
+              1 + Math.sin(now * 0.04) * 0.12,
+              hLen + Math.sin(now * 0.055) * 0.45,
+              1 + Math.cos(now * 0.038) * 0.12
+            );
+            fireOuterMat.opacity = 0.92;
+            fireInnerMesh.position.set(0, ballY - 0.08, BALL_Z);
+            fireInnerMesh.scale.set(1, hLen * 0.65, 1);
+            fireInnerMat.opacity = 0.78;
+            blueTrailMat.opacity += (0 - blueTrailMat.opacity) * Math.min(1, dt * 18);
+
+            // Occasional rising fire embers
+            if (Math.random() < 0.45) {
+              spawnDroplets(0, ballY + 0.1, BALL_Z, 1, true);
+            }
+          } else {
+            fireOuterMat.opacity = Math.max(0, fireOuterMat.opacity - dt * 5);
+            fireInnerMat.opacity = Math.max(0, fireInnerMat.opacity - dt * 5);
+            const targetAlpha = fallingFast ? Math.min(0.85, Math.abs(ballVY) / 22) : 0;
+            blueTrailMat.opacity += (targetAlpha - blueTrailMat.opacity) * Math.min(1, dt * 18);
+            const streakLen = Math.max(0.5, Math.min(3.4, Math.abs(ballVY) * 0.145));
+            blueTrailMesh.position.set(0, ballY - 0.02, BALL_Z);
+            blueTrailMesh.scale.set(1, streakLen, 1);
+          }
+
+          // Smooth camera tracking down the tower (never hops awkwardly on bounce!)
+          const anchorY = currentTopIdx >= 0 ? layers[currentTopIdx].yTop : 0;
+          const desiredCamY = anchorY + 2.35;
+          camY += (desiredCamY - camY) * Math.min(1, dt * 8.5);
+        } else if (state === 'won') {
+          // Joyful celebratory bouncing on the checkered finish platform
+          ballVY -= GRAVITY * 0.85 * dt;
+          ballY += ballVY * dt;
+          if (ballY - BALL_R <= 0) {
+            ballY = BALL_R;
+            ballVY = BOUNCE_VY * 0.78;
+            squashY = 0.62;
+            squashX = 1.28;
+            spawnDroplets(0, 0.06, BALL_Z, 5, false);
+          } else {
+            squashY += (1 - squashY) * Math.min(1, dt * 12);
+            squashX += (1 - squashX) * Math.min(1, dt * 12);
+          }
+          ballMesh.position.set(0, ballY, BALL_Z);
+          ballMesh.scale.set(squashX, squashY, squashX);
+          ballMesh.rotation.y += dt * 2.5;
+          camY += (2.4 - camY) * Math.min(1, dt * 4.5);
+          winOrbitAngle += dt * 0.25;
+        } else if (state === 'failed') {
+          fireOuterMat.opacity = Math.max(0, fireOuterMat.opacity - dt * 6);
+          fireInnerMat.opacity = Math.max(0, fireInnerMat.opacity - dt * 6);
+        }
+
+        // Camera position + subtle impact shake
+        shakeIntensity = Math.max(0, shakeIntensity - dt * 2.4);
+        const sx = (Math.random() - 0.5) * shakeIntensity;
+        const sy = (Math.random() - 0.5) * shakeIntensity;
+
+        const orbitX = state === 'won' ? Math.sin(winOrbitAngle) * 1.2 : 0;
+        camera.position.set(orbitX + sx, camY + 3.45 + sy, cameraDistZ);
+        camera.lookAt(0, camY - 1.55, 0);
+
+        // 3. Update Shattered Ring Shards
+        for (let i = activeShards.length - 1; i >= 0; i--) {
+          const s = activeShards[i];
+          s.life += dt;
+          s.vy -= 26 * dt;
+          s.mesh.position.x += s.vx * dt;
+          s.mesh.position.y += s.vy * dt;
+          s.mesh.position.z += s.vz * dt;
+          s.mesh.rotation.x += s.rx * dt;
+          s.mesh.rotation.y += s.ry * dt;
+          s.mesh.rotation.z += s.rz * dt;
+
+          const remain = 1 - s.life / s.maxLife;
+          if (remain < 0.35) {
+            const sc = Math.max(0.01, remain / 0.35);
+            s.mesh.scale.setScalar(sc);
+          }
+
+          if (s.life >= s.maxLife || s.mesh.position.y < camY - 16) {
+            fxGroup.remove(s.mesh);
+            activeShards.splice(i, 1);
+          }
+        }
+
+        // 4. Update Droplets / Embers
+        for (let i = activeDroplets.length - 1; i >= 0; i--) {
+          const d = activeDroplets[i];
+          d.life += dt;
+          d.vy -= 22 * dt;
+          d.mesh.position.x += d.vx * dt;
+          d.mesh.position.y += d.vy * dt;
+          d.mesh.position.z += d.vz * dt;
+          const sc = Math.max(0.01, 1 - d.life / d.maxLife);
+          d.mesh.scale.setScalar(sc);
+          if (d.life >= d.maxLife) {
+            fxGroup.remove(d.mesh);
+            activeDroplets.splice(i, 1);
+          }
+        }
+
+        // 5. Update Fail Ball Shards
+        for (let i = activeBallShards.length - 1; i >= 0; i--) {
+          const b = activeBallShards[i];
+          b.life += dt;
+          b.vy -= 26 * dt;
+          b.mesh.position.x += b.vx * dt;
+          b.mesh.position.y += b.vy * dt;
+          b.mesh.position.z += b.vz * dt;
+          b.mesh.rotation.x += b.rx * dt;
+          b.mesh.rotation.y += b.ry * dt;
+          b.mesh.rotation.z += b.rz * dt;
+          const remain = 1 - b.life / b.maxLife;
+          b.mesh.scale.setScalar(Math.max(0.01, remain));
+          if (b.life >= b.maxLife) {
+            fxGroup.remove(b.mesh);
+            activeBallShards.splice(i, 1);
+          }
+        }
+
+        // 6. Update Shockwave Rings
+        for (let i = shockRings.length - 1; i >= 0; i--) {
+          const r = shockRings[i];
+          r.life += dt;
+          const t = r.life / r.maxLife;
+          const sc = 0.6 + t * 5.2;
+          r.mesh.scale.set(sc, 1, sc);
+          r.mat.opacity = Math.max(0, 1 - t);
+          if (r.life >= r.maxLife) {
+            fxGroup.remove(r.mesh);
+            r.mat.dispose();
+            shockRings.splice(i, 1);
+          }
+        }
+
+        // 7. Floating Bokeh / Dust Particles drifting gently upward around camera
+        const posAttr = bokehGeo.attributes.position;
+        const minY = camY - 11;
+        const maxY = camY + 13;
+        for (let i = 0; i < BOKEH_COUNT; i++) {
+          let y = posAttr.array[i * 3 + 1] + bokehSpeeds[i] * dt;
+          let x = posAttr.array[i * 3] + Math.sin(now * 0.0007 + bokehDrift[i]) * dt * 0.16;
+          if (y > maxY) {
+            y = minY + (y - maxY) % 4;
+          } else if (y < minY) {
+            y = maxY - Math.random() * 4;
+          }
+          posAttr.array[i * 3] = x;
+          posAttr.array[i * 3 + 1] = y;
+        }
+        posAttr.needsUpdate = true;
+
+        // 8. Confetti & Render
+        updateConfetti(dt);
+        renderer.render(scene, camera);
+      }
+
+      /* =====================================================================
+         19. BOOTSTRAP
+         ===================================================================== */
+      buildLevel(saveData.level);
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
