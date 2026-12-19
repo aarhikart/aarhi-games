@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GAMES_SOURCE_DIR = path.resolve(__dirname, '..', 'Games-all');
+const PUBLIC_GAMES_DIR = path.resolve(__dirname, 'public', 'games');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -39,7 +40,7 @@ function createGamesMiddleware(rootDir) {
     const relativePath = urlPath.slice('/games/'.length);
     const resolved = path.resolve(rootDir, relativePath);
 
-    // Security: strictly prevent directory traversal outside Games-all
+    // Security: strictly prevent directory traversal outside rootDir
     if (!resolved.startsWith(rootDir + path.sep) && resolved !== rootDir) {
       res.statusCode = 403;
       res.end('Forbidden');
@@ -67,45 +68,21 @@ function createGamesMiddleware(rootDir) {
   };
 }
 
-function copyRuntimeGames(srcRoot, destRoot) {
-  if (!fs.existsSync(srcRoot)) return;
-  fs.rmSync(destRoot, { recursive: true, force: true });
-  fs.mkdirSync(destRoot, { recursive: true });
-
-  const entries = fs.readdirSync(srcRoot, { withFileTypes: true });
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const gameDir = path.join(srcRoot, entry.name);
-    const distIndex = path.join(gameDir, 'dist', 'index.html');
-    const rootIndex = path.join(gameDir, 'index.html');
-
-    if (fs.existsSync(distIndex)) {
-      const targetDist = path.join(destRoot, entry.name, 'dist');
-      fs.cpSync(path.join(gameDir, 'dist'), targetDist, { recursive: true });
-    } else if (fs.existsSync(rootIndex)) {
-      const targetDir = path.join(destRoot, entry.name);
-      fs.cpSync(gameDir, targetDir, {
-        recursive: true,
-        filter: (src) => !src.includes(`${path.sep}node_modules`),
-      });
-    }
-  }
+function resolveGamesRoot() {
+  if (fs.existsSync(GAMES_SOURCE_DIR)) return GAMES_SOURCE_DIR;
+  return PUBLIC_GAMES_DIR;
 }
 
 function gamesAllPlugin() {
   return {
     name: 'serve-games-all',
     configureServer(server) {
-      server.middlewares.use(createGamesMiddleware(GAMES_SOURCE_DIR));
+      server.middlewares.use(createGamesMiddleware(resolveGamesRoot()));
     },
     configurePreviewServer(server) {
       const distGames = path.resolve(__dirname, 'dist', 'games');
-      const root = fs.existsSync(distGames) ? distGames : GAMES_SOURCE_DIR;
+      const root = fs.existsSync(distGames) ? distGames : resolveGamesRoot();
       server.middlewares.use(createGamesMiddleware(root));
-    },
-    closeBundle() {
-      const distGames = path.resolve(__dirname, 'dist', 'games');
-      copyRuntimeGames(GAMES_SOURCE_DIR, distGames);
     },
   };
 }

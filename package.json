@@ -7,10 +7,10 @@
   "scripts": {
     "discover": "node scripts/discover-games.mjs",
     "predev": "node scripts/discover-games.mjs",
-    "dev": "vite",
+    "dev": "node ./node_modules/vite/bin/vite.js",
     "prebuild": "node scripts/discover-games.mjs",
-    "build": "vite build",
-    "preview": "vite preview"
+    "build": "node ./node_modules/vite/bin/vite.js build",
+    "preview": "node ./node_modules/vite/bin/vite.js preview"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",

@@ -1,0 +1,18 @@
+# Dependencies (Vercel installs Linux binaries fresh)
+node_modules/
+
+# Production build output
+dist/
+dist-ssr/
+
+# Local & environment files
+.env
+.env.*
+*.local
+*.log
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
